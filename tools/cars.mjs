@@ -1,12 +1,14 @@
 // Car sculptor. Everything is in real millimetres: X = back from the front bumper, Y = out from the middle, Z = up.
 // Overall sizes, wheels and glass line come from js/dims.js; each car below adds its body lines and its own parts.
-import {Vox,M} from './vox.mjs';import {DIM,U} from '../js/dims.js';
+import {Vox,M} from './vox.mjs';import {hayabusa} from './decals.mjs';import {DIM,U} from '../js/dims.js';
 const P=M('#fff',{paint:1}),PD=M('#fff',{paint:1,up:-1}),LN=M('#fff',{paint:1,line:50,flat:1,w:1.9}),Q=M('#fff',{paint:2}),QL=M('#fff',{paint:2,line:50,flat:1,w:1.6}),
  BK=M('#17171d'),INK=M('#0f0e14',{flat:1,w:1.5}),CF=M('#33343d'),MESH=M('#23242b',{flat:1}),TRIM=M('#22232a'),IC=M('#8d96a4',{flat:1}),
  G1=M('#23262f',{flat:1}),G2=M('#3d4352',{flat:1}),G3=M('#626b7d',{flat:1}),GR1=M('#2c303b',{flat:1}),
  TY=M('#1c1c22'),SV=M('#c3c9d2',{w:1.2}),WHR=M('#f0f0ee',{w:1.2}),GD=M('#d9a62c',{w:1.2}),GM=M('#5b606c',{w:1.2}),CAL=M('#d22b2b',{flat:1}),CH=M('#d5dae2',{flat:1}),
  LH=M('#2a2c36',{flat:1}),LC=M('#dcebf4',{flat:1,w:1.3,keep:1}),LW=M('#ffffff',{flat:1,w:1.4,keep:1}),LG=M('#a9bccb',{flat:1}),AM=M('#ff8f1e',{flat:1,w:1.3,keep:1}),RD=M('#f0222c',{flat:1,w:1.3,keep:1}),RDd=M('#8e1420',{flat:1}),RP=M('#ff7a6a',{flat:1,keep:1}),
  SH=M('#2f3440',{flat:1,w:1.2}),DISC=M('#8b919c',{w:1.1}),RAIL=M('#1b1b22',{flat:1,w:1.6}),COWL=M('#26272f',{flat:1,w:1.2}),WIP=M('#6d7484',{flat:1,w:1.5}),STR=M('#eef0f4',{w:1.2}),PLT=M('#f4f4ee',{flat:1}),INT=M('#2a2228'),SEAT=M('#c0262f'),SEATD=M('#7c1a22');
+// lettering: near-black on most paints, gold on dark ones
+const DK=M('#fff',{paint:2,line:96,flat:1,w:1.35});
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 // smooth curve through points that never overshoots
 const curve=p=>{const n=p.length,h=[],s=[],m=[];for(let i=0;i<n-1;i++){h[i]=p[i+1][0]-p[i][0];s[i]=(p[i+1][1]-p[i][1])/h[i]}m[0]=s[0];m[n-1]=s[n-2];for(let i=1;i<n-1;i++)m[i]=s[i-1]*s[i]<=0?0:2*s[i-1]*s[i]/(s[i-1]+s[i]);
@@ -102,7 +104,7 @@ export const CARS={
  ant10:{lhd:1,bulge:[430,14],nose:1,fin:1,prof:[[0,590],[60,690],[230,780],[600,890],[1150,985],[3000,990],[3700,1030],[3930,1030],[4300,970],[4420,880]],
   plan:[[0,600],[55,730],[200,815],[500,860],[895,877],[1400,855],[2900,858],[3595,877],[4000,850],[4300,775],[4420,660]],fend:[18,16],roof:[575,745],rim:[SV,5],lip:20,pano:1,
   hood:[240,560,1130,710],door:[1400,2680],sg:[1350,3560],pil:[2700],wing:['lip',P],
-  top:(X,Y)=>{const p=[110,500,210,430,420,620,450,790,300,830,140,770];return poly(X,Y,p)?(edge(X,Y,p,15)?INK:lamp(X,Y,240,570,64)||lamp(X,Y,320,700,62)||(X<190&&Y>670?AM:LC)):(ln(X,Y,[240,300,1120,450])&&PD)||0},
+  top:(X,Y,y)=>{const p=[110,500,210,430,420,620,450,790,300,830,140,770];if(hayabusa((440-y)/880,(1105-X)/850))return DK;return poly(X,Y,p)?(edge(X,Y,p,15)?INK:lamp(X,Y,240,570,64)||lamp(X,Y,320,700,62)||(X<190&&Y>670?AM:LC)):0},
   front:(Y,Z)=>box(Y,Z,-1,350,570,640)?(Z<584||Z>628||Y>336?INK:Y<70?CH:MESH):box(Y,Z,460,780,590,690)?(Z<604?INK:Y>720?AM:lamp(Y,Z,580,650,46)||LC):poly(Y,Z,[0,440,0,220,600,220,500,440])?(edge(Y,Z,[0,440,0,220,600,220,500,440],15)?INK:MESH):ell(Y,Z,690,310,58)?(ell(Y,Z,690,310,36)?LW:INK):plate(Y,Z,452),
   rear:(Y,Z)=>poly(Y,Z,[500,920,470,720,800,690,820,900])?(edge(Y,Z,[500,920,470,720,800,690,820,900],15)?INK:ell(Y,Z,600,800,60)?RP:Z>870?AM:RD):plate(Y,Z,620)||(Z<260&&BK)},
  // Genesis Coupe: long bonnet, big wrap-round lamps, hexagon grille, Z-crease flanks, dropped rear side glass, twin pipes
