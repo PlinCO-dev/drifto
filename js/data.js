@@ -23,5 +23,8 @@ export const CARS=[
  {id:'hcat',make:'Dodge',us:1,code:'LC',name:'Challenger Hellcat',jp:'ヘルキャット',power:352,top:475,grip:930,slide:525,steer:2.8,awd:0,mass:1.25,cyl:8,turbo:.9,note:'Supercharged heavyweight. All the power, all the momentum.'},
 ];
 for(const c of CARS)Object.assign(c,body(c.id),{dim:DIM[c.id]});
+// The figures above are what a car is capable of. The faster it is, the more of that stays locked until it is upgraded
+// (tuner.js gives it back), so no car gets by on stock parts. pace: 0 the slowest car .. 1 the fastest.
+for(const c of CARS){c.pace=(c.power-262)/180+(c.top-400)/150;c.full={power:c.power,top:c.top};c.power*=1-.18*c.pace;c.top*=1-.105*c.pace}
 export const PAINTS=[['Panda white','#f4f4f0'],['Touge red','#e23a2e'],['Midnight blue','#2446b4'],['Competition yellow','#f2c81e'],['Gunmetal','#565e70'],['Sunset orange','#f0701e'],['Mint','#58c8a8'],['Midnight purple','#5a3a94'],['Sakura pink','#f088b0'],['Black','#2c2e38']];
 export {COURSES,TIERS} from './courses.js';

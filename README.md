@@ -25,7 +25,10 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 ## Tuner shop, rivals and records
 
 - Every drift point scored in a finished event is money in the tuner shop. Upgrades belong to the car, on that device. Parts, prices and effects are in `js/tuner.js`.
-- Rivals follow the course: `RIVALS` in `js/tuner.js` sets how hard they drive, which speed levels they bring and how far they are tuned on Easy, Medium and Hard.
+- **Career** runs through all fourteen courses in order. A top-three finish against five rivals opens the next stage and pays prize money (`prize()` in `js/tuner.js`).
+- `rivals(k)` in `js/tuner.js` sets the rivals for each course, in career and quick race: from stage to stage they drive harder, bring faster and better tuned cars, and get rougher (`agg`: passing sooner, blocking, leaning on the car beside them).
+- Stock cars run below their potential, the fast ones most of all, and upgrades give it back (`c.pace` in `js/data.js`). `test/career.mjs` races every stage in stock and upgraded cars and fails if a stock car can still place late on, or a fully upgraded one cannot.
+- Progress, upgrades and settings save by themselves in the browser, with a backup copy (`js/save.js`). "Save data" on the title screen makes a code that moves them to another device.
 - Cars are grouped by make or by speed level (Street, Sport, Super, Hyper).
 - Drift records are kept on the device and, when the game runs on its Worker, on a board shared by all players (`worker/index.js`, stored in a Durable Object that the first deploy creates). A run is only sent once the player has entered a name. The server checks names and scores (`js/rules.js`), but the game runs in the player's browser, so a determined cheat can still post a made-up score.
 

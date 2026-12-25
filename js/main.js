@@ -2,7 +2,8 @@ import {CARS,COURSES,TIERS,PAINTS} from './data.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';
 import {makeCar,stepCar,stepScore,collide,markTandem,catchUp,makeAI,drive,DT} from './physics.js';
-import {tuned,groups,levelOf,LEVELS,PARTS,MAX,RIVALS} from './tuner.js';
+import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD} from './tuner.js';
+import * as sv from './save.js';import {KEY} from './save.js';
 import * as rec from './records.js';
 import {cleanName,nameOk,scoreOk} from './rules.js';
 import {loadAssets,drawBig,drawThumb,text} from './assets.js';
@@ -14,11 +15,10 @@ import * as snd from './audio.js';
 const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const cv=$('#game'),cx=cv.getContext('2d');
 // ---- saved settings and records ----
-const KEY='touge-drift-1';let save={mode:'race',course:2,rivals:3,skill:1,music:true,sfx:true,autoGas:true,tilt:false,full:true,assist:2,cars:[0,3,7,8],paints:[0,1,2,3],best:{},pts:0,parts:{},names:['','','',''],group:'make'};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o)save={...save,...o,best:{...o.best}}}catch{}
-if(save.v!==3){save.v=3;save.best={};save.course=4;try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY+'-ghost-'))localStorage.removeItem(k)}catch{}} // the courses were extended and reordered: old times and ghosts no longer fit
-for(const k of Object.keys(save.best))if(k.endsWith(':drift')){const c=COURSES[parseInt(k)];if(c&&save.best[k].s)rec.add(c.id,{name:'P1',car:'',score:save.best[k].s});delete save.best[k]}
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch{}};
+const save=sv.clean(sv.raw);
+if(sv.raw&&sv.raw.v!==3)try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY+'-ghost-'))localStorage.removeItem(k)}catch{} // from before the courses were extended: they no longer fit
+for(const[k,b]of Object.entries(sv.raw?.v===3&&sv.raw.best||{}))if(k.endsWith(':drift')&&COURSES[parseInt(k)]&&b?.s)rec.add(COURSES[parseInt(k)].id,{name:'P1',car:'',score:b.s});
+let saving=true;const persist=()=>{const ok=sv.store(save);if(!ok&&saving)note('This browser is not letting the game save. Private browsing can cause this');saving=ok};
 snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;
 const MODES={race:['Touge race','Beat the pack to the line.'],drift:['Drift attack','Highest drift score wins. Style over speed.'],time:['Time attack','Just you, the clock and your ghost.']};
 let R=null,world=null,screen='load',slots=[null,null,null,null],lastDev=isTouch?'t':'k1',paused=false,loading=false;
@@ -26,13 +26,13 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---- race setup ----
 async function getWorld(k,prog){if(world?.k===k)return world;if(world){for(const c of world.W.chunks)if(c)c.cv.width=0;world=null}
   const T=buildTrack(COURSES[k]),W=makeWorld(T,(await import('./assets.js')).A.props);await W.load(prog);return world={k,T,W}}
-function newRace(w,mode,humans,rivals,attract){
-  const lv=RIVALS[w.T.c.diff],rp=Object.fromEntries(Object.keys(PARTS).map(k=>[k,lv.parts]));
-  const{T,W}=w,cars=[],n=humans.length+rivals;const recK=w.k+':'+mode;
+function newRace(w,mode,humans,field,attract){
+  const lv=rivals(w.k);
+  const{T,W}=w,cars=[],n=humans.length+field;const recK=w.k+':'+mode;
   const used=new Set(humans.map(h=>h.car)),pool=CARS.map((_,i)=>i).filter(i=>!used.has(i)&&(attract||lv.levels.includes(levelOf(CARS[i])))).sort(()=>Math.random()-.5);
-  for(let q=0;q<rivals;q++){const c=makeCar(tuned(CARS[pool[q%pool.length]],attract?null:rp),T,q);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
-  const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,rivals+q);c.paint=PAINTS[h.paint][1];c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView()}});
-  R={T,W,k:w.k,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract?0:-3.6,time:0,state:attract?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,best:mode==='time'?save.best[recK]?.t:0,rec:[],recK,top:attract?null:rec.top(T.c.id)};
+  for(let q=0;q<field;q++){const c=makeCar(tuned(CARS[pool[q%pool.length]],attract?null:rivalParts(lv,q)),T,q);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
+  const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q);c.help=lv.help;c.paint=PAINTS[h.paint][1];c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView()}});
+  R={T,W,k:w.k,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract?0:-3.6,time:0,state:attract?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,best:mode==='time'?save.best[recK]?.t:0,rec:[],recK,top:attract?null:rec.top(T.c.id),stage:attract?null:stage};
   if(attract){R.humans=[{car:cars[0],col:'#fff',view:makeView(),attract:1}];for(let i=0;i<120*7;i++)simStep(DT)}
   if(mode==='time'&&pl.length===1){try{R.ghost=JSON.parse(localStorage.getItem(KEY+'-ghost-'+w.k))}catch{}if(R.ghost&&!(R.ghost.f?.length>6))R.ghost=null}
   if(!attract)snd.engines(pl.map(p=>p.car.spec));else snd.engines([]);layout();return R}
@@ -92,7 +92,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function finish(){R.over=true;bank();snd.engines([]);show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
@@ -112,13 +112,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='
 function pause(on){if(on===paused||!R||R.attract||R.over)return;paused=on;if(on){R.humans.forEach((p,i)=>snd.engineSet(i,p.car,false));show('pause')}else show('race')}
 $('#tpause').onclick=()=>pause(true);
 const LEVEL=['Off','Medium','Full'],ASSIST=[0,.6,1];
-function toggles(el){el.innerHTML=`<button data-n class="stab">Stability <b>${LEVEL[save.assist]}</b></button>`+[['music','Music'],['sfx','Sound'],...(isTouch?[['autoGas','Auto gas']]:[])].map(([k,l])=>`<button data-n data-k="${k}" aria-pressed="${save[k]}">${l} <b>${save[k]?'on':'off'}</b></button>`).join('');
+// settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
+const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
+const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
+function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',save.tilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
-  if(canFull){st.insertAdjacentHTML('beforebegin','<button data-n data-full>Full screen <b></b></button>');st.previousElementSibling.onclick=fullFlip;fullShow()}
-  if(isTouch){st.insertAdjacentHTML('afterend','<button data-n data-tilt>Tilt steering <b></b></button>');st.nextElementSibling.onclick=tiltFlip;tiltShow()}
-  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();b.querySelector('b').textContent=save[k]?'on':'off';b.setAttribute('aria-pressed',save[k])}}
+  const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
+  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
 // tilt steering: takes the joystick's place while it is on
-function tiltShow(){const on=save.tilt;for(const b of $$('[data-tilt]')){b.setAttribute('aria-pressed',on);b.querySelector('b').textContent=on?'on':'off'}$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
+function tiltShow(){const on=save.tilt;for(const b of $$('[data-tilt]'))flip(b,on);$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
 let noteT=0;function note(t){const e=$('#note');e.textContent=t;e.hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>e.hidden=true,4500)}
 async function tiltStart(){save.tilt=true;const p=tiltOn();tiltShow();const err=await p;if(err===null)return;if(err){save.tilt=false;note(err)}persist();tiltShow()}
 function tiltFlip(){if(save.tilt){save.tilt=false;tiltOff();persist();tiltShow()}else tiltStart()}
@@ -127,15 +129,15 @@ $('#ttilt').onclick=tiltFlip;
 if(isTouch&&save.tilt){if(window.DeviceOrientationEvent?.requestPermission)addEventListener('click',e=>{if(save.tilt&&!tilt.on&&!e.target.closest?.('[data-tilt]'))tiltStart()},{capture:true,once:true});else tiltStart()}
 // keep the screen on: with tilt and automatic gas nobody touches it
 let lock=null,wantLock=false;async function awake(on){wantLock=!!on;if(!on){lock?.release().catch(()=>{});lock=null}else if(!lock)try{const l=await navigator.wakeLock?.request('screen');if(!wantLock)l?.release();else{lock=l;l?.addEventListener('release',()=>{if(lock===l)lock=null})}}catch{}}
-function rTitle(){toggles($('#t-tog'));padNote()}
+function rTitle(){toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
-$('#t-go').onclick=()=>show('setup');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');
+$('#t-go').onclick=()=>{stage=null;show('setup')};$('#t-career').onclick=()=>show('career');$('#t-save').onclick=()=>show('savedata');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');
 // full screen: on by default. Browsers only allow it from a tap, click or key, so the first one switches it on.
 // Leaving it by hand is respected for the rest of the visit; the button also changes the default.
 const root=document.documentElement,FS=root.requestFullscreen||root.webkitRequestFullscreen,canFull=!!FS&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true)!==false,inFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 let wantFull=save.full;
-function fullShow(){for(const b of $$('[data-full]')){b.setAttribute('aria-pressed',wantFull);b.querySelector('b').textContent=wantFull?'on':'off'}}
+function fullShow(){for(const b of $$('[data-full]'))flip(b,wantFull)}
 async function goFull(){try{await FS.call(root,{navigationUI:'hide'});navigator.keyboard?.lock?.(['Escape']).catch(()=>{});holdTurn()}catch{}}
 function holdTurn(){const o=window.screen.orientation;try{if(inFull()&&screen==='race')o?.lock?.(o.type)?.catch(()=>{});else o?.unlock?.()}catch{}} // no flipping mid-race while the phone is tipped
 function fullFlip(){save.full=wantFull=!wantFull;persist();fullShow();if(wantFull)goFull();else if(inFull())(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
@@ -143,15 +145,34 @@ const asksMotion=()=>save.tilt&&!tilt.on&&!!window.DeviceOrientationEvent?.reque
 if(canFull){const first=e=>{if(!wantFull||inFull()||e.target.closest?.('[data-full],[data-tilt],input')||e.key==='Escape'||asksMotion())return;goFull()};addEventListener('click',first,true);addEventListener('keydown',first,true);
   for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!inFull()&&wantFull&&!document.hidden){wantFull=false;fullShow();if(screen==='race')pause(true)}})}
 $('#t-home').hidden=!(/iPhone|iPod/.test(navigator.userAgent)&&!canFull&&!navigator.standalone&&window===window.top);
+// ---- career: every course in order, top three to go on ----
+let stage=null; // the stage being driven, or null in a quick race
+const cleared=()=>{let n=0;while(n<COURSES.length&&save.career[COURSES[n].id])n++;return n},courseK=()=>stage??save.course,MEDAL=[,'1st','2nd','3rd'];
+function rCareer(){const n=cleared(),wins=Object.values(save.career).filter(p=>p===1).length,at=Math.min(n,COURSES.length-1),sel=save.stage<=n?save.stage:at;
+  $('#k-done').textContent=`${n} of ${COURSES.length} cleared`;$('#k-info').textContent=n>=COURSES.length?wins===n?'Every stage won. The mountain is yours.':`Career complete, ${wins} won. Come back for first place on the rest.`:`Finish in the top three against ${FIELD} rivals to open the next stage. Every stage is faster and rougher than the last.`;
+  $('#stages').innerHTML=COURSES.map((c,i)=>{const r=rivals(i),p=save.career[c.id],open=i<=n;return`<button data-n class="leg t${c.diff}" data-i="${i}" ${open?'':'aria-disabled="true"'} ${i===sel?'data-first':''}><img src="assets/courses/${c.id}.png" alt="" width="320" height="180"><b>${i+1}</b><strong>${c.name}</strong><span>${open?rivalText(r).slice(8):`Clear stage ${i} first`}</span><i class="${p?'m'+p:''}">${p?MEDAL[p]:open?`Win ${pt(prize(i,1))}`:'Locked'}</i></button>`}).join('');
+  for(const b of $$('.leg'))b.onclick=()=>{const i=+b.dataset.i;if(i>n){snd.ui('back');note(`Finish in the top three on stage ${n+1} first`);return}goStage(i)}}
+function goStage(i){stage=save.stage=i;persist();slots=[null,null,null,null];show('garage');join(lastDev)}
+$('#k-back').onclick=()=>{snd.ui('back');show('title')};
+// prize money for a finished stage. A better place than before pays the difference, a repeat pays a quarter.
+function careerPay(){const k=R.stage,id=COURSES[k].id,was=save.career[id]||9,place=Math.min(9,...R.humans.filter(h=>h.car.done).map(h=>h.car.place));R.place=place;R.prize=0;R.opened=false;if(place>PASS_PLACE)return;
+  const full=prize(k,place),had=was<=PASS_PLACE?prize(k,was):0;R.prize=place<was?full-had:Math.round(full/4);const n=cleared();if(place<was)save.career[id]=place;R.opened=cleared()>n;save.pts+=R.prize;if(R.opened)save.stage=Math.min(k+1,COURSES.length-1)}
+// ---- save data ----
+function rSave(){const cars=Object.keys(save.parts).length;$('#v-info').textContent=`Progress saves by itself in this browser after every race, purchase and change of settings. Now: ${cleared()} career stages, ${pt(save.pts)} drift points, ${cars} upgraded car${cars===1?'':'s'}.`}
+$('#v-copy').onclick=async()=>{const t=sv.pack(save,rec.board.mine());try{await navigator.clipboard.writeText(t);note('Save code copied')}catch{const e=$('#v-code');e.value=t;e.focus();e.select();note('Copy the code from the box')}};
+let sure=-1e9;$('#v-load').onclick=()=>{const o=sv.unpack($('#v-code').value);if(!o){note('That is not a complete save code');return}
+  if(performance.now()-sure>6000){sure=performance.now();note('This replaces the progress in this browser. Press again to load');return}
+  sure=-1e9;for(const k of Object.keys(save))delete save[k];Object.assign(save,o.save);if(save.tilt){save.tilt=false;tiltOff()}rec.merge(o.records);persist();wantFull=save.full;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();$('#v-code').value='';show('title');note('Save loaded')};
+$('#v-back').onclick=()=>{snd.ui('back');show('title')};
 // course + mode
 const TINFO=[,'Wide roads and gentle bends. Hold the slide and find the rhythm.','Longer passes that mix fast sweepers with hairpins.','Narrow, dark, wet or frozen. Every metre counts.'];
 const KM=c=>(c.km??=spline(c.pts,c.loop,60).len*(c.loop?c.laps:1)*.44/3600).toFixed(1); // same scale as the speedometer
 const mini=c=>{const p=spline(c.pts,c.loop,60).pts,m=Math.max(c.w,c.h);return`<svg viewBox="0 0 ${c.w/m*100} ${c.h/m*100}" aria-hidden="true"${c.fine?' class="fine"':''}><path d="M${p.map(q=>(q[0]/m*100).toFixed(1)+' '+(q[1]/m*100).toFixed(1)).join('L')}${c.loop?'Z':''}"/></svg>`};
 function rSetup(){
   $('#modes').innerHTML=Object.entries(MODES).map(([k,[n]])=>`<button data-n role="radio" aria-checked="${save.mode===k}" data-m="${k}">${n}</button>`).join('');$('#mode-info').textContent=MODES[save.mode][1];
-  const card=(c,i)=>{const b=save.best[i+':time']?.t,d=rec.top(c.id);return`<button data-n class="course" data-c="${i}" ${i===save.course?'data-first':''} aria-label="${c.name}"><img src="assets/courses/${c.id}.png" alt="" width="320" height="180">${mini(c)}<span class="cn"><b lang="ja">${c.jp}</b><strong>${c.name}</strong></span><span class="ci">${c.info}</span><span class="cm"><i>${c.season}</i><i>${c.loop?c.laps+' laps':c.climb?'Hill climb':'Downhill'}</i><i>${KM(c)} km</i>${b?`<i>Best ${fmt(b)}</i>`:''}${d?`<i>Drift record ${d.score} ${esc(d.name)}</i>`:''}</span></button>`};
+  const card=(c,i)=>{const b=save.best[i+':time']?.t,d=rec.top(c.id);return`<button data-n class="course" data-c="${i}" ${i===save.course?'data-first':''} aria-label="${c.name}"><img src="assets/courses/${c.id}.png" alt="" width="320" height="180">${mini(c)}<span class="cn"><b lang="ja">${c.jp}</b><strong>${c.name}</strong></span><span class="ci">${c.info}</span><span class="cm"><i>${c.season}</i><i>${c.loop?c.laps+' laps':c.climb?'Hill climb':'Downhill'}</i><i>${KM(c)} km</i>${save.mode==='race'&&save.rivals?`<i>${rivalText(rivals(i))}</i>`:''}${b?`<i>Best ${fmt(b)}</i>`:''}${d?`<i>Drift record ${d.score} ${esc(d.name)}</i>`:''}</span></button>`};
   const tier=COURSES[save.course].diff,seen=save.tier||tier;
-  $('#tiers').innerHTML=[1,2,3].map(t=>`<button data-n role="radio" class="t${t}" aria-checked="${t===seen}" data-t="${t}">${TIERS[t]} <b>${COURSES.filter(c=>c.diff===t).length}</b></button>`).join('');$('#tier-info').textContent=TINFO[seen]+(save.mode==='race'&&save.rivals?' '+RIVALS[seen].text+'.':'');
+  $('#tiers').innerHTML=[1,2,3].map(t=>`<button data-n role="radio" class="t${t}" aria-checked="${t===seen}" data-t="${t}">${TIERS[t]} <b>${COURSES.filter(c=>c.diff===t).length}</b></button>`).join('');$('#tier-info').textContent=TINFO[seen]+(save.mode==='race'&&save.rivals?' Rivals get faster, better tuned and rougher from course to course.':'');
   $('#courses').innerHTML=COURSES.map((c,i)=>c.diff===seen?card(c,i):'').join('');
   for(const b of $$('#tiers button'))b.onclick=()=>{save.tier=+b.dataset.t;persist();rSetup();$(`#tiers [data-t="${save.tier}"]`).focus()};
   $('#opts').innerHTML=save.mode==='race'?`<button data-n id="o-r">Rivals <b>${save.rivals}</b></button>`:'';
@@ -161,51 +182,55 @@ function rSetup(){
 $('#s-back').onclick=()=>show('title');
 // garage: each device owns one card
 function join(dev){if(slots.some(s=>s?.dev===dev))return;const i=slots.indexOf(null);if(i<0)return;slots[i]={dev,slot:i,car:save.cars[i],paint:save.paints[i],ready:false};snd.ui('ok');rGarage()}
-function garageNav(dev,a,rep){const s=slots.find(q=>q?.dev===dev);if(!s){if((a==='ok'||a==='start')&&!rep)join(dev);else if(a==='back'&&!slots.some(Boolean))show('setup');return}
+function garageNav(dev,a,rep){const s=slots.find(q=>q?.dev===dev);if(!s){if((a==='ok'||a==='start')&&!rep)join(dev);else if(a==='back'&&!slots.some(Boolean))show(fromRace());return}
   if(a==='ok'||a==='start'){if(!rep)ready(s,true)}else if(a==='back'){if(rep)return;snd.ui('back');if(s.ready)ready(s,false);else leave(s)}
   else if(a==='tune'||a==='cars'){if(!rep&&!s.ready)a==='tune'?openShop(s):openCars(s)}
   else if(!s.ready){if(a==='left'||a==='right')pickCar(s,a==='left'?-1:1);else pickPaint(s,(s.paint+(a==='up'?-1:1)+PAINTS.length)%PAINTS.length)}}
-function leave(s){slots[s.slot]=null;if(!slots.some(Boolean))show('setup');else rGarage()}
+function leave(s){slots[s.slot]=null;if(!slots.some(Boolean))show(fromRace());else rGarage()}
 const order=()=>groups(save.group).flatMap(g=>g[1]);
 function pickCar(s,d){const o=order();s.car=o[(o.indexOf(s.car)+d+o.length)%o.length];save.cars[s.slot]=s.car;persist();snd.ui('mv');rGarage()}
 function pickPaint(s,p){s.paint=p;save.paints[s.slot]=p;persist();snd.ui('mv');rGarage()}
 function ready(s,v){s.ready=v;if(v)snd.ui('ok');rGarage();const J=slots.filter(Boolean);if(J.length&&J.every(q=>q.ready))setTimeout(()=>{if(screen==='garage'&&!loading&&slots.filter(Boolean).every(q=>q.ready))start(slots.filter(Boolean))},350)}
 const bar=(l,v)=>`<span>${l}</span><meter min="0" max="1" value="${v.toFixed(2)}"></meter>`;
 const bars=k=>bar('Power',(k.power-230)/170)+bar('Speed',(k.top-360)/160)+bar('Grip',(k.grip-850)/320)+bar('Slide',1-(k.awd*.75+(k.mass-.7)*.75)+(k.angle||0));
-const fitted=i=>Object.values(save.parts[CARS[i].id]||{}).reduce((a,b)=>a+b,0),mkLine=i=>`${CARS[i].make} <i class="lv lv${levelOf(CARS[i])}">${LEVELS[levelOf(CARS[i])]}</i>${fitted(i)?` Tuned ${fitted(i)}/${Object.keys(PARTS).length*MAX}`:''}`;
-function rGarage(){const c=COURSES[save.course];$('#g-title').textContent=c.name;$('#g-sub').textContent=MODES[save.mode][0];
+const fitted=i=>total(save.parts[CARS[i].id]),mkLine=i=>`${CARS[i].make} <i class="lv lv${levelOf(CARS[i])}">${LEVELS[levelOf(CARS[i])]}</i>${fitted(i)?` Tuned ${fitted(i)}/${ALL}`:''}`;
+const rivalled=()=>stage!==null||save.mode==='race'&&save.rivals>0;
+function rGarage(){const c=COURSES[courseK()],need=rivals(courseK()).parts;$('#g-title').textContent=c.name;$('#g-sub').textContent=stage===null?MODES[save.mode][0]:`Stage ${stage+1}: top three`;
   $('#slots').innerHTML=slots.map((s,i)=>{if(!s)return`<button class="slot empty" data-i="${i}"><b>P${i+1}</b><span>${isTouch?'Press a button on a controller to join':'Press Space, Enter or a controller button to join'}</span></button>`;const k=CARS[s.car],p=PAINTS[s.paint];
     return`<section class="slot ${s.ready?'rdy':''}" style="--p:${PCOL[i]}" data-i="${i}"><header><b>P${i+1}</b><input maxlength="10" value="${esc(save.names[i])}" placeholder="Your name" aria-label="Player ${i+1} name" autocapitalize="characters" autocomplete="off" spellcheck="false"><span>${devName(s.dev).replace('Controller','Pad')}</span><button class="x" data-a="leave" aria-label="Remove player ${i+1}">×</button></header>
     <div class="stage"><button data-a="prev" aria-label="Previous car">←</button><canvas width="204" height="216"></canvas><button data-a="next" aria-label="Next car">→</button></div>
-    <h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(s.car)}</span><p>${k.note}</p><p class="dim">${k.dim.len} × ${k.dim.wid} × ${k.dim.hgt} mm</p><div class="bars">${bars(tuned(k,save.parts[k.id]))}</div>
+    <h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(s.car)}</span>${rivalled()&&need>total(save.parts[k.id])+2?`<span class="warn">Rivals are tuned ${need}/${ALL}. Upgrade to keep up</span>`:''}<p>${k.note}</p><p class="dim">${k.dim.len} × ${k.dim.wid} × ${k.dim.hgt} mm</p><div class="bars">${bars(tuned(k,save.parts[k.id]))}</div>
     <div class="chips">${PAINTS.map((q,j)=>`<button data-p="${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===s.paint}"></button>`).join('')}</div><div class="two"><button data-a="lot">All cars</button><button data-a="tune">Tune</button></div><button class="go" data-a="ready">${s.ready?'Ready':'Drive'}</button></section>`}).join('');
   for(const el of $$('.slot')){const i=+el.dataset.i,s=slots[i];if(!s){el.onclick=()=>{const used=slots.filter(Boolean).map(q=>q.dev),d=[...(isTouch?['t']:[]),'k1','k2',...pads().map(p=>'g'+p.index)].find(q=>!used.includes(q));if(d)join(d)};continue}
     const nm=el.querySelector('input');nm.onchange=()=>setName(i,nm.value,nm);
     for(const b of $$('[data-a]',el))b.onclick=()=>({lot:()=>!s.ready&&openCars(s),tune:()=>!s.ready&&openShop(s),leave:()=>leave(s),prev:()=>!s.ready&&pickCar(s,-1),next:()=>!s.ready&&pickCar(s,1),ready:()=>ready(s,!s.ready)})[b.dataset.a]();for(const b of $$('[data-p]',el))b.onclick=()=>!s.ready&&pickPaint(s,+b.dataset.p)}
   $('#slots').dataset.n=slots.filter(Boolean).length;padNote()}
-$('#g-back').onclick=()=>show('setup');
+const fromRace=()=>stage===null?'setup':'career';$('#g-back').onclick=()=>show(fromRace());
 setInterval(()=>{if(!['garage','results','shop'].includes(screen))return;const a=reduced?.6:performance.now()/1000*.9;for(const c of $$('#slots canvas, #r-car, #sh-car')){if(!c.offsetParent)continue;if(c.id==='sh-car'){const g=c.getContext('2d');g.clearRect(0,0,204,216);drawBig(g,CARS[shop.car].id,PAINTS[shop.paint][1],a);continue}const s=c.id?R.winner:slots[+c.closest('.slot').dataset.i];if(!s)continue;const g=c.getContext('2d');g.clearRect(0,0,204,216);c.id?drawBig(g,s.spec.id,s.paint,a):drawBig(g,CARS[s.car].id,PAINTS[s.paint][1],a)}},90);
 // ---- start / results ----
-async function start(humans){loading=true;paused=false;const c=COURSES[save.course];$('#l-jp').textContent=c.jp;$('#l-name').textContent=c.name;$('#l-tip').textContent=TIPS[Math.random()*TIPS.length|0];const m=$('#l-bar');m.value=0;show('loading');await new Promise(r=>setTimeout(r,30));
-  try{if(world?.k!==save.course)R=null;const w=await getWorld(save.course,p=>m.value=p);newRace(w,save.mode,humans,save.mode==='race'?save.rivals:0)}catch(e){console.error(e);loading=false;$('#l-tip').textContent='This course could not be loaded. Reload the page to try again.';return}
+async function start(humans){loading=true;paused=false;const ck=courseK(),c=COURSES[ck];$('#l-jp').textContent=c.jp;$('#l-name').textContent=c.name;$('#l-tip').textContent=(stage===null?'':`Stage ${stage+1}. Finish in the top three. `)+TIPS[Math.random()*TIPS.length|0];const m=$('#l-bar');m.value=0;show('loading');await new Promise(r=>setTimeout(r,30));
+  try{if(world?.k!==ck)R=null;const w=await getWorld(ck,p=>m.value=p);newRace(w,stage===null?save.mode:'race',humans,stage===null?save.mode==='race'?save.rivals:0:FIELD)}catch(e){console.error(e);loading=false;$('#l-tip').textContent='This course could not be loaded. Reload the page to try again.';return}
   loading=false;countN=4;acc=0;show('race')}
 const TIPS=['Tap the handbrake as you turn in, then hold the throttle.','Steer against the slide to straighten up.','Slide beside another car for a tandem bonus. Rivals will hold their half of the road.','Long slides build a multiplier. Touching a rail wipes it out.','Sliding close to the rail scores up to 80% more.','All-wheel-drive cars keep their grip in rain and snow.','Lift off before a hairpin. The orange paving means tight.'];
 function rResults(){const D=R.mode==='drift';let rec_=R.newRec&&R.mode!=='time'?'New drift record':'';const L=[...R.cars].filter(c=>c.dev||R.mode==='race').sort(D?(a,b)=>b.score-a.score:(a,b)=>(a.done||1e6-a.prog)-(b.done||1e6-b.prog));R.winner=L[0];let rec=rec_;
   for(const p of R.humans){const c=p.car,b=save.best[R.recK]||{};if(R.mode==='time'&&c.done&&(!b.t||c.done<b.t)){save.best[R.recK]={t:c.done};rec='New course record';if(R.humans.length===1&&R.rec.length)try{localStorage.setItem(KEY+'-ghost-'+R.k,JSON.stringify({car:c.spec.id,f:R.rec}))}catch{}}}persist();rRuns();
-  const w=L[0],me=R.humans.length===1?R.humans[0].car:null;$('#r-title').textContent=rec||(me?R.mode==='race'?w===me?'You win':`You finished ${L.indexOf(me)+1} of ${L.length}`:D?'Run complete':'Run complete':`${w.name} wins`);$('#r-jp').textContent=rec?'新記録':(me?w===me:w.dev)?(R.mode==='race'?'勝利':'完走'):'完走';
+  const w=L[0],me=R.humans.length===1?R.humans[0].car:null;$('#r-title').textContent=rec||(me?R.mode==='race'?w===me?'You win':`You finished ${L.indexOf(me)+1} of ${L.length}`:D?'Run complete':'Run complete':`${w.name} wins`);if(R.stage!==null){const pl=R.place<=PASS_PLACE;$('#r-title').textContent=pl?R.opened&&R.stage===COURSES.length-1?'Career complete':`Stage ${R.stage+1} clear, ${MEDAL[R.place]}`:'Top three needed to move on'}
+  {const nx=R.stage!==null&&R.stage+1<COURSES.length&&R.stage+1<=cleared();$('#r-next').hidden=!nx;$('#r-again').classList.toggle('big',!nx);$('#r-again').toggleAttribute('data-first',!nx);$('#r-next').toggleAttribute('data-first',nx);$('#r-menu').textContent=R.stage!==null?'Career':'Change course'}
+  $('#r-jp').textContent=rec?'新記録':(me?w===me:w.dev)?(R.mode==='race'?'勝利':'完走'):'完走';
   $('#r-rows').innerHTML=L.map((c,i)=>`<tr class="${c.dev?'me':''}"><td>${i+1}</td><td><i style="background:${c.col}"></i>${esc(c.dev?c.name+' · '+c.spec.code:c.spec.code+' '+c.spec.name)}</td><td>${c.done?fmt(c.done):'–'}</td><td>${Math.round(c.score)}</td></tr>`).join('')}
 $('#r-again').onclick=$('#p-again').onclick=()=>{paused=false;start(R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint})))};
-$('#r-menu').onclick=$('#p-menu').onclick=()=>{paused=false;snd.engines([]);if(world)newRace(world,'race',[],4,true);show('setup')};
+$('#r-menu').onclick=$('#p-menu').onclick=()=>{paused=false;snd.engines([]);if(world)newRace(world,'race',[],4,true);show(fromRace())};
+$('#r-next').onclick=()=>{const h=R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint}));snd.engines([]);goStage(R.stage+1);slots=[null,null,null,null];for(const q of h)slots[q.slot]={...q,ready:false};rGarage()};
 // ---- drift points, names and records ----
 const pt=n=>Math.round(n).toLocaleString('en-US');
 function bank(){R.runs=[];R.newRec=false;R.earned=0;const send=[];
   for(const p of R.humans){const c=p.car,score=Math.round(c.score);R.earned+=score;if(!c.done||!scoreOk(score,c.done))continue;
     const name=save.names[p.slot]||'P'+(p.slot+1),run={course:R.T.c.id,name,car:c.spec.id,score,secs:c.done},best=rec.top(run.course);if(!best||score>best.score)R.newRec=true;
     R.runs.push({run,slot:p.slot,place:rec.add(run.course,run)});if(save.names[p.slot])send.push(run)}
-  save.pts+=R.earned;persist();if(send.length)rec.send(send).then(rRuns)}
+  save.pts+=R.earned;if(R.stage!==null)careerPay();persist();sv.keepSafe();if(send.length)rec.send(send).then(rRuns)}
 function setName(slot,v,el){const n=cleanName(v);if(n&&!nameOk(n)){note('Pick another name: 2 to 10 letters or numbers');el.value=save.names[slot];return false}save.names[slot]=n;el.value=n;persist();return !!n}
 function rRuns(){if(!R?.runs)return;const W=rec.board.all?.[R.T.c.id];
-  $('#r-runs').innerHTML=`<p class="pts">+${pt(R.earned)} drift points <small>${pt(save.pts)} to spend in the tuner shop</small></p>`+R.runs.map((q,i)=>{const w=W?W.findIndex(x=>x.name===q.run.name&&x.score===q.run.score)+1:0;
+  $('#r-runs').innerHTML=`<p class="pts">+${pt(R.earned)} drift points <small>${pt(save.pts)} to spend in the tuner shop</small></p>${R.prize?`<p class="pts">+${pt(R.prize)} prize money</p>`:''}`+R.runs.map((q,i)=>{const w=W?W.findIndex(x=>x.name===q.run.name&&x.score===q.run.score)+1:0;
     return save.names[q.slot]?`<p>${esc(q.run.name)}: ${pt(q.run.score)}${w?`, number ${w} of all players on this course`:q.place?`, number ${q.place} on this device`:''}</p>`:`<label>P${q.slot+1} scored ${pt(q.run.score)}. Name for the ${rec.board.all?'public ':''}records <input data-n data-i="${i}" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>`}).join('');
   for(const e of $$('#r-runs input'))e.onchange=()=>{const q=R.runs[+e.dataset.i];if(!setName(q.slot,e.value,e))return;rec.rename(q.run.course,q.run.name,save.names[q.slot],q.run.score);q.run.name=save.names[q.slot];const f=document.activeElement===e;rec.send([q.run]).then(rRuns);rRuns();if(f)$('#r-again').focus()}}
 // a controller types by turning the last letter: up and down change it, right adds one, left takes one away
@@ -230,17 +255,18 @@ $('#c-back').onclick=()=>{snd.ui('back');show('garage')};
 let shop={car:0,paint:0,back:'title',slot:null};
 function openShop(s,back='garage'){shop=s?{car:s.car,paint:s.paint,back,slot:s}:{car:save.cars[0],paint:save.paints[0],back,slot:null};show('shop')}
 function rShop(){const k=CARS[shop.car],own=save.parts[k.id]||{};$('#h-pts').textContent=pt(save.pts)+' points';$('#h-name').innerHTML=`${k.code} <small>${k.name}</small>`;$('#h-mk').innerHTML=mkLine(shop.car);$('#h-bars').innerHTML=bars(tuned(k,own));
-  $('#parts').innerHTML=Object.entries(PARTS).map(([id,p],i)=>{const n=own[id]|0,cost=p.cost[n];return`<button data-n class="part${cost>save.pts?' far':''}" data-p="${id}" ${i?'':'data-first'} ${n>=MAX?'aria-disabled="true"':''}><b>${p.name} <small lang="ja">${p.jp}</small></b><span class="pips" aria-label="Level ${n} of ${MAX}">${[0,1,2].map(q=>`<i class="${q<n?'on':''}"></i>`).join('')}</span><span class="inf">${p.info}</span><span class="fx">${p.fx} per level</span><em>${n>=MAX?'Maxed out':pt(cost)}</em></button>`}).join('');
+  $('#parts').innerHTML=Object.entries(PARTS).map(([id,p],i)=>{const n=own[id]|0,cost=p.cost[n];return`<button data-n class="part${cost>save.pts?' far':''}" data-p="${id}" ${i?'':'data-first'} ${n>=MAX?'aria-disabled="true"':''}><b>${p.name} <small lang="ja">${p.jp}</small></b><span class="pips" aria-label="Level ${n} of ${MAX}">${[0,1,2].map(q=>`<i class="${q<n?'on':''}"></i>`).join('')}</span><span class="inf">${p.info}</span><span class="fx">${p.fx(k)} per level</span><em>${n>=MAX?'Maxed out':pt(cost)}</em></button>`}).join('');
   for(const b of $$('#parts .part'))b.onclick=()=>buy(b.dataset.p)}
 function buy(id){const k=CARS[shop.car],own=save.parts[k.id]??={},n=own[id]|0,cost=PARTS[id].cost[n];if(n>=MAX)return;if(cost>save.pts){snd.ui('back');note(`${pt(cost-save.pts)} more drift points needed`);return}
   save.pts-=cost;own[id]=n+1;persist();snd.beep(660,.08,.12);setTimeout(()=>snd.ui('ok'),90);rShop();$(`#parts [data-p=${id}]`).focus({focusVisible:true})}
-const shopStep=d=>{const o=order();shop.car=o[(o.indexOf(shop.car)+d+o.length)%o.length];if(shop.slot){shop.slot.car=shop.car;save.cars[shop.slot.slot]=shop.car;persist()}snd.ui('mv');rShop()};
+const shopStep=d=>{const o=order();shop.car=o[(o.indexOf(shop.car)+d+o.length)%o.length];if(shop.slot){shop.slot.car=shop.car;save.cars[shop.slot.slot]=shop.car;persist()}else if(shop.back==='title'){save.cars[0]=shop.car;persist()}snd.ui('mv');rShop()};
 $('#h-prev').onclick=()=>shopStep(-1);$('#h-next').onclick=()=>shopStep(1);$('#h-back').onclick=()=>{snd.ui('back');show(shop.back)};
 $('#t-shop').onclick=()=>openShop(null,'title');$('#r-shop').onclick=()=>{const h=R.humans[0];openShop(null,'results');shop.car=h.carI;shop.paint=h.paint;rShop()};
-function rPause(){toggles($('#p-tog'))}$('#p-go').onclick=()=>pause(false);
+function rPause(){$('#p-menu').textContent=stage===null?'Change course':'Career';toggles($('#p-tog'))}$('#p-go').onclick=()=>pause(false);
 // ---- boot ----
 bindTouch($('#touch'));$('#tgas').hidden=save.autoGas;
 (async()=>{layout();requestAnimationFrame(frame);const m=$('#b-bar');try{await loadAssets(p=>m.value=p*.4);await getWorld(2,p=>m.value=.4+p*.6)}catch(e){console.error(e);$('#b-msg').textContent=location.protocol==='file:'?'Open the game through a web server (npm start), not straight from disk.':'Some artwork did not load. Check your connection and reload.';return}
   newRace(world,'race',[],4,true);show('title');rec.load()})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window===window.top)navigator.serviceWorker.register('sw.js').catch(()=>{});
+persist();
 window.__game={get R(){return R},get screen(){return screen},start,save};
