@@ -10,7 +10,7 @@ function glyphs(text){ // road lettering mask, read in the direction of travel
   const n=text.length,c=document.createElement('canvas');c.width=16;c.height=16*n;const x=c.getContext('2d',{willReadFrequently:true});x.font='16px DotGothic16,monospace';x.textBaseline='top';x.fillStyle='#fff';
   [...text].forEach((ch,i)=>x.fillText(ch,0,i*16));const d=x.getImageData(0,0,16,16*n).data,m=new Uint8Array(16*16*n);for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>110?1:0;return{m,h:16*n}}
 export function makeWorld(T,atlasImg,masks){
-  const c=T.c,W={T,c,cols:Math.ceil(c.w/CS),rows:Math.ceil(c.h/CS),chunks:[],lights:[],fans:[],sprites:[],props:[]},th=c.theme,hw=c.hw;
+  const c=T.c,W={T,c,cols:Math.ceil(c.w/CS),rows:Math.ceil(c.h/CS),chunks:[],lights:[],fans:[],spots:[],sprites:[],props:[]},th=c.theme,hw=c.hw;
   const ramps={g:th.ground.map(hex),a:th.alt.map(hex),r:th.rock.map(hex)},specks=th.specks.map(hex);
   const nor=i=>[-T.ty[i],T.tx[i]];
   // ---- placement ----
@@ -38,6 +38,10 @@ export function makeWorld(T,atlasImg,masks){
   for(let i=20,f=1;i<T.n;i+=c.lamps?46:95){f=-f;for(const s of[f,-f]){const[x,y]=at(i,s,hw+RAIL+12);if(T.dist(x,y)>hw+RAIL+6&&T.wAt(x,y)>8&&free(x,y,6)){const lamp=c.lamps||i%3===0;put(lamp?'lamp':'pole',x,y,6);if(lamp)light(x+16,y+6,c.lamps?105:80,'255,196,110',c.lamps?.95:.6);break}}}
   // little groups all along the road, on whichever side has room
   for(let i=T.s0+20,g=0;i<(T.loop?T.n+T.s0-20:T.s1+20);i+=52,g++){const s0=T.k[T.I(i)]>0?-1:1;for(const s of[s0,-s0]){if(wallAt(i,s))continue;let n=0;for(let q=0;q<6&&n<4;q++){const[x,y]=at(i-6+q*2.4+hash(g,q)*1.5|0,s,hw+RAIL+20+hash(q,g,2)*20);if(clear(x,y,2)&&free(x,y,6)){person(x,y,g*31+q);n++}}if(n){const[x,y]=at(i,s,hw+RAIL+26);if(c.night||c.lamps)light(x,y,48,'255,214,150',.8);break}}}
+  // hecklers: one spectator at every real corner, on the inside where there is room, as the car stays close to that side all the way round. (nx,ny) points away from the road.
+  for(let i=T.s0+24,last=-99;i<(T.loop?T.n+T.s0-24:T.s1-10);i++){const k=T.k[T.I(i)],a=Math.abs(k);if(a<1/480||a<Math.abs(T.k[T.I(i-1)])||a<Math.abs(T.k[T.I(i+1)])||i-last<44)continue;const out=k>0?-1:1;let f=null;
+    for(const s of[-out,out]){for(const o of[0,-4,4,-9,9,-14,14]){for(const r of[24,34,46]){const[x,y]=at(i+o,s,hw+RAIL+r);if(clear(x,y,2)&&free(x,y,5)&&(!wallAt(i+o,s)||r>40)){person(x,y,i*7+r);const[nx,ny]=nor(T.I(i+o));f={i:T.I(i),x:Math.round(x),y:Math.round(y),nx:nx*s,ny:ny*s};break}}if(f)break}if(f)break}
+    if(f){W.spots.push(f);last=i;if(c.night||c.lamps)light(f.x,f.y,48,'255,214,150',.8)}}
   let nsh=0;for(let q=0;q<900&&nsh<3;q++){const x=hash(q,7)*c.w,y=hash(q,8)*c.h,d=T.dist(x,y);if(d>hw+95&&d<hw+210&&clear(x,y,46)&&clear(x,y+58,30)&&clear(x,y-40,10)&&free(x,y,64)){nsh++;put('shrine',x,y,40);put('torii',x,y+58,30);put('lantern',x-26,y+34,6);put('lantern',x+26,y+34,6);put('jizo',x-40,y+30,6);W.pads.push({x,y:y+26,r:50,stone:1});light(x,y+20,90,'255,190,110');light(x-26,y+34,34,'255,210,130');light(x+26,y+34,34,'255,210,130')}}
   // forest
   const pick=(a,h)=>a[Math.min(a.length-1,h*a.length|0)],S=27,big=[];

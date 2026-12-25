@@ -54,6 +54,7 @@ export const fmt=t=>{if(!(t<5999))return'-:--.--';const m=t/60|0,s=t-m*60;return
 // ---- HUD ----
 export function hud(g,v,R,p,ins){
   const c=p.car,{T,W}=R,w=v.w,h=v.h,s=v.s,L=8+ins.l/s,Rr=w-8-ins.r/s,Tp=7+ins.t/s,pb=p.dev==='t'?162*(R.dpr||1)/s:0,B=h-8-ins.b/s,touchy=p.dev==='t',small=w<430;
+  bubble(g,v,p);for(const o of R.cars)emote(g,o,v.cx,v.cy,R.reduced);
   for(const o of R.cars){if(!o.tag||o===c&&R.humans.length<2)continue;const x=o.x-v.cx,y=o.y-v.cy-52;if(x>-10&&y>-10&&x<w+10&&y<h+10){g.fillStyle='#0a0e1c';g.fillRect(x-5|0,y+13|0,9,2);g.fillStyle=o.col;g.fillRect(x-4|0,y+13|0,7,1);g.fillRect(x-3|0,y+14|0,5,1);g.fillRect(x-1|0,y+15|0,1,1);text(g,o.tag,x,y-4,{col:o.col,al:.5})}}
   const race=R.mode==='race';
   if(race){const n=R.rank.indexOf(c)+1,W1=text(g,n,L,Tp,{s:2,col:n===1?'#ffd21e':'#fff'});text(g,'/'+R.cars.length,L+W1+2,Tp+15)}else text(g,R.mode==='drift'?'DRIFT ATTACK':'TIME ATTACK',L,Tp+2,{col:'#ffd21e'});
@@ -68,7 +69,6 @@ export function hud(g,v,R,p,ins){
   // nitrous: shots left, and a nudge when a corner is there to be cut
   const N=nosMax(c.spec);if(N){const x0=sx-97,y0=sy-19;text(g,'N2O',x0,y0-5,{col:c.nt?'#fff':'#6cd8ff'});for(let q=0;q<N;q++){const f=Math.max(0,Math.min(1,c.nos-q));g.fillStyle='#0a0e1c';g.fillRect(x0+28+q*15,y0,14,7);g.fillStyle='#3a4666';g.fillRect(x0+29+q*15,y0+1,12,5);g.fillStyle=f>=1?'#5cd0ff':'#3a7cb0';g.fillRect(x0+29+q*15,y0+1,Math.round(12*f),5)}
     if(c.spot&&!c.done&&!c.air&&R.state==='run')text(g,c.nt?'STEER IN!':'NITRO = JUMP',c.x-v.cx,c.y-v.cy+34,{al:.5,col:'#6cd8ff'})}
-  bubble(g,v,p,{l:L,r:Rr,t:touchy?y2+100:Tp+(small?72:58),b:touchy?(h>w?h*.6:h-120):h-98});
   // drift
   const cxm=w/2,dy=Tp+(small&&!touchy?36:small?40:4);if(c.combo>40){text(g,Math.round(c.combo),cxm,dy,{s:2,al:.5,col:c.mult>=3?'#ff7a3a':c.mult>1.4?'#ffd21e':'#fff'});text(g,(c.tan?(c.chain>2?'CHAIN '+c.chain+' ':'TANDEM '):'')+'x'+(c.mult*tandemBonus(c)).toFixed(1),cxm,dy+32,{al:.5,col:c.tan?'#6cf08a':'#fff'});const a=Math.min(1,Math.abs(c.slip)/1.1);g.fillStyle='#0a0e1c';g.fillRect(cxm-31,dy+50,62,5);g.fillStyle='#ff5a30';g.fillRect(cxm-30,dy+51,Math.round(60*a),3)}
   else if(c.pop){const u=c.pop;if(u.jp&&!R.noJp)text(g,u.jp,cxm,dy,{s:2,al:.5,col:'#ffd21e'});if(u.txt)text(g,u.txt,cxm,dy+(u.jp?33:0),{al:.5,s:u.bad?2:1,col:u.bad?'#ff5040':'#fff'});if(u.v)text(g,'+'+u.v,cxm,dy+(u.jp?50:0),{al:.5})}
@@ -79,11 +79,16 @@ export function hud(g,v,R,p,ins){
   else if(c.wrong>.8&&Math.floor(R.time*4)&1)text(g,'WRONG WAY',cxm,h/2-50,{s:2,al:.5,col:'#ff5040'});
   if(p.lost)text(g,'Reconnect controller',cxm,h/2+20,{al:.5,col:'#ffd21e'})}
 
-// what a spectator is shouting: starts over their head, then waits at the edge of the view while it is read
-function bubble(g,v,p,b){const q=p.talk?.say;if(!q)return;const L=wrapText(q.s,v.w<430?20:24),bw=Math.max(...L.map(s=>s.length))*8+12,bh=L.length*15+8,c=p.car,fx=q.x-v.cx,fy=q.y-v.cy-14;
-  let x=Math.max(b.l,Math.min(b.r-bw,fx-bw/2)),y=Math.max(b.t,Math.min(b.b-bh,fy-bh-8));const X=c.x-v.cx,Y=c.y-v.cy-(c.h||0);
-  if(x<X+58&&x+bw>X-58&&y<Y+52&&y+bh>Y-58){const up=Y-58-bh,dn=Y+52,lf=X-58-bw,rt=X+58;if(up>=b.t)y=up;else if(fx<X&&lf>=b.l)x=lf;else if(rt+bw<=b.r)x=rt;else if(lf>=b.l)x=lf;else if(dn+bh<=b.b)y=dn;else return}
-  q.px=q.px===undefined?x:q.px+(x-q.px)*.14;q.py=q.py===undefined?y:q.py+(y-q.py)*.14;x=Math.round(q.px);y=Math.round(q.py);
-  g.globalAlpha=.9*Math.min(1,q.t*8,(q.l-q.t)*4);g.fillStyle='#0a0e1c';g.fillRect(x+1,y-1,bw-2,bh+2);g.fillRect(x-1,y+1,bw+2,bh-2);g.fillStyle='#f8f6ec';g.fillRect(x+1,y,bw-2,bh);g.fillRect(x,y+1,bw,bh-2);
-  if(fy>y+bh&&fy<y+bh+60&&fx>x-20&&fx<x+bw+20){const tx=Math.round(Math.max(x+8,Math.min(x+bw-12,fx)));for(let i=0;i<6;i++){g.fillStyle='#0a0e1c';g.fillRect(tx-1+(i>>1),y+bh+i,8-i,1);g.fillStyle='#f8f6ec';g.fillRect(tx+(i>>1),y+bh+i-1,Math.max(1,6-i),1)}}
+// what a spectator is shouting: fixed beside them, leaning over the verge so that it stays in view longer
+function bubble(g,v,p){const q=p.talk?.say;if(!q)return;const f=q.spot,L=wrapText(q.s,v.w<430?14:18),bw=Math.max(...L.map(s=>s.length))*8+12,bh=L.length*15+8,fx=Math.round(f.x)-Math.round(v.cx),fy=Math.round(f.y)-Math.round(v.cy),up=f.ny<.45;
+  const x=Math.round(fx-bw/2+f.nx*(bw/2-65)),y=Math.round((up?fy-22-bh:fy+14)-f.ny*27);if(x>v.w||y>v.h||x+bw<0||y+bh<0)return;
+  g.globalAlpha=.94*Math.min(1,q.t*6,1-(q.end||0)/.3);panel(g,x,y,bw,bh,Math.max(x+6,Math.min(x+bw-13,fx-3)),up);
   L.forEach((s,i)=>text(g,s,x+6,y+4+i*15,{col:'#12182c',out:''}));g.globalAlpha=1}
+function panel(g,x,y,w,h,tx,down){g.fillStyle='#0a0e1c';g.fillRect(x+1,y-1,w-2,h+2);g.fillRect(x-1,y+1,w+2,h-2);g.fillStyle='#f8f6ec';g.fillRect(x+1,y,w-2,h);g.fillRect(x,y+1,w,h-2);
+  for(let i=0;i<6;i++){const Y=down?y+h+i:y-1-i;g.fillStyle='#0a0e1c';g.fillRect(tx-1+(i>>1),Y,8-i,1);if(i<5){g.fillStyle='#f8f6ec';g.fillRect(tx+(i>>1),Y,6-i,1)}}}
+// the tC's emote: a hand with one finger up, sometimes two, sometimes with a word
+const HAND=['....KKK......','...KYYDK.....','...KYYDK.....','...KYYDK.....','...KYYDK.....','.KKKYYDKKK...','KYYKYYDKYYKK.','KYYKYYDKYYKYK','KYYKYYDKYYKYK','KYYYYYYYYYYYK','KYYYYYYYYYYDK','KDYYYYYYYYYDK','.KDYYYYYYYDK.','..KDDYYYDDK..','..KDYYYYDK...','..KKKKKKKK...'],HC={K:'#1a1420',Y:'#ffcf3a',D:'#e89a1c'};let hand;
+function handSprite(){if(hand)return hand;hand=mk(26,32);const g=hand.getContext('2d');HAND.forEach((r,y)=>[...r].forEach((c,x)=>{if(HC[c]){g.fillStyle=HC[c];g.fillRect(x*2,y*2,2,2)}}));return hand}
+export function emote(g,c,cx,cy,still){const e=c.emo;if(!e)return;const H=handSprite(),tw=e.s?[...e.s].reduce((a,ch)=>a+(ch>'\u2e80'?16:8),0)+6:0,w=e.n*30+tw+8,h=40,pop=still?1:Math.min(1,e.t*7),x=Math.round(c.x-cx-w/2),y=Math.round(c.y-cy-(c.h||0)-58-h*pop);
+  g.globalAlpha=Math.min(1,pop,(1.9-e.t)*5);panel(g,x,y,w,h,x+(w>>1)-3,true);for(let i=0;i<e.n;i++){const j=still?0:Math.round(Math.abs(Math.sin(e.t*9+i*1.6))*4);g.drawImage(H,x+5+i*30,y+7-j)}
+  if(e.s)text(g,e.s,x+e.n*30+7,y+12,{col:'#c4201c',out:''});g.globalAlpha=1}

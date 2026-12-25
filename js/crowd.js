@@ -1,4 +1,4 @@
-// The hecklers by the road. One bubble at a time for each player, picked by what the player has just done. No DOM.
+// The hecklers at the corners. One bubble at a time for each player, picked by what the player has just done. No DOM.
 // Original lines in the spirit of 90s drift video commentary, with American references.
 export const LINES={
  start:['Try not to embarrass your mama.','Seat belt on? Not that it will help.','Somebody hold my corn dog. This will be bad.','Big day! Did the DMV sign off on this?','I drove nine hours from Ohio for this?'],
@@ -17,25 +17,33 @@ export const LINES={
  nitro:['Smells like freedom and bad decisions!','There goes the gas money!'],
  wrong:['Other way, Columbus!','Recalculating... recalculating...'],
 };
-const GAP=6.5,KEEP=1.6; // seconds of quiet between bubbles; how long a reaction may wait for a spectator to be in view
+// Bubbles belong to spectators at corners and never move. The line is picked while the corner is still out of sight, so it
+// is already up when the player arrives and can be read all the way through the bend.
+const NEAR=300,FAR=680,PAST=420,GAP=2.2,KEEP=5; // px along the road: where a bubble may go up, and how far behind it comes down; seconds of quiet after one; how long a reaction waits for a corner
 const RANK={jump:5,crash:4,great:4,wrong:4,fumble:3,passed:3,pass:3,good:2,nitro:2,chain:2,shallow:1,start:5};
 const bags={};
 function draw(k){let b=bags[k];if(!b?.length){b=bags[k]=LINES[k].map((_,i)=>i).sort(()=>Math.random()-.5)}return LINES[k][b.pop()]}
-export const newTalk=()=>({say:null,quiet:1.2,want:'start',wantT:6,idle:0,was:{}});
-// t: this player's talk state; place 1 = leading; fan: the nearest spectator in view, or null
-export function heckle(t,c,place,field,fan,dt){
+export const newTalk=()=>({say:null,quiet:0,want:'start',wantT:12,idle:0,last:-1,was:{}});
+// t: this player's talk state; place 1 = leading; spots: the hecklers' corners along the road
+export function heckle(t,c,place,field,spots,T,dt){
   const w=t.was,want=(k,keep=KEEP)=>{if(!t.want||t.wantT<=0||(RANK[k]||0)>=(RANK[t.want]||0)){t.want=k;t.wantT=keep}};
   t.idle=c.drift||c.air?0:t.idle+dt;t.wantT-=dt;
   if(c.hit>.25&&!(w.hit>.25))want('crash');
-  if(c.air&&!w.air)want('jump',3);else if(c.nt>0&&!(w.nt>0))want('nitro');
+  if(c.air&&!w.air)want('jump',7);else if(c.nt>0&&!(w.nt>0))want('nitro');
   if(c.pop&&c.pop!==w.pop){if(c.pop.v>=3000)want('great');else if(c.pop.v>=700)want('good');else if(c.pop.v)want('shallow');else if(c.pop.bad)want('fumble')}
   if(place>w.place)want('passed');else if(place<w.place)want('pass');
   if(c.wrong>1.2&&!(w.wrong>1.2))want('wrong');
   if(c.chain>2&&!(w.chain>2))want('chain');
   Object.assign(w,{hit:c.hit,air:!!c.air,nt:c.nt,pop:c.pop,place,wrong:c.wrong,chain:c.chain});
-  if(t.say){if((t.say.t+=dt)>t.say.l){t.say=null;t.quiet=GAP}return}
-  if((t.quiet-=dt)>0||!fan||c.done)return;
+  const ahead=q=>{let d=q.i-c.i;if(T.loop){d=((d%T.n)+T.n)%T.n;if(d>T.n/2)d-=T.n}return d*T.d};
+  if(t.say){const y=t.say,d=ahead(y.spot);y.t+=dt;if(d<-PAST||d>FAR+300||c.done)y.end=(y.end||0)+dt;if(y.end>.3){t.say=null;t.quiet=GAP}return}
+  if((t.quiet-=dt)>0||c.done)return;
+  let spot=null;for(const q of spots){const d=ahead(q);if(d>NEAR&&d<FAR&&q.i!==t.last){spot=q;break}}if(!spot)return;
   let k=t.want&&t.wantT>0?t.want:null;
-  if(!k&&t.quiet<-1.5)k=t.idle>5?'idle':field>1&&place===field?'last':field>1&&place===1&&Math.random()<.5?'lead':c.drift&&Math.abs(c.slip)<.3?'shallow':Math.random()<.5?'idle':'shallow';
-  if(!k)return;const s=draw(k);t.want=null;t.say={s,k,t:0,l:1.7+s.length*.045,x:fan.x,y:fan.y};}
+  if(!k)k=t.idle>5?'idle':field>1&&place===field&&Math.random()<.6?'last':field>1&&place===1&&Math.random()<.5?'lead':Math.random()<.5?'idle':'shallow';
+  t.want=null;t.last=spot.i;t.say={s:draw(k),k,t:0,spot}}
 export function wrapText(s,n){const o=[''];for(const w of s.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]+=(o.at(-1)?' ':'')+w}return o}
+// ---- the tC's own emotes, thrown at whoever it has just passed ----
+export const EMOTES=[{n:1,s:'LATER!'},{n:2,s:''},{n:1,s:'BYE BYE'},{n:1,s:'隼'},{n:2,s:'EAT IT'},{n:1,s:'TOO SLOW'}];
+export function emotes(cars,dt){for(const c of cars){if(c.spec.id!=='ant10')continue;c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>1.9)c.emo=null;const was=c.behind||(c.behind=new Map());
+  for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>34&&was.get(o)){was.delete(o);if(!c.done&&!o.done&&!c.emoCd&&g<420){c.emoN=((c.emoN??Math.random()*EMOTES.length|0)+1)%EMOTES.length;c.emo={...EMOTES[c.emoN],t:0};c.emoCd=2.6}}}}}

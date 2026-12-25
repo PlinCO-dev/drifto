@@ -3,7 +3,7 @@ import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';
 import {makeCar,stepCar,stepScore,collide,markTandem,catchUp,makeAI,drive,DT} from './physics.js';
 import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel} from './tuner.js';
-import {newTalk,heckle} from './crowd.js';import {nosMax} from './physics.js';
+import {newTalk,heckle,emotes} from './crowd.js';import {nosMax} from './physics.js';
 import * as sv from './save.js';import {KEY} from './save.js';
 import * as rec from './records.js';
 import {cleanName,nameOk,scoreOk} from './rules.js';
@@ -76,7 +76,7 @@ function draw(dt,alpha){
   if(!R){cx.fillStyle='#10182a';cx.fillRect(0,0,cv.width,cv.height);return}
   R.time+=dt;ranking();cx.imageSmoothingEnabled=false;if(R.humans.length>1){cx.fillStyle='#f4f4ee';cx.fillRect(0,0,cv.width,cv.height)}
   if(R.ghost){const q=R.t*15,i=Math.floor(q),f=R.ghost.f,n=f.length/3;R.ghostAt=q>=0&&i<n-1?[0,1].map(k=>f[i*3+k]+(f[i*3+3+k]-f[i*3+k])*(q-i)).concat(f[i*3+2]/100):null}
-  if(save.talk&&!R.attract&&!paused&&R.state==='run')for(const p of R.humans){const v=p.view,c=p.car;let fan=null,bd=1e9;for(const f of R.W.fans){const x=f.x-v.cx,y=f.y-v.cy;if(x<20||y<30||x>v.w-20||y>v.h-20)continue;const d=(f.x-c.x-c.vx*.5)**2+(f.y-c.y-c.vy*.5)**2;if(d<bd){bd=d;fan=f}}heckle(p.talk,c,R.rank.indexOf(c)+1,R.cars.length,fan,dt)}
+  if(!R.attract&&!paused&&R.state==='run'){emotes(R.cars,dt);if(save.talk)for(const p of R.humans)heckle(p.talk,p.car,R.rank.indexOf(p.car)+1,R.cars.length,R.W.spots,R.T,dt)}
   for(const p of R.humans){const v=p.view;track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
     if(R.humans.length>1){cx.fillStyle='#f4f4ee';}}
   if(R.humans.length>1){const g=Math.max(2,Math.round(3*dpr));cx.fillStyle='#f4f4ee';const[,,a,b]=R.humans[0].box;if(a<cv.width)cx.fillRect(a,0,g,cv.height);if(b<cv.height)cx.fillRect(0,b,cv.width,g)}
@@ -124,7 +124,7 @@ const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').tex
 function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',save.tilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
-  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
+  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R)for(const p of R.humans)if(p.talk)p.talk.say=null;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
 // tilt steering: takes the joystick's place while it is on
 function tiltShow(){const on=save.tilt;for(const b of $$('[data-tilt]'))flip(b,on);$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
 let noteT=0;function note(t){const e=$('#note');e.textContent=t;e.hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>e.hidden=true,4500)}
