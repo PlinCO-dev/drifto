@@ -10,7 +10,7 @@ function glyphs(text){ // road lettering mask, read in the direction of travel
   const n=text.length,c=document.createElement('canvas');c.width=16;c.height=16*n;const x=c.getContext('2d',{willReadFrequently:true});x.font='16px DotGothic16,monospace';x.textBaseline='top';x.fillStyle='#fff';
   [...text].forEach((ch,i)=>x.fillText(ch,0,i*16));const d=x.getImageData(0,0,16,16*n).data,m=new Uint8Array(16*16*n);for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>110?1:0;return{m,h:16*n}}
 export function makeWorld(T,atlasImg,masks){
-  const c=T.c,W={T,c,cols:Math.ceil(c.w/CS),rows:Math.ceil(c.h/CS),chunks:[],lights:[],sprites:[],props:[]},th=c.theme,hw=c.hw;
+  const c=T.c,W={T,c,cols:Math.ceil(c.w/CS),rows:Math.ceil(c.h/CS),chunks:[],lights:[],fans:[],sprites:[],props:[]},th=c.theme,hw=c.hw;
   const ramps={g:th.ground.map(hex),a:th.alt.map(hex),r:th.rock.map(hex)},specks=th.specks.map(hex);
   const nor=i=>[-T.ty[i],T.tx[i]];
   // ---- placement ----
@@ -23,17 +23,21 @@ export function makeWorld(T,atlasImg,masks){
   for(const[f,side]of c.shops||[]){let best=null;const base=T.loop?f*T.n:T.s0+f*T.raceLen;for(let o=-40;o<=40&&!best;o+=4)for(const s of[side,-side]){const[x,y]=at(base+o|0,s,hw+88);if(!best&&clear(x,y,48)&&clear(x,y-30,20)&&free(x,y,70))best=[x,y,s,base+o|0]}
     if(!best)continue;const[x,y]=best;W.pads.push({x,y,r:92});const kind=(f*100|0)%2;put(c.theme===undefined||kind?'house':'shop',x,y-14,52);light(x,y+10,110,'255,214,140');
     if(clear(x+58,y+4,8))put('vend',x+58,y+4,12),light(x+58,y+12,52,'220,240,255');if(clear(x-62,y+12,10))put('kei'+(props.length%3),x-62,y+14,18);if(clear(x+20,y+40,4))put('nob1',x+24,y+34,5);if(clear(x-20,y+40,4))put('nob2',x-24,y+34,5)}
+  // spectators are drawn live, so they can cheer
+  const person=(x,y,k)=>{W.fans.push({x:Math.round(x),y:Math.round(y),id:'fan'+(1+(hash(k,7,5)*4|0)),k});occ.push([x,y,5])};
   // corner furniture
   const step=T.d;let lastC=-99;
   for(let i=T.loop?0:12;i<T.n-(T.loop?0:12);i++){const k=T.k[i];const j0=T.I(i-1),j1=T.I(i+1);
     if(Math.abs(k)>1/230&&Math.abs(k)>=Math.abs(T.k[j0])&&Math.abs(k)>=Math.abs(T.k[j1])&&i-lastC>34){lastC=i;const out=k>0?-1:1,tight=Math.abs(k)>1/165;
       for(const o of[-14,-7,0,7,14]){const[x,y]=at(i+o,out,hw+RAIL+14);if(T.dist(x,y)>hw+RAIL+9&&T.wAt(x,y)>4&&free(x,y,8)&&!wallAt(i+o,out))put(k>0?'chev':'chevL',x,y,9)}
       if(tight){const[x,y]=at(i,out,hw+RAIL+46);if(clear(x,y,6)&&free(x,y,6))put('mirror',x,y,6);
-        for(let q=0;q<9;q++){const[a,b]=at(i-22+q*5+(hash(i,q)*3|0),out,hw+RAIL+26+hash(q,i)*34);if(clear(a,b,4)&&free(a,b,5)&&hash(i,q,3)<.75)put('fan'+(1+(hash(q,i,5)*4|0)),a,b,5)}
+        for(let q=0;q<9;q++){const[a,b]=at(i-22+q*5+(hash(i,q)*3|0),out,hw+RAIL+26+hash(q,i)*34);if(clear(a,b,4)&&free(a,b,5)&&hash(i,q,3)<.75)person(a,b,i*9+q)}
         const[tx,ty]=at(i,-out,hw+RAIL+18);if(clear(tx,ty,-2)&&free(tx,ty,10))put('tyres',tx,ty,10)}
       for(const s of[out,-out]){const[x,y]=at(i-46,s,hw+RAIL+22);if(clear(x,y,2)&&free(x,y,8)){put(hash(i,2)>.45?'warn':'board',x,y,12);break}}}}
   function wallAt(i,s){return(s>0?T.wr:T.wl)[T.I(i)]>0}
   for(let i=20,f=1;i<T.n;i+=c.lamps?46:95){f=-f;for(const s of[f,-f]){const[x,y]=at(i,s,hw+RAIL+12);if(T.dist(x,y)>hw+RAIL+6&&T.wAt(x,y)>8&&free(x,y,6)){const lamp=c.lamps||i%3===0;put(lamp?'lamp':'pole',x,y,6);if(lamp)light(x+16,y+6,c.lamps?105:80,'255,196,110',c.lamps?.95:.6);break}}}
+  // little groups all along the road, on whichever side has room
+  for(let i=T.s0+20,g=0;i<(T.loop?T.n+T.s0-20:T.s1+20);i+=52,g++){const s0=T.k[T.I(i)]>0?-1:1;for(const s of[s0,-s0]){if(wallAt(i,s))continue;let n=0;for(let q=0;q<6&&n<4;q++){const[x,y]=at(i-6+q*2.4+hash(g,q)*1.5|0,s,hw+RAIL+20+hash(q,g,2)*20);if(clear(x,y,2)&&free(x,y,6)){person(x,y,g*31+q);n++}}if(n){const[x,y]=at(i,s,hw+RAIL+26);if(c.night||c.lamps)light(x,y,48,'255,214,150',.8);break}}}
   let nsh=0;for(let q=0;q<900&&nsh<3;q++){const x=hash(q,7)*c.w,y=hash(q,8)*c.h,d=T.dist(x,y);if(d>hw+95&&d<hw+210&&clear(x,y,46)&&clear(x,y+58,30)&&clear(x,y-40,10)&&free(x,y,64)){nsh++;put('shrine',x,y,40);put('torii',x,y+58,30);put('lantern',x-26,y+34,6);put('lantern',x+26,y+34,6);put('jizo',x-40,y+30,6);W.pads.push({x,y:y+26,r:50,stone:1});light(x,y+20,90,'255,190,110');light(x-26,y+34,34,'255,210,130');light(x+26,y+34,34,'255,210,130')}}
   // forest
   const pick=(a,h)=>a[Math.min(a.length-1,h*a.length|0)],S=27,big=[];
@@ -41,7 +45,7 @@ export function makeWorld(T,atlasImg,masks){
     const tree=dens>1-c.density&&d>hw+38&&T.dist(x,y-26)>hw+34&&T.dist(x,Math.max(0,y-46))>hw+18&&T.wAt(x,y)>12&&T.wAt(x,y-20)>-4;
     if(tree&&free(x,y,13)){const m=nz(N32,x/12|0,y/12|0);props.push({id:pick(th===undefined?[]:c.trees,cl(h*.55+m*.45)),x:x|0,y:y|0})}
     else if(d>hw+RAIL+16&&T.wAt(x,y)>6&&h<.3&&free(x,y,8))props.push({id:h<.07?pick(c.rocks,h1):pick(c.bushes,h1),x:x|0,y:y|0})}
-  props.sort((a,b)=>a.y-b.y);
+  props.sort((a,b)=>a.y-b.y);W.fans.sort((a,b)=>a.y-b.y);
   // ---- per pixel ----
   const texts=[];const kan=['減速','急カーブ','徐行'];let li=-200;for(let i=0;i<T.n-60;i++)if(i-li>150&&Math.abs(T.k[i])<1/900&&Math.abs(T.k[T.I(i+30)])<1/500&&Math.abs(T.k[T.I(i+62)])>1/260){texts.push({i,g:masks?masks[texts.length]:glyphs(kan[texts.length%3])});li=i}
   const textAt=new Map();for(const t of texts)for(let j=0;j<Math.ceil(t.g.h*2.4/step)+1;j++)textAt.set(T.I(t.i+j),{t,j});

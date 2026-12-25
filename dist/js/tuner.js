@@ -16,10 +16,13 @@ export const PARTS={
  angle:{name:'Angle kit',jp:'切れ角',info:'More steering lock. Bigger slides, most of all on the handbrake.',fx:()=>'+3° slide angle',cost:[3000,8000,18000]},
  weight:{name:'Weight',jp:'軽量化',info:'Stripped cabin, carbon panels. Quicker to pick up and turn in.',fx:()=>'-3% weight',cost:[4000,10000,22000]},
 };
+// The last upgrade: only for a car with every other part at the top level.
+export const NITRO={name:'Nitrous',jp:'ニトロ',info:'A burst of boost on a button. Fire it into the inside of a bend to hop the rail and cut the corner. Sliding refills it.',cost:[30000,45000,60000]};
+export const UPGRADES={...PARTS,nitro:NITRO};
 const lv=(o,k)=>Math.max(0,Math.min(MAX,o?.[k]|0));
 // A car with its upgrades fitted. Returns the stock car itself when nothing is.
 export function tuned(c,o){const e=lv(o,'engine'),g=lv(o,'gear'),t=lv(o,'tyres'),a=lv(o,'angle'),w=lv(o,'weight');if(!(e+g+t+a+w))return c;
-  return{...c,power:c.power*(1+ENG(c)*e)*(1+.015*w),top:c.top*(1+TOP(c)*g),grip:c.grip*(1+.03*t),slide:c.slide*(1+.03*t),steer:c.steer*(1+.02*w),mass:c.mass*(1-.03*w),angle:.052*a}}
+  return{...c,power:c.power*(1+ENG(c)*e)*(1+.015*w),top:c.top*(1+TOP(c)*g),grip:c.grip*(1+.03*t),slide:c.slide*(1+.03*t),steer:c.steer*(1+.02*w),mass:c.mass*(1-.03*w),angle:.052*a,nitro:total(o)>=ALL?lv(o,'nitro'):0}}
 // n upgrade levels spread evenly over the parts
 export const spread=n=>{const k=Object.keys(PARTS),o={};n=Math.max(0,Math.min(ALL,Math.round(n)));for(let i=0;i<n;i++){const p=k[i%k.length];o[p]=(o[p]||0)+1}return o};
 export const total=o=>Object.keys(PARTS).reduce((a,k)=>a+lv(o,k),0);
@@ -29,6 +32,9 @@ export function rivals(k){const x=k/13;return{skill:.2+.75*x,agg:Math.min(1,x*1.
 export const rivalText=r=>`Rivals: ${r.levels.map(l=>LEVELS[l]).join(' and ').replace(' and ',r.levels.length>2?', ':' and ')} cars, ${r.parts?`tuned ${r.parts}/${ALL}`:'stock'}, ${r.agg<.3?'polite':r.agg<.65?'pushy':'rough'}`;
 // rival q of a field: the quickest first, the rest a little behind
 export const rivalParts=(r,q)=>spread(r.parts?r.parts+1-q:0);
+// ---- unlocking: in career mode the faster groups open as the player's lifetime drift points add up ----
+export const UNLOCK=[0,60000,180000,400000];
+export const openLevel=n=>UNLOCK.filter(v=>n>=v).length-1;
 // ---- career: the courses in order, top three to move on ----
 export const PASS_PLACE=3,FIELD=5;
 export const prize=(k,place)=>place<=3?Math.round((3000+1500*k)*[1,.6,.4][place-1]/100)*100:0;

@@ -12,14 +12,31 @@ export function makeCar(spec,T,slot){
   const row=slot*52+36,i=T.I(T.s0-Math.round(row/T.d)),off=(slot&1?1:-1)*T.hw*.44;
   const p0=(T.loop&&i>T.n/2?i-T.n:i)-T.s0;return{spec,s:p0*T.d,sv:0,lane:0,x:T.x[i]-T.ty[i]*off,y:T.y[i]+T.tx[i]*off,a:Math.atan2(T.ty[i],T.tx[i]),vx:0,vy:0,w:0,i,pi:i,prog:(T.loop&&i>T.n/2?i-T.n:i)-T.s0,best:0,
     slip:0,spd:0,vf:0,drift:false,dt:0,hb:false,brake:0,gas:0,steer:0,gear:1,rpm:.2,boost:0,hit:0,lat:0,wrong:0,done:0,
-    score:0,combo:0,mult:1,comboT:0,grace:0,pop:null,topCombo:0,topSpd:0}}
+    nos:spec.nitro?spec.nitro+1:0,nt:0,air:null,score:0,combo:0,mult:1,comboT:0,grace:0,pop:null,topCombo:0,topSpd:0}}
 // Catch-up: a car well behind the leader gets a little more engine and top speed. The slower it is next to the leader, the
 // more it gets, and it fades out as the gap closes. Players get it too.
 const CATCH=.08,rate=s=>s.top*Math.sqrt(s.slide);
 export function catchUp(cars,dt){let l=null;for(const c of cars)if(!c.done&&(!l||c.s>l.s))l=c;
   for(const c of cars){const far=l&&c!==l&&!c.done?cl((l.s-c.s-220)/700,0,1):0,slow=far?cl((rate(l.spec)/rate(c.spec)-1)/.15,0,1):0;c.cu=(c.cu||0)+(far*(.35+.65*slow)*CATCH*(c.help??1)-(c.cu||0))*Math.min(1,dt*.8)}}
+// ---- nitrous ----
+// A shot is NOS seconds of extra power. Fire one and steer into the inside rail of a bend, and the car hops the rail, cuts
+// across the corner and lands back on the road further along. Sliding slowly refills the bottle.
+export const NOS=1.6,nosMax=s=>s.nitro?s.nitro+1:0;const REACHJ=1200,FLY=640;
+// where a hop from here would land: the point ahead that saves the most road, or null if there is no corner to cut
+export function jumpSpot(c,T){const sd=Math.sign(c.lat);if(Math.abs(c.lat)<T.hw*.38||c.spd<120)return null;let K=0;for(let m=0;m<=20;m+=2)K=Math.max(K,T.k[T.I(c.i+m)]*sd);if(K<1/650)return null;
+  let b=null,bs=22;const ux=c.vx/c.spd,uy=c.vy/c.spd;for(let m=12;m*T.d<REACHJ;m+=2){if(!T.loop&&c.i+m>T.n-40)break;const j=T.I(c.i+m),x=T.x[j]-T.ty[j]*sd*T.hw*.3,y=T.y[j]+T.tx[j]*sd*T.hw*.3,dx=x-c.x,dy=y-c.y,L=Math.hypot(dx,dy);
+    if(L<70||L>FLY||(dx*-T.ty[c.i]+dy*T.tx[c.i])*sd<0||(dx*ux+dy*uy)/L<-.1)continue;const save=m*T.d-L*1.05;if(save>bs){bs=save;b={j,m,x,y,L}}}return b}
+function nitrous(c,inp,T,dt,events){const press=inp.nos&&!c.nosK;c.nosK=!!inp.nos;const max=nosMax(c.spec);c.nt=Math.max(0,c.nt-dt);
+  if(c.drift)c.nos=Math.min(max,c.nos+dt*.05);
+  if(press&&c.nos>=1&&!c.nt){c.nos--;c.nt=NOS;events?.push({t:'nos',c})}
+  c.look=(c.look||0)-dt;if(c.look<=0){c.look=.06;c.spot=c.nos>=1||c.nt?jumpSpot(c,T):null}
+  if(c.nt&&c.spot&&inp.steer*Math.sign(c.lat)>.15){const q=jumpSpot(c,T);if(q){const v=Math.max(c.spd*1.2,340);c.air={t:0,l:q.L/v,v,x:c.x,y:c.y,q,i:c.i,a:c.a,da:wrap(Math.atan2(T.ty[q.j],T.tx[q.j])-c.a),up:18+q.L*.1};c.vx=(q.x-c.x)/q.L*v;c.vy=(q.y-c.y)/q.L*v;c.drift=false;c.w=0;c.slip=0;c.nt=0;c.spot=null;events?.push({t:'jump',c})}}}
+function fly(c,T,dt,events){const f=c.air;f.t+=dt;const u=Math.min(1,f.t/f.l),i=T.I(f.i+Math.round(f.q.m*u));c.x=f.x+(f.q.x-f.x)*u;c.y=f.y+(f.q.y-f.y)*u;c.h=f.up*4*u*(1-u);c.a=wrap(f.a+f.da*u*u*(3-2*u));
+  let di=i-c.pi;if(T.loop){if(di>T.n/2)di-=T.n;if(di<-T.n/2)di+=T.n}c.prog+=di;c.pi=c.i=i;c.s=c.prog*T.d;c.sv=f.v;c.spd=f.v;c.rpm+=(1-c.rpm)*Math.min(1,dt*6);c.grace=.75;c.wrong=0;
+  if(u>=1){c.air=null;c.h=0;c.vx=T.tx[i]*f.v*.96;c.vy=T.ty[i]*f.v*.96;c.lat=lateral(T,c.x,c.y,i);c.steer*=.3;c.combo+=600;c.pop={txt:'CORNER CUT',jp:'大ジャンプ！',t:1.4};events?.push({t:'land',c})}}
 export function stepCar(c,inp,T,dt,events){
-  const s=c.spec,g=T.c.grip||1,grip=g+(1-g)*s.awd*.45,cu=1+(c.cu||0),top=s.top*cu;
+  if(c.air)return fly(c,T,dt,events);if(c.spec.nitro){nitrous(c,inp,T,dt,events);if(c.air)return}
+  const nb=c.nt>0,s=c.spec,g=T.c.grip||1,grip=g+(1-g)*s.awd*.45,cu=1+(c.cu||0),top=s.top*cu*(nb?1.16:1);if(nb&&!(inp.gas>.9)&&!inp.brake)inp={...inp,gas:1};
   const sr=inp.dig?(inp.steer*c.steer<=0?13:5.5):12,steer=c.steer+=cl(inp.steer-c.steer,-dt*sr,dt*sr); // keys ease on, snap off
   // touch has no brake pedal: holding the handbrake at a standstill backs the car out
   if(inp.auto){c.rv=inp.hb&&(c.rv>.4||c.spd<30)?(c.rv||0)+dt:0;if(c.rv>.4)inp={...inp,gas:0,brake:1,hb:false}}
@@ -28,7 +45,7 @@ export function stepCar(c,inp,T,dt,events){
   const slip=spd>30&&vf>-10?Math.atan2(vl,Math.abs(vf)):0,as=Math.abs(slip);
   // engine, brakes, drag
   const torque=vf<60?1:1.08-.38*Math.max(0,vf-60)/(top-60);
-  let ax=0;if(inp.gas>0)ax+=s.power*cu*inp.gas*Math.max(0,torque)*(vf<0?1.6:1)*(.55+.45*grip);
+  let ax=0;if(inp.gas>0)ax+=s.power*(nb?1.75:1)*cu*inp.gas*Math.max(0,torque)*(vf<0?1.6:1)*(.55+.45*grip);
   if(inp.brake>0)ax-=vf>8?520*inp.brake*(.4+.6*grip):inp.gas>0?0:vf>-110?200*inp.brake:0;
   if(inp.hb&&vf>0)ax-=c.drift?34:85;
   ax-=s.power*.7*vf*Math.abs(vf)/(top*top)*(.55+.45*grip)+(inp.gas||Math.abs(vf)<2?0:Math.sign(vf)*42);
@@ -93,7 +110,7 @@ export function stepScore(c,dt){
   if(c.pop&&(c.pop.t-=dt)<=0)c.pop=null;
   const as=Math.abs(c.slip);if(c.drift&&as>.2&&c.spd>120){const near=1+.8*Math.max(0,(Math.abs(c.lat)-30)/40);c.combo+=c.spd*Math.min(1.1,as)*near*tandemBonus(c)*dt*.9;c.comboT+=dt;c.grace=.75;c.mult=Math.min(5,1+Math.floor(c.comboT/1.3)*.5)}
   else if(c.combo>0&&(c.grace-=dt)<=0){const v=Math.round(c.combo*c.mult);if(v>=100){c.score+=v;c.topCombo=Math.max(c.topCombo,v);let w=null;for(const q of WORDS)if(v>=q[0])w=q;c.pop={txt:w?w[1]:'',jp:w?w[2]:'',v,t:1.6}}c.combo=0;c.mult=1;c.comboT=0}}
-export function collide(a,b,events){const dx=b.x-a.x,dy=b.y-a.y;if(dx*dx+dy*dy>6400)return;
+export function collide(a,b,events){if(a.air||b.air)return;const dx=b.x-a.x,dy=b.y-a.y;if(dx*dx+dy*dy>6400)return;
   const ra=a.spec.hwid-.4,rb=b.spec.hwid-.4,D=ra+rb,oa=a.spec.hl-ra-3.5,ob=b.spec.hl-rb-3.5; // three circles along each car, at its own size
   for(const p of[-oa,0,oa])for(const q of[-ob,0,ob]){const ax=a.x+Math.cos(a.a)*p,ay=a.y+Math.sin(a.a)*p,bx=b.x+Math.cos(b.a)*q,by=b.y+Math.sin(b.a)*q;let ex=bx-ax,ey=by-ay;const d=Math.hypot(ex,ey);if(d>=D||d<.01)continue;ex/=d;ey/=d;
     const o=(D-d)/2,ma=b.spec.mass/(a.spec.mass+b.spec.mass),mb=1-ma;a.x-=ex*o*ma*2;a.y-=ey*o*ma*2;b.x+=ex*o*mb*2;b.y+=ey*o*mb*2;

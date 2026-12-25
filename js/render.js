@@ -1,4 +1,5 @@
-import {tandemBonus} from './physics.js';
+import {tandemBonus,nosMax} from './physics.js';
+import {wrapText} from './crowd.js';
 import {A,ATLAS,carSheet,drawCar,text,CELL} from './assets.js';
 import {N64,N16,N32,nz,hash} from './track.js';
 export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870'];
@@ -23,8 +24,10 @@ export function drawWorld(v,R,alpha){
   // ghost car
   const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;drawCar(g,carSheet(R.ghost.car,'#8ad8ff'),gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
   const smk=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||!vis(p.x,p.y,24))continue;const q=p.t/p.l,s=smk[Math.min(11,(p.s+q*p.g)|0)];g.globalAlpha=(1-q)*p.a;g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
+  // spectators hop when a car comes by
+  for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
-  for(const k of order){if(!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,y=k.y+k.vy*alpha-cy;drawCar(g,carSheet(k.spec.id,k.paint),k.a+k.w*alpha,x,y);
+  for(const k of order){if(!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.id,k.paint),k.a+k.w*alpha,x,y);
     if(k.brake>.1||k.hb){const ca=Math.cos(k.a),sa=Math.sin(k.a);g.globalCompositeOperation='lighter';const re=k.spec.hl-3,tw=k.spec.hwid-4;for(const s of[-tw,tw]){const X=Math.round(x-ca*re-sa*s),Y=Math.round(y-sa*re+ca*s-7);g.fillStyle='#a01410';g.fillRect(X-2,Y-1,5,3);g.fillStyle='#ff5030';g.fillRect(X-1,Y,3,1)}g.globalCompositeOperation='source-over'}}
   parts(false);
   // start / finish gantries stand over the cars
@@ -38,7 +41,7 @@ export function drawWorld(v,R,alpha){
       L.globalAlpha=1}
     g.globalCompositeOperation='multiply';g.drawImage(v.lm,0,0,lw,lh,0,0,lw*2,lh*2);g.globalCompositeOperation='source-over'}
   if(c.night||c.lamps||c.snow||c.fog){const f=fog(),ox=((-cx*1.15+t*9)%256+256)%256-256,oy=((-cy*1.15+t*3)%256+256)%256-256;g.globalAlpha=c.wet||c.fog?.42:.26;for(let y=oy;y<h;y+=256)for(let x=ox;x<w;x+=256)g.drawImage(f,Math.round(x),Math.round(y));g.globalAlpha=1}
-  g.globalCompositeOperation='lighter';for(const p of R.sparks)if(vis(p.x,p.y,8)){const q=1-p.t/p.l;g.fillStyle=p.fl?(q>.5?'#ffe0a0':'#e05a18'):(q>.6?'#fff0b0':q>.3?'#ff9a30':'#a03010');const s=p.fl?Math.ceil(q*5):q>.5?2:1;g.fillRect(Math.round(p.x-cx-s/2),Math.round(p.y-cy-p.h-s/2),s,s)}g.globalCompositeOperation='source-over';
+  g.globalCompositeOperation='lighter';for(const p of R.sparks)if(vis(p.x,p.y,8)){const q=1-p.t/p.l;g.fillStyle=p.fl===2?(q>.55?'#e8fbff':q>.25?'#5cc8ff':'#2a5cff'):p.fl?(q>.5?'#ffe0a0':'#e05a18'):(q>.6?'#fff0b0':q>.3?'#ff9a30':'#a03010');const s=p.fl?Math.ceil(q*5):q>.5?2:1;g.fillRect(Math.round(p.x-cx-s/2),Math.round(p.y-cy-p.h-s/2),s,s)}g.globalCompositeOperation='source-over';
   return g}
 const LEAF=['#e8542a','#f8a030','#c83a20','#f8cc48'],PET=['#ffd8e6','#f8b0cc','#fff0f6'];
 function weather(g,k,cx,cy,w,h,t){const wrap=(v,m)=>((v%m)+m)%m;if(!k||k==='clear')return;const W=w+40,H=h+40,area=w*h/230400;
@@ -62,6 +65,10 @@ export function hud(g,v,R,p,ins){
   // speed + tacho
   const kmh=Math.round(c.spd*.44),sx=touchy?w/2+40:Rr,sy=touchy&&h>w?B-172*(R.dpr||1)/s:B-34;text(g,kmh,sx-34,sy,{s:2,al:1});text(g,'km/h',sx,sy+16,{al:1,col:'#c8d4ec'});text(g,c.vf<-8?'R':c.gear,sx,sy-1,{al:1,col:'#ffd21e'});
   for(let i=0;i<16;i++){const on=c.rpm*16>i;g.fillStyle='#0a0e1c';g.fillRect(sx-97+i*6,sy-8,6,7);g.fillStyle=on?(i>13?'#ff4030':i>10?'#ffd21e':'#eef4ff'):'#3a4666';g.fillRect(sx-96+i*6,sy-7,4,5)}
+  // nitrous: shots left, and a nudge when a corner is there to be cut
+  const N=nosMax(c.spec);if(N){const x0=sx-97,y0=sy-19;text(g,'N2O',x0,y0-5,{col:c.nt?'#fff':'#6cd8ff'});for(let q=0;q<N;q++){const f=Math.max(0,Math.min(1,c.nos-q));g.fillStyle='#0a0e1c';g.fillRect(x0+28+q*15,y0,14,7);g.fillStyle='#3a4666';g.fillRect(x0+29+q*15,y0+1,12,5);g.fillStyle=f>=1?'#5cd0ff':'#3a7cb0';g.fillRect(x0+29+q*15,y0+1,Math.round(12*f),5)}
+    if(c.spot&&!c.done&&!c.air&&R.state==='run')text(g,c.nt?'STEER IN!':'NITRO = JUMP',c.x-v.cx,c.y-v.cy+34,{al:.5,col:'#6cd8ff'})}
+  bubble(g,v,p,{l:L,r:Rr,t:touchy?y2+100:Tp+(small?72:58),b:touchy?(h>w?h*.6:h-120):h-98});
   // drift
   const cxm=w/2,dy=Tp+(small&&!touchy?36:small?40:4);if(c.combo>40){text(g,Math.round(c.combo),cxm,dy,{s:2,al:.5,col:c.mult>=3?'#ff7a3a':c.mult>1.4?'#ffd21e':'#fff'});text(g,(c.tan?(c.chain>2?'CHAIN '+c.chain+' ':'TANDEM '):'')+'x'+(c.mult*tandemBonus(c)).toFixed(1),cxm,dy+32,{al:.5,col:c.tan?'#6cf08a':'#fff'});const a=Math.min(1,Math.abs(c.slip)/1.1);g.fillStyle='#0a0e1c';g.fillRect(cxm-31,dy+50,62,5);g.fillStyle='#ff5a30';g.fillRect(cxm-30,dy+51,Math.round(60*a),3)}
   else if(c.pop){const u=c.pop;if(u.jp&&!R.noJp)text(g,u.jp,cxm,dy,{s:2,al:.5,col:'#ffd21e'});if(u.txt)text(g,u.txt,cxm,dy+(u.jp?33:0),{al:.5,s:u.bad?2:1,col:u.bad?'#ff5040':'#fff'});if(u.v)text(g,'+'+u.v,cxm,dy+(u.jp?50:0),{al:.5})}
@@ -71,3 +78,12 @@ export function hud(g,v,R,p,ins){
   if(c.done&&!R.over){text(g,'FINISH',cxm,h/2-58,{s:3,al:.5,col:'#ffd21e'});text(g,race?['1st','2nd','3rd'][c.place-1]||c.place+'th':R.mode==='drift'?Math.round(c.score)+' pt':fmt(c.done),cxm,h/2-8,{s:2,al:.5})}
   else if(c.wrong>.8&&Math.floor(R.time*4)&1)text(g,'WRONG WAY',cxm,h/2-50,{s:2,al:.5,col:'#ff5040'});
   if(p.lost)text(g,'Reconnect controller',cxm,h/2+20,{al:.5,col:'#ffd21e'})}
+
+// what a spectator is shouting: starts over their head, then waits at the edge of the view while it is read
+function bubble(g,v,p,b){const q=p.talk?.say;if(!q)return;const L=wrapText(q.s,v.w<430?20:24),bw=Math.max(...L.map(s=>s.length))*8+12,bh=L.length*15+8,c=p.car,fx=q.x-v.cx,fy=q.y-v.cy-14;
+  let x=Math.max(b.l,Math.min(b.r-bw,fx-bw/2)),y=Math.max(b.t,Math.min(b.b-bh,fy-bh-8));const X=c.x-v.cx,Y=c.y-v.cy-(c.h||0);
+  if(x<X+58&&x+bw>X-58&&y<Y+52&&y+bh>Y-58){const up=Y-58-bh,dn=Y+52,lf=X-58-bw,rt=X+58;if(up>=b.t)y=up;else if(fx<X&&lf>=b.l)x=lf;else if(rt+bw<=b.r)x=rt;else if(lf>=b.l)x=lf;else if(dn+bh<=b.b)y=dn;else return}
+  q.px=q.px===undefined?x:q.px+(x-q.px)*.14;q.py=q.py===undefined?y:q.py+(y-q.py)*.14;x=Math.round(q.px);y=Math.round(q.py);
+  g.globalAlpha=.9*Math.min(1,q.t*8,(q.l-q.t)*4);g.fillStyle='#0a0e1c';g.fillRect(x+1,y-1,bw-2,bh+2);g.fillRect(x-1,y+1,bw+2,bh-2);g.fillStyle='#f8f6ec';g.fillRect(x+1,y,bw-2,bh);g.fillRect(x,y+1,bw,bh-2);
+  if(fy>y+bh&&fy<y+bh+60&&fx>x-20&&fx<x+bw+20){const tx=Math.round(Math.max(x+8,Math.min(x+bw-12,fx)));for(let i=0;i<6;i++){g.fillStyle='#0a0e1c';g.fillRect(tx-1+(i>>1),y+bh+i,8-i,1);g.fillStyle='#f8f6ec';g.fillRect(tx+(i>>1),y+bh+i-1,Math.max(1,6-i),1)}}
+  L.forEach((s,i)=>text(g,s,x+6,y+4+i*15,{col:'#12182c',out:''}));g.globalAlpha=1}

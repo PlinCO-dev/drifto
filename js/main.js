@@ -2,7 +2,8 @@ import {CARS,COURSES,TIERS,PAINTS} from './data.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';
 import {makeCar,stepCar,stepScore,collide,markTandem,catchUp,makeAI,drive,DT} from './physics.js';
-import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD} from './tuner.js';
+import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel} from './tuner.js';
+import {newTalk,heckle} from './crowd.js';import {nosMax} from './physics.js';
 import * as sv from './save.js';import {KEY} from './save.js';
 import * as rec from './records.js';
 import {cleanName,nameOk,scoreOk} from './rules.js';
@@ -31,7 +32,7 @@ function newRace(w,mode,humans,field,attract){
   const{T,W}=w,cars=[],n=humans.length+field;const recK=w.k+':'+mode;
   const used=new Set(humans.map(h=>h.car)),pool=CARS.map((_,i)=>i).filter(i=>!used.has(i)&&(attract||lv.levels.includes(levelOf(CARS[i])))).sort(()=>Math.random()-.5);
   for(let q=0;q<field;q++){const c=makeCar(tuned(CARS[pool[q%pool.length]],attract?null:rivalParts(lv,q)),T,q);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
-  const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q);c.help=lv.help;c.paint=PAINTS[h.paint][1];c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView()}});
+  const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q);c.help=lv.help;c.paint=PAINTS[h.paint][1];c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk()}});
   R={T,W,k:w.k,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract?0:-3.6,time:0,state:attract?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,best:mode==='time'?save.best[recK]?.t:0,rec:[],recK,top:attract?null:rec.top(T.c.id),stage:attract?null:stage};
   if(attract){R.humans=[{car:cars[0],col:'#fff',view:makeView(),attract:1}];for(let i=0;i<120*7;i++)simStep(DT)}
   if(mode==='time'&&pl.length===1){try{R.ghost=JSON.parse(localStorage.getItem(KEY+'-ghost-'+w.k))}catch{}if(R.ghost&&!(R.ghost.f?.length>6))R.ghost=null}
@@ -51,11 +52,14 @@ function simStep(dt){
   for(let i=0;i<R.cars.length;i++)for(let j=i+1;j<R.cars.length;j++)collide(R.cars[i],R.cars[j],ev);
   markTandem(R.cars);
   for(const e of ev){const hs=R.humans.filter(h=>h.car===e.c||h.car===e.o);if(e.t==='hit'){if(e.p>.12){for(let i=0;i<4+e.p*14;i++)R.sparks.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.5)*260,h:5,vh:50+Math.random()*60,t:0,l:.2+Math.random()*.35});if(hs.length&&!R.attract){snd.thud(e.p);for(const h of hs){h.view.shake=Math.max(h.view.shake,e.p);rumble(h.dev,e.p,.6,160)}}}}
+    else if(e.t==='nos'||e.t==='jump'||e.t==='land'){if(hs.length&&!R.attract){if(e.t==='nos')snd.nos();else snd.thud(e.t==='land'?.7:.25);for(const h of hs){if(e.t==='land'&&!reduced)h.view.shake=Math.max(h.view.shake,.5);rumble(h.dev,.7,.8,220)}}
+      if(e.t==='land')for(let i=0;i<16;i++)R.smoke.push({x:e.c.x,y:e.c.y,vx:(Math.random()-.5)*190,vy:(Math.random()-.5)*150,t:0,l:.5+Math.random()*.5,s:3,g:7,up:6,a:.6,z:0})}
     else if(e.t==='shift'&&hs.length&&!R.attract){if(e.c.boost>.5&&e.c.spec.turbo){snd.blow(e.c.spec.turbo);const c=e.c;for(let i=0;i<3;i++)R.sparks.push({x:c.x-Math.cos(c.a)*c.spec.hl+Math.random()*3,y:c.y-Math.sin(c.a)*c.spec.hl-1,vx:-Math.cos(c.a)*40,vy:-Math.sin(c.a)*40,h:2,vh:0,t:0,l:.12+Math.random()*.08,fl:1})}}}
   for(const L of[R.smoke,R.sparks])for(let i=L.length-1;i>=0;i--){const p=L[i];p.t+=dt;if(p.t>p.l){L[i]=L.at(-1);L.pop();continue}p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.vh!==undefined){p.h+=p.vh*dt;p.vh-=380*dt;if(p.h<0){p.h=0;p.vh*=-.4}}else{p.vx*=1-dt*2;p.vy*=1-dt*2}}
   R.lead=R.humans.length?R.humans.reduce((a,b)=>b.car.prog>a.car.prog?b:a).car:null}
 const solo=()=>R&&R.humans.filter(h=>h.dev?.[0]==='k').length===1;
-function fx(c,dt){const T=R.T,ca=Math.cos(c.a),sa=Math.sin(c.a),as=Math.abs(c.slip),sl=(c.drift&&as>.12)||(c.hb&&c.spd>60)||(c.gas>.8&&c.spd<70&&c.spd>4&&R.t<1.6);
+function fx(c,dt){if(c.air){c.wp=null;return}if(c.nt>0&&Math.random()<dt*90){const a=c.a,s=(Math.random()-.5)*c.spec.hwid;R.sparks.push({x:c.x-Math.cos(a)*c.spec.hl-Math.sin(a)*s*.6,y:c.y-Math.sin(a)*c.spec.hl+Math.cos(a)*s*.6-2,vx:c.vx-Math.cos(a)*170,vy:c.vy-Math.sin(a)*170,h:2,vh:0,t:0,l:.16+Math.random()*.12,fl:2})}
+  const T=R.T,ca=Math.cos(c.a),sa=Math.sin(c.a),as=Math.abs(c.slip),sl=(c.drift&&as>.12)||(c.hb&&c.spd>60)||(c.gas>.8&&c.spd<70&&c.spd>4&&R.t<1.6);
   const ar=-c.spec.axR,tr=c.spec.hwid-3,w=[-tr,tr].map(s=>[c.x-ca*ar-sa*s,c.y-sa*ar+ca*s]);
   if(sl){if(c.wp)w.forEach((q,i)=>R.W.skid(c.wp[i][0],c.wp[i][1],q[0],q[1],.10+Math.min(.12,as*.14)));c.wp=w;c.sm=(c.sm||0)+dt*(14+34*Math.min(1,as*1.4))*(c.spd>40?1:.7);
     while(c.sm>1){c.sm--;if(R.smoke.length>520)break;const q=w[Math.random()*2|0];R.smoke.push({x:q[0],y:q[1]-2,vx:c.vx*.22+(Math.random()-.5)*34,vy:c.vy*.22+(Math.random()-.5)*34,t:0,l:.7+Math.random()*.7,s:2+Math.random()*3,g:6+Math.random()*4,up:8+Math.random()*10,a:.62,z:Math.random()<.45})}}
@@ -72,6 +76,7 @@ function draw(dt,alpha){
   if(!R){cx.fillStyle='#10182a';cx.fillRect(0,0,cv.width,cv.height);return}
   R.time+=dt;ranking();cx.imageSmoothingEnabled=false;if(R.humans.length>1){cx.fillStyle='#f4f4ee';cx.fillRect(0,0,cv.width,cv.height)}
   if(R.ghost){const q=R.t*15,i=Math.floor(q),f=R.ghost.f,n=f.length/3;R.ghostAt=q>=0&&i<n-1?[0,1].map(k=>f[i*3+k]+(f[i*3+3+k]-f[i*3+k])*(q-i)).concat(f[i*3+2]/100):null}
+  if(save.talk&&!R.attract&&!paused&&R.state==='run')for(const p of R.humans){const v=p.view,c=p.car;let fan=null,bd=1e9;for(const f of R.W.fans){const x=f.x-v.cx,y=f.y-v.cy;if(x<20||y<30||x>v.w-20||y>v.h-20)continue;const d=(f.x-c.x-c.vx*.5)**2+(f.y-c.y-c.vy*.5)**2;if(d<bd){bd=d;fan=f}}heckle(p.talk,c,R.rank.indexOf(c)+1,R.cars.length,fan,dt)}
   for(const p of R.humans){const v=p.view;track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
     if(R.humans.length>1){cx.fillStyle='#f4f4ee';}}
   if(R.humans.length>1){const g=Math.max(2,Math.round(3*dpr));cx.fillStyle='#f4f4ee';const[,,a,b]=R.humans[0].box;if(a<cv.width)cx.fillRect(a,0,g,cv.height);if(b<cv.height)cx.fillRect(0,b,cv.width,g)}
@@ -79,7 +84,7 @@ function draw(dt,alpha){
     const m=R.W.mini,k=Math.max(1,Math.floor((h-24)/m.cv.height));g.imageSmoothingEnabled=false;const ox=14,oy=(h-m.cv.height*k)>>1;g.drawImage(m.cv,ox,oy,m.cv.width*k,m.cv.height*k);for(const c of R.cars){g.fillStyle=c.col;g.fillRect(Math.round((c.x*m.k+m.o)*k)+ox-2,Math.round((c.y*m.k+m.o)*k)+oy-2,5,5)}
     const X=ox+m.cv.width*k+10;R.rank.slice(0,Math.floor((h-24)/18)).forEach((c,i)=>text(g,`${i+1} ${c.name}`,X,14+i*18,{col:c.col}));cx.drawImage(f,0,0,w,h,x,y,w*s,h*s)}}
 // ---- main loop ----
-const levelDot=$('#level i');let last=0,acc=0,recT=0;
+const levelDot=$('#level i');let last=0,acc=0,recT=0,nosN=-1;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();
   if(R&&!paused&&!loading){for(const p of R.humans)if(!R.attract){p.inp=read(p.dev,solo());if(p.inp.lost&&!p.lost&&!R.over)pause(true);p.lost=p.inp.lost}
     acc+=dt;while(acc>=DT){simStep(DT);acc-=DT}
@@ -87,12 +92,13 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
       R.humans.forEach((p,i)=>{snd.engineSet(i,p.car,!p.car.done);const c=p.car;if(c.drift&&c.spd>100&&(p.rt=(p.rt||0)+dt)>.1){p.rt=0;rumble(p.dev,.05,Math.min(.45,Math.abs(c.slip)*.5),110)}});
       const left=R.humans.filter(p=>!p.car.done).length;if(left<R.humans.length)R.endT+=dt;if(!R.over&&(!left&&R.endT>2.2&&R.humans.every(p=>R.t-p.car.done>2)||R.endT>45))finish()}
     else if(R.cars.some(c=>c.prog>R.T.raceLen*(R.T.loop?2:1)-20))newRace(world,'race',[],4,true)}
+  if(screen==='race'&&R&&!R.attract){const q=R.humans.find(p=>p.dev==='t'),n=q?Math.floor(q.car.nos):0;if(q&&n!==nosN){nosN=n;$('#tnos b').textContent=n;$('#tnos').classList.toggle('off',n<1)}}
   if(tilt.live&&screen==='race')levelDot.style.transform=`translateX(${tilt.steer*levelDot.parentNode.clientWidth*.44}px)`;
   draw(dt,paused?0:acc)}
 function finish(){R.over=true;bank();snd.engines([]);show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
@@ -115,7 +121,7 @@ const LEVEL=['Off','Medium','Full'],ASSIST=[0,.6,1];
 // settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
 const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
 const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
-function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',save.tilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
+function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',save.tilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
   for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
@@ -180,8 +186,11 @@ function rSetup(){
   for(const b of $$('.course'))b.onclick=()=>{save.course=+b.dataset.c;persist();slots=[null,null,null,null];show('garage');join(lastDev)};
   const r=$('#o-r');if(r)r.onclick=()=>{save.rivals=(save.rivals+1)%6;persist();r.lastElementChild.textContent=save.rivals}}
 $('#s-back').onclick=()=>show('title');
+// career: faster groups stay shut until enough drift points have been earned. Quick races are open to every car.
+const shut=i=>stage!==null&&levelOf(CARS[i])>openLevel(save.earned),STREET=CARS.map((_,i)=>i).filter(i=>levelOf(CARS[i])===0);
+const shutText=i=>`${LEVELS[levelOf(CARS[i])]} cars open at ${pt(UNLOCK[levelOf(CARS[i])])} drift points earned`;
 // garage: each device owns one card
-function join(dev){if(slots.some(s=>s?.dev===dev))return;const i=slots.indexOf(null);if(i<0)return;slots[i]={dev,slot:i,car:save.cars[i],paint:save.paints[i],ready:false};snd.ui('ok');rGarage()}
+function join(dev){if(slots.some(s=>s?.dev===dev))return;const i=slots.indexOf(null);if(i<0)return;slots[i]={dev,slot:i,car:shut(save.cars[i])?STREET[i]:save.cars[i],paint:save.paints[i],ready:false};snd.ui('ok');rGarage()}
 function garageNav(dev,a,rep){const s=slots.find(q=>q?.dev===dev);if(!s){if((a==='ok'||a==='start')&&!rep)join(dev);else if(a==='back'&&!slots.some(Boolean))show(fromRace());return}
   if(a==='ok'||a==='start'){if(!rep)ready(s,true)}else if(a==='back'){if(rep)return;snd.ui('back');if(s.ready)ready(s,false);else leave(s)}
   else if(a==='tune'||a==='cars'){if(!rep&&!s.ready)a==='tune'?openShop(s):openCars(s)}
@@ -190,17 +199,17 @@ function leave(s){slots[s.slot]=null;if(!slots.some(Boolean))show(fromRace());el
 const order=()=>groups(save.group).flatMap(g=>g[1]);
 function pickCar(s,d){const o=order();s.car=o[(o.indexOf(s.car)+d+o.length)%o.length];save.cars[s.slot]=s.car;persist();snd.ui('mv');rGarage()}
 function pickPaint(s,p){s.paint=p;save.paints[s.slot]=p;persist();snd.ui('mv');rGarage()}
-function ready(s,v){s.ready=v;if(v)snd.ui('ok');rGarage();const J=slots.filter(Boolean);if(J.length&&J.every(q=>q.ready))setTimeout(()=>{if(screen==='garage'&&!loading&&slots.filter(Boolean).every(q=>q.ready))start(slots.filter(Boolean))},350)}
+function ready(s,v){if(v&&shut(s.car)){snd.ui('back');note(`${shutText(s.car)}. You have earned ${pt(save.earned)}`);return}s.ready=v;if(v)snd.ui('ok');rGarage();const J=slots.filter(Boolean);if(J.length&&J.every(q=>q.ready))setTimeout(()=>{if(screen==='garage'&&!loading&&slots.filter(Boolean).every(q=>q.ready))start(slots.filter(Boolean))},350)}
 const bar=(l,v)=>`<span>${l}</span><meter min="0" max="1" value="${v.toFixed(2)}"></meter>`;
 const bars=k=>bar('Power',(k.power-230)/170)+bar('Speed',(k.top-360)/160)+bar('Grip',(k.grip-850)/320)+bar('Slide',1-(k.awd*.75+(k.mass-.7)*.75)+(k.angle||0));
 const fitted=i=>total(save.parts[CARS[i].id]),mkLine=i=>`${CARS[i].make} <i class="lv lv${levelOf(CARS[i])}">${LEVELS[levelOf(CARS[i])]}</i>${fitted(i)?` Tuned ${fitted(i)}/${ALL}`:''}`;
 const rivalled=()=>stage!==null||save.mode==='race'&&save.rivals>0;
 function rGarage(){const c=COURSES[courseK()],need=rivals(courseK()).parts;$('#g-title').textContent=c.name;$('#g-sub').textContent=stage===null?MODES[save.mode][0]:`Stage ${stage+1}: top three`;
   $('#slots').innerHTML=slots.map((s,i)=>{if(!s)return`<button class="slot empty" data-i="${i}"><b>P${i+1}</b><span>${isTouch?'Press a button on a controller to join':'Press Space, Enter or a controller button to join'}</span></button>`;const k=CARS[s.car],p=PAINTS[s.paint];
-    return`<section class="slot ${s.ready?'rdy':''}" style="--p:${PCOL[i]}" data-i="${i}"><header><b>P${i+1}</b><input maxlength="10" value="${esc(save.names[i])}" placeholder="Your name" aria-label="Player ${i+1} name" autocapitalize="characters" autocomplete="off" spellcheck="false"><span>${devName(s.dev).replace('Controller','Pad')}</span><button class="x" data-a="leave" aria-label="Remove player ${i+1}">×</button></header>
+    return`<section class="slot ${s.ready?'rdy':''} ${shut(s.car)?'shut':''}" style="--p:${PCOL[i]}" data-i="${i}"><header><b>P${i+1}</b><input maxlength="10" value="${esc(save.names[i])}" placeholder="Your name" aria-label="Player ${i+1} name" autocapitalize="characters" autocomplete="off" spellcheck="false"><span>${devName(s.dev).replace('Controller','Pad')}</span><button class="x" data-a="leave" aria-label="Remove player ${i+1}">×</button></header>
     <div class="stage"><button data-a="prev" aria-label="Previous car">←</button><canvas width="204" height="216"></canvas><button data-a="next" aria-label="Next car">→</button></div>
-    <h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(s.car)}</span>${rivalled()&&need>total(save.parts[k.id])+2?`<span class="warn">Rivals are tuned ${need}/${ALL}. Upgrade to keep up</span>`:''}<p>${k.note}</p><p class="dim">${k.dim.len} × ${k.dim.wid} × ${k.dim.hgt} mm</p><div class="bars">${bars(tuned(k,save.parts[k.id]))}</div>
-    <div class="chips">${PAINTS.map((q,j)=>`<button data-p="${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===s.paint}"></button>`).join('')}</div><div class="two"><button data-a="lot">All cars</button><button data-a="tune">Tune</button></div><button class="go" data-a="ready">${s.ready?'Ready':'Drive'}</button></section>`}).join('');
+    <h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(s.car)}</span>${shut(s.car)?`<span class="warn lock">${shutText(s.car)}. You have ${pt(save.earned)}</span>`:rivalled()&&need>total(save.parts[k.id])+2?`<span class="warn">Rivals are tuned ${need}/${ALL}. Upgrade to keep up</span>`:''}<p>${k.note}</p><p class="dim">${k.dim.len} × ${k.dim.wid} × ${k.dim.hgt} mm</p><div class="bars">${bars(tuned(k,save.parts[k.id]))}</div>
+    <div class="chips">${PAINTS.map((q,j)=>`<button data-p="${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===s.paint}"></button>`).join('')}</div><div class="two"><button data-a="lot">All cars</button><button data-a="tune">Tune</button></div><button class="go" data-a="ready">${s.ready?'Ready':shut(s.car)?'Locked':'Drive'}</button></section>`}).join('');
   for(const el of $$('.slot')){const i=+el.dataset.i,s=slots[i];if(!s){el.onclick=()=>{const used=slots.filter(Boolean).map(q=>q.dev),d=[...(isTouch?['t']:[]),'k1','k2',...pads().map(p=>'g'+p.index)].find(q=>!used.includes(q));if(d)join(d)};continue}
     const nm=el.querySelector('input');nm.onchange=()=>setName(i,nm.value,nm);
     for(const b of $$('[data-a]',el))b.onclick=()=>({lot:()=>!s.ready&&openCars(s),tune:()=>!s.ready&&openShop(s),leave:()=>leave(s),prev:()=>!s.ready&&pickCar(s,-1),next:()=>!s.ready&&pickCar(s,1),ready:()=>ready(s,!s.ready)})[b.dataset.a]();for(const b of $$('[data-p]',el))b.onclick=()=>!s.ready&&pickPaint(s,+b.dataset.p)}
@@ -211,7 +220,7 @@ setInterval(()=>{if(!['garage','results','shop'].includes(screen))return;const a
 async function start(humans){loading=true;paused=false;const ck=courseK(),c=COURSES[ck];$('#l-jp').textContent=c.jp;$('#l-name').textContent=c.name;$('#l-tip').textContent=(stage===null?'':`Stage ${stage+1}. Finish in the top three. `)+TIPS[Math.random()*TIPS.length|0];const m=$('#l-bar');m.value=0;show('loading');await new Promise(r=>setTimeout(r,30));
   try{if(world?.k!==ck)R=null;const w=await getWorld(ck,p=>m.value=p);newRace(w,stage===null?save.mode:'race',humans,stage===null?save.mode==='race'?save.rivals:0:FIELD)}catch(e){console.error(e);loading=false;$('#l-tip').textContent='This course could not be loaded. Reload the page to try again.';return}
   loading=false;countN=4;acc=0;show('race')}
-const TIPS=['Tap the handbrake as you turn in, then hold the throttle.','Steer against the slide to straighten up.','Slide beside another car for a tandem bonus. Rivals will hold their half of the road.','Long slides build a multiplier. Touching a rail wipes it out.','Sliding close to the rail scores up to 80% more.','All-wheel-drive cars keep their grip in rain and snow.','Lift off before a hairpin. The orange paving means tight.'];
+const TIPS=['Nitrous is the last upgrade. Fire it into the inside of a bend to hop the rail.','Tap the handbrake as you turn in, then hold the throttle.','Steer against the slide to straighten up.','Slide beside another car for a tandem bonus. Rivals will hold their half of the road.','Long slides build a multiplier. Touching a rail wipes it out.','Sliding close to the rail scores up to 80% more.','All-wheel-drive cars keep their grip in rain and snow.','Lift off before a hairpin. The orange paving means tight.'];
 function rResults(){const D=R.mode==='drift';let rec_=R.newRec&&R.mode!=='time'?'New drift record':'';const L=[...R.cars].filter(c=>c.dev||R.mode==='race').sort(D?(a,b)=>b.score-a.score:(a,b)=>(a.done||1e6-a.prog)-(b.done||1e6-b.prog));R.winner=L[0];let rec=rec_;
   for(const p of R.humans){const c=p.car,b=save.best[R.recK]||{};if(R.mode==='time'&&c.done&&(!b.t||c.done<b.t)){save.best[R.recK]={t:c.done};rec='New course record';if(R.humans.length===1&&R.rec.length)try{localStorage.setItem(KEY+'-ghost-'+R.k,JSON.stringify({car:c.spec.id,f:R.rec}))}catch{}}}persist();rRuns();
   const w=L[0],me=R.humans.length===1?R.humans[0].car:null;$('#r-title').textContent=rec||(me?R.mode==='race'?w===me?'You win':`You finished ${L.indexOf(me)+1} of ${L.length}`:D?'Run complete':'Run complete':`${w.name} wins`);if(R.stage!==null){const pl=R.place<=PASS_PLACE;$('#r-title').textContent=pl?R.opened&&R.stage===COURSES.length-1?'Career complete':`Stage ${R.stage+1} clear, ${MEDAL[R.place]}`:'Top three needed to move on'}
@@ -227,10 +236,10 @@ function bank(){R.runs=[];R.newRec=false;R.earned=0;const send=[];
   for(const p of R.humans){const c=p.car,score=Math.round(c.score);R.earned+=score;if(!c.done||!scoreOk(score,c.done))continue;
     const name=save.names[p.slot]||'P'+(p.slot+1),run={course:R.T.c.id,name,car:c.spec.id,score,secs:c.done},best=rec.top(run.course);if(!best||score>best.score)R.newRec=true;
     R.runs.push({run,slot:p.slot,place:rec.add(run.course,run)});if(save.names[p.slot])send.push(run)}
-  save.pts+=R.earned;if(R.stage!==null)careerPay();persist();sv.keepSafe();if(send.length)rec.send(send).then(rRuns)}
+  const lvl=openLevel(save.earned);save.pts+=R.earned;save.earned+=R.earned;if(R.stage!==null){careerPay();save.earned+=R.prize}R.unlocked=openLevel(save.earned)>lvl?LEVELS[openLevel(save.earned)]:'';persist();sv.keepSafe();if(send.length)rec.send(send).then(rRuns)}
 function setName(slot,v,el){const n=cleanName(v);if(n&&!nameOk(n)){note('Pick another name: 2 to 10 letters or numbers');el.value=save.names[slot];return false}save.names[slot]=n;el.value=n;persist();return !!n}
 function rRuns(){if(!R?.runs)return;const W=rec.board.all?.[R.T.c.id];
-  $('#r-runs').innerHTML=`<p class="pts">+${pt(R.earned)} drift points <small>${pt(save.pts)} to spend in the tuner shop</small></p>${R.prize?`<p class="pts">+${pt(R.prize)} prize money</p>`:''}`+R.runs.map((q,i)=>{const w=W?W.findIndex(x=>x.name===q.run.name&&x.score===q.run.score)+1:0;
+  $('#r-runs').innerHTML=`<p class="pts">+${pt(R.earned)} drift points <small>${pt(save.pts)} to spend in the tuner shop</small></p>${R.prize?`<p class="pts">+${pt(R.prize)} prize money</p>`:''}${R.unlocked?`<p class="pts">${R.unlocked} cars are now open in career</p>`:''}`+R.runs.map((q,i)=>{const w=W?W.findIndex(x=>x.name===q.run.name&&x.score===q.run.score)+1:0;
     return save.names[q.slot]?`<p>${esc(q.run.name)}: ${pt(q.run.score)}${w?`, number ${w} of all players on this course`:q.place?`, number ${q.place} on this device`:''}</p>`:`<label>P${q.slot+1} scored ${pt(q.run.score)}. Name for the ${rec.board.all?'public ':''}records <input data-n data-i="${i}" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>`}).join('');
   for(const e of $$('#r-runs input'))e.onchange=()=>{const q=R.runs[+e.dataset.i];if(!setName(q.slot,e.value,e))return;rec.rename(q.run.course,q.run.name,save.names[q.slot],q.run.score);q.run.name=save.names[q.slot];const f=document.activeElement===e;rec.send([q.run]).then(rRuns);rRuns();if(f)$('#r-again').focus()}}
 // a controller types by turning the last letter: up and down change it, right adds one, left takes one away
@@ -247,17 +256,17 @@ $('#t-rec').onclick=()=>show('records');$('#d-back').onclick=()=>{snd.ui('back')
 // ---- all cars, grouped ----
 let lotFor=null;function openCars(s){lotFor=s;show('cars')}
 function rCars(){$('#c-by').innerHTML=[['make','By make'],['speed','By speed']].map(([k,n])=>`<button data-n role="radio" aria-checked="${save.group===k}" data-k="${k}">${n}</button>`).join('');
-  $('#lot').innerHTML=groups(save.group).map(([n,L])=>`<section><h3>${n}</h3><div>${L.map(i=>`<button data-n class="car" data-i="${i}" ${i===lotFor?.car?'data-first aria-current="true"':''}><canvas width="132" height="132"></canvas><b>${CARS[i].code}</b><span>${CARS[i].name}</span><span class="mk">${save.group==='make'?`<i class="lv lv${levelOf(CARS[i])}">${LEVELS[levelOf(CARS[i])]}</i>`:CARS[i].make}${fitted(i)?' +'+fitted(i):''}</span></button>`).join('')}</div></section>`).join('');
-  for(const b of $$('#lot .car')){const i=+b.dataset.i;drawThumb(b.querySelector('canvas').getContext('2d'),CARS[i].id,PAINTS[lotFor?.paint??0][1],.7);b.onclick=()=>{if(lotFor){lotFor.car=i;save.cars[lotFor.slot]=i;persist()}snd.ui('ok');show('garage')}}
+  $('#lot').innerHTML=groups(save.group).map(([n,L])=>`<section><h3>${n}</h3><div>${L.map(i=>`<button data-n class="car${shut(i)?' shut':''}" data-i="${i}" ${i===lotFor?.car?'data-first aria-current="true"':''}><canvas width="132" height="132"></canvas><b>${CARS[i].code}</b><span>${CARS[i].name}</span><span class="mk">${save.group==='make'?`<i class="lv lv${levelOf(CARS[i])}">${LEVELS[levelOf(CARS[i])]}</i>`:CARS[i].make}${fitted(i)?' +'+fitted(i):''}</span></button>`).join('')}</div>${save.group==='speed'&&shut(L[0])?`<p>${shutText(L[0])}</p>`:''}</section>`).join('');
+  for(const b of $$('#lot .car')){const i=+b.dataset.i;drawThumb(b.querySelector('canvas').getContext('2d'),CARS[i].id,PAINTS[lotFor?.paint??0][1],.7);b.onclick=()=>{if(shut(i)){snd.ui('back');note(shutText(i));return}if(lotFor){lotFor.car=i;save.cars[lotFor.slot]=i;persist()}snd.ui('ok');show('garage')}}
   for(const b of $$('#c-by button'))b.onclick=()=>{save.group=b.dataset.k;persist();rCars();$(`#c-by [data-k=${save.group}]`).focus()}}
 $('#c-back').onclick=()=>{snd.ui('back');show('garage')};
 // ---- tuner shop ----
 let shop={car:0,paint:0,back:'title',slot:null};
 function openShop(s,back='garage'){shop=s?{car:s.car,paint:s.paint,back,slot:s}:{car:save.cars[0],paint:save.paints[0],back,slot:null};show('shop')}
 function rShop(){const k=CARS[shop.car],own=save.parts[k.id]||{};$('#h-pts').textContent=pt(save.pts)+' points';$('#h-name').innerHTML=`${k.code} <small>${k.name}</small>`;$('#h-mk').innerHTML=mkLine(shop.car);$('#h-bars').innerHTML=bars(tuned(k,own));
-  $('#parts').innerHTML=Object.entries(PARTS).map(([id,p],i)=>{const n=own[id]|0,cost=p.cost[n];return`<button data-n class="part${cost>save.pts?' far':''}" data-p="${id}" ${i?'':'data-first'} ${n>=MAX?'aria-disabled="true"':''}><b>${p.name} <small lang="ja">${p.jp}</small></b><span class="pips" aria-label="Level ${n} of ${MAX}">${[0,1,2].map(q=>`<i class="${q<n?'on':''}"></i>`).join('')}</span><span class="inf">${p.info}</span><span class="fx">${p.fx(k)} per level</span><em>${n>=MAX?'Maxed out':pt(cost)}</em></button>`}).join('');
+  $('#parts').innerHTML=Object.entries(UPGRADES).map(([id,p],i)=>{const n=own[id]|0,cost=p.cost[n],need=id==='nitro'&&total(own)<ALL;if(need)return`<button data-n class="part far nitro" data-p="nitro"><b>${p.name} <small lang="ja">${p.jp}</small></b><span></span><span class="inf">${p.info}</span><span class="fx">Opens when every other part is at level ${MAX}: ${total(own)}/${ALL}</span><em>Locked</em></button>`;return`<button data-n class="part${cost>save.pts?' far':''}" data-p="${id}" ${i?'':'data-first'} ${n>=MAX?'aria-disabled="true"':''}><b>${p.name} <small lang="ja">${p.jp}</small></b><span class="pips" aria-label="Level ${n} of ${MAX}">${[0,1,2].map(q=>`<i class="${q<n?'on':''}"></i>`).join('')}</span><span class="inf">${p.info}</span><span class="fx">${id==='nitro'?'2 shots at level 1, one more per level':p.fx(k)+' per level'}</span><em>${n>=MAX?'Maxed out':pt(cost)}</em></button>`}).join('');
   for(const b of $$('#parts .part'))b.onclick=()=>buy(b.dataset.p)}
-function buy(id){const k=CARS[shop.car],own=save.parts[k.id]??={},n=own[id]|0,cost=PARTS[id].cost[n];if(n>=MAX)return;if(cost>save.pts){snd.ui('back');note(`${pt(cost-save.pts)} more drift points needed`);return}
+function buy(id){const k=CARS[shop.car],own=save.parts[k.id]??={},n=own[id]|0,cost=UPGRADES[id].cost[n];if(n>=MAX)return;if(id==='nitro'&&total(own)<ALL){snd.ui('back');note('Fit every other part to level 3 first');return}if(cost>save.pts){snd.ui('back');note(`${pt(cost-save.pts)} more drift points needed`);return}
   save.pts-=cost;own[id]=n+1;persist();snd.beep(660,.08,.12);setTimeout(()=>snd.ui('ok'),90);rShop();$(`#parts [data-p=${id}]`).focus({focusVisible:true})}
 const shopStep=d=>{const o=order();shop.car=o[(o.indexOf(shop.car)+d+o.length)%o.length];if(shop.slot){shop.slot.car=shop.car;save.cars[shop.slot.slot]=shop.car;persist()}else if(shop.back==='title'){save.cars[0]=shop.car;persist()}snd.ui('mv');rShop()};
 $('#h-prev').onclick=()=>shopStep(-1);$('#h-next').onclick=()=>shopStep(1);$('#h-back').onclick=()=>{snd.ui('back');show(shop.back)};

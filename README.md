@@ -14,6 +14,7 @@ Open the printed address. Phones on the same Wi-Fi can use the second one. Any s
 | Gas | RT / A | W | ↑ | Automatic (or a button) |
 | Brake, reverse | LT / X | S | ↓ | Hold the handbrake at a standstill to reverse |
 | Handbrake | B / LB / RB | Space | Enter | Red lever button |
+| Nitrous | Y | E | . | Bottle button |
 | Pause | Start | Esc | P | Ⅱ |
 
 Up to four players on one screen: in the garage, each controller or keyboard half that presses its confirm button gets a card.
@@ -28,6 +29,9 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - **Career** runs through all fourteen courses in order. A top-three finish against five rivals opens the next stage and pays prize money (`prize()` in `js/tuner.js`).
 - `rivals(k)` in `js/tuner.js` sets the rivals for each course, in career and quick race: from stage to stage they drive harder, bring faster and better tuned cars, and get rougher (`agg`: passing sooner, blocking, leaning on the car beside them).
 - Stock cars run below their potential, the fast ones most of all, and upgrades give it back (`c.pace` in `js/data.js`). `test/career.mjs` races every stage in stock and upgraded cars and fails if a stock car can still place late on, or a fully upgraded one cannot.
+- **Nitrous** (`NITRO`) is the last upgrade, for a car with every other part maxed. A shot gives a burst of power; fired while steering into the inside of a bend, the car hops the rail and cuts the corner (`jumpSpot()` in `js/physics.js`, checked by `test/nitro.mjs`).
+- In career, Sport, Super and Hyper cars open at 60,000, 180,000 and 400,000 lifetime drift points (`UNLOCK`). Points spent in the shop still count, and quick races are open to every car.
+- Spectators heckle the player from the roadside, one bubble at a time. The lines and the timing are in `js/crowd.js`; "Crowd talk" in the settings turns them off.
 - Progress, upgrades and settings save by themselves in the browser, with a backup copy (`js/save.js`). "Save data" on the title screen makes a code that moves them to another device.
 - Cars are grouped by make or by speed level (Street, Sport, Super, Hyper).
 - Drift records are kept on the device and, when the game runs on its Worker, on a board shared by all players (`worker/index.js`, stored in a Durable Object that the first deploy creates). A run is only sent once the player has entered a name. The server checks names and scores (`js/rules.js`), but the game runs in the player's browser, so a determined cheat can still post a made-up score.
