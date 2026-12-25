@@ -50,7 +50,7 @@ function weather(g,k,cx,cy,w,h,t){const wrap=(v,m)=>((v%m)+m)%m;if(!k||k==='clea
 export const fmt=t=>{if(!(t<5999))return'-:--.--';const m=t/60|0,s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 // ---- HUD ----
 export function hud(g,v,R,p,ins){
-  const c=p.car,{T,W}=R,w=v.w,h=v.h,s=v.s,L=8+ins.l/s,Rr=w-8-ins.r/s,Tp=7+ins.t/s,pb=p.dev==='t'?56*(R.dpr||1)/s:0,B=h-8-ins.b/s,touchy=p.dev==='t',small=w<430;
+  const c=p.car,{T,W}=R,w=v.w,h=v.h,s=v.s,L=8+ins.l/s,Rr=w-8-ins.r/s,Tp=7+ins.t/s,pb=p.dev==='t'?162*(R.dpr||1)/s:0,B=h-8-ins.b/s,touchy=p.dev==='t',small=w<430;
   for(const o of R.cars){if(!o.tag||o===c&&R.humans.length<2)continue;const x=o.x-v.cx,y=o.y-v.cy-52;if(x>-10&&y>-10&&x<w+10&&y<h+10){g.fillStyle='#0a0e1c';g.fillRect(x-5|0,y+13|0,9,2);g.fillStyle=o.col;g.fillRect(x-4|0,y+13|0,7,1);g.fillRect(x-3|0,y+14|0,5,1);g.fillRect(x-1|0,y+15|0,1,1);text(g,o.tag,x,y-4,{col:o.col,al:.5})}}
   const race=R.mode==='race';
   if(race){const n=R.rank.indexOf(c)+1,W1=text(g,n,L,Tp,{s:2,col:n===1?'#ffd21e':'#fff'});text(g,'/'+R.cars.length,L+W1+2,Tp+15)}else text(g,R.mode==='drift'?'DRIFT ATTACK':'TIME ATTACK',L,Tp+2,{col:'#ffd21e'});

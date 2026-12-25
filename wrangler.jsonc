@@ -1,0 +1,8 @@
+{
+  // Cloudflare Workers static site: `npx wrangler deploy` builds dist/ and uploads it. No server code.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "drifto",
+  "compatibility_date": "2026-11-01",
+  "build": { "command": "node tools/build.mjs" },
+  "assets": { "directory": "./dist" }
+}

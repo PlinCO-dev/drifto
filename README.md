@@ -1,6 +1,6 @@
 # Touge Drift 峠
 
-Top-down pixel drift racer on Japanese mountain passes: eighteen Japanese and American cars, fourteen courses in three difficulties. Plain HTML, canvas and ES modules: no build step, no runtime dependencies.
+Top-down pixel drift racer on Japanese mountain passes: eighteen Japanese and American cars, fourteen courses in three difficulties. Plain HTML, canvas and ES modules, no runtime dependencies.
 
 ```bash
 npm start
@@ -10,15 +10,27 @@ Open the printed address. Phones on the same Wi-Fi can use the second one. Any s
 
 | | Controller | Keyboard, left | Keyboard, right | Touch |
 |---|---|---|---|---|
-| Steer | Left stick / D-pad | A D | ← → | Left thumb pad |
+| Steer | Left stick / D-pad | A D | ← → | Joystick, or tilt the phone |
 | Gas | RT / A | W | ↑ | Automatic (or a button) |
 | Brake, reverse | LT / X | S | ↓ | Brake |
-| Handbrake | B / LB / RB | Space | Enter | Drift |
+| Handbrake | B / LB / RB | Space | Enter | Handbrake |
 | Pause | Start | Esc | P | Ⅱ |
 
 Up to four players on one screen: in the garage, each controller or keyboard half that presses its confirm button gets a card.
 
+**Tilt steering** (button in a race, on the title and in the pause menu) steers by tipping the phone like a wheel. While it is on, the joystick is off. It needs https and, on iPhone, motion access; without a sensor the joystick stays. `FULL` in `js/tilt.js` is the angle for full lock.
+
+## Deploy to Cloudflare
+
+`npm run build` writes the finished site to `dist/` (static files only). A built copy is committed, so the folder can be uploaded as it is. Edit the source, not `dist/`, and rebuild before committing.
+
+- **From GitHub (Workers):** in the dashboard, create an application, import this repository and keep the default deploy command, `npx wrangler deploy`. `wrangler.jsonc` builds and uploads `dist/`. The Worker's name must be `drifto`, or change `name` to match.
+- **From GitHub (Pages):** build command `npm run build`, output directory `dist`.
+- **By hand:** drag the `dist` folder into a Pages direct upload, or run `npm run deploy` after `npx wrangler login`.
+
 ## Where things are
+
+- `js/input.js` keyboard, controllers and the on-screen joystick. `js/tilt.js` tilt steering, checked by `test/tilt.mjs`.
 
 - `js/data.js` cars and paints. `js/courses.js` courses, by difficulty. Add a course by adding control points; `npm test` checks it for overlaps and tight radii.
 - `js/physics.js` drift model, stability gyro and lane assist, scoring, computer drivers. Runs at a fixed 120 Hz, no DOM. `SLICK`, `SLIDE`, `HOOK` and `RATE` at the top set how the slide feels and `HELP` how much the stability aids help a player; `drive()` runs the rivals as a drift train, with `GAP` setting how closely they follow and `HOLD` how much pace a car gives up before it unhooks. `PASS` is the extra pace a rival needs before it pulls out to overtake, mid-slide included, and `CATCH` the most that a car far behind is helped.

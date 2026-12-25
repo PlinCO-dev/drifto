@@ -4,13 +4,14 @@ import {makeWorld} from './world.js';
 import {makeCar,stepCar,stepScore,collide,markTandem,catchUp,makeAI,drive,DT} from './physics.js';
 import {loadAssets,drawBig,text} from './assets.js';
 import {setNav,read,pollPads,pads,padsBlocked,rumble,devName,isTouch,touch,bindTouch,resetTouch} from './input.js';
+import {tilt,tiltOn,tiltOff} from './tilt.js';
 import {track} from './camera.js';
 import {makeView,sizeView,drawWorld,hud,fmt,PCOL} from './render.js';
 import * as snd from './audio.js';
 const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const cv=$('#game'),cx=cv.getContext('2d');
 // ---- saved settings and records ----
-const KEY='touge-drift-1';let save={mode:'race',course:2,rivals:3,skill:1,music:true,sfx:true,autoGas:true,assist:2,cars:[0,3,7,8],paints:[0,1,2,3],best:{}};
+const KEY='touge-drift-1';let save={mode:'race',course:2,rivals:3,skill:1,music:true,sfx:true,autoGas:true,tilt:false,assist:2,cars:[0,3,7,8],paints:[0,1,2,3],best:{}};
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o)save={...save,...o,best:{...o.best}}}catch{}
 if(save.v!==3){save.v=3;save.best={};save.course=4;try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY+'-ghost-'))localStorage.removeItem(k)}catch{}} // the courses were extended and reordered: old times and ghosts no longer fit
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch{}};
@@ -73,7 +74,7 @@ function draw(dt,alpha){
     const m=R.W.mini,k=Math.max(1,Math.floor((h-24)/m.cv.height));g.imageSmoothingEnabled=false;const ox=14,oy=(h-m.cv.height*k)>>1;g.drawImage(m.cv,ox,oy,m.cv.width*k,m.cv.height*k);for(const c of R.cars){g.fillStyle=c.col;g.fillRect(Math.round((c.x*m.k+m.o)*k)+ox-2,Math.round((c.y*m.k+m.o)*k)+oy-2,5,5)}
     const X=ox+m.cv.width*k+10;R.rank.slice(0,Math.floor((h-24)/18)).forEach((c,i)=>text(g,`${i+1} ${c.name}`,X,14+i*18,{col:c.col}));cx.drawImage(f,0,0,w,h,x,y,w*s,h*s)}}
 // ---- main loop ----
-let last=0,acc=0,recT=0;
+const levelDot=$('#level i');let last=0,acc=0,recT=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();
   if(R&&!paused&&!loading){for(const p of R.humans)if(!R.attract){p.inp=read(p.dev,solo());if(p.inp.lost&&!p.lost&&!R.over)pause(true);p.lost=p.inp.lost}
     acc+=dt;while(acc>=DT){simStep(DT);acc-=DT}
@@ -81,11 +82,12 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
       R.humans.forEach((p,i)=>{snd.engineSet(i,p.car,!p.car.done);const c=p.car;if(c.drift&&c.spd>100&&(p.rt=(p.rt||0)+dt)>.1){p.rt=0;rumble(p.dev,.05,Math.min(.45,Math.abs(c.slip)*.5),110)}});
       const left=R.humans.filter(p=>!p.car.done).length;if(left<R.humans.length)R.endT+=dt;if(!R.over&&(!left&&R.endT>2.2&&R.humans.every(p=>R.t-p.car.done>2)||R.endT>45))finish()}
     else if(R.cars.some(c=>c.prog>R.T.raceLen*(R.T.loop?2:1)-20))newRace(world,'race',[],4,1,true)}
+  if(tilt.live&&screen==='race')levelDot.style.transform=`translateX(${tilt.steer*levelDot.parentNode.clientWidth*.44}px)`;
   draw(dt,paused?0:acc)}
 function finish(){R.over=true;snd.engines([]);show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();({title:rTitle,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);({title:rTitle,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
@@ -105,7 +107,18 @@ $('#tpause').onclick=()=>pause(true);
 const LEVEL=['Off','Medium','Full'],ASSIST=[0,.6,1];
 function toggles(el){el.innerHTML=`<button data-n class="stab">Stability <b>${LEVEL[save.assist]}</b></button>`+[['music','Music'],['sfx','Sound'],...(isTouch?[['autoGas','Auto gas']]:[])].map(([k,l])=>`<button data-n data-k="${k}" aria-pressed="${save[k]}">${l} <b>${save[k]?'on':'off'}</b></button>`).join('');
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
+  if(isTouch){st.insertAdjacentHTML('afterend','<button data-n data-tilt>Tilt steering <b></b></button>');st.nextElementSibling.onclick=tiltFlip;tiltShow()}
   for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();b.querySelector('b').textContent=save[k]?'on':'off';b.setAttribute('aria-pressed',save[k])}}
+// tilt steering: takes the joystick's place while it is on
+function tiltShow(){const on=save.tilt;for(const b of $$('[data-tilt]')){b.setAttribute('aria-pressed',on);b.querySelector('b').textContent=on?'on':'off'}$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
+let noteT=0;function note(t){const e=$('#note');e.textContent=t;e.hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>e.hidden=true,4500)}
+async function tiltStart(){save.tilt=true;const p=tiltOn();tiltShow();const err=await p;if(err===null)return;if(err){save.tilt=false;note(err)}persist();tiltShow()}
+function tiltFlip(){if(save.tilt){save.tilt=false;tiltOff();persist();tiltShow()}else tiltStart()}
+$('#ttilt').onclick=tiltFlip;
+// a saved choice comes back on its own; iPhones need a tap first, so there it waits for one
+if(isTouch&&save.tilt){if(window.DeviceOrientationEvent?.requestPermission)addEventListener('click',e=>{if(save.tilt&&!tilt.on&&!e.target.closest?.('[data-tilt]'))tiltStart()},{capture:true,once:true});else tiltStart()}
+// keep the screen on: with tilt and automatic gas nobody touches it
+let lock=null,wantLock=false;async function awake(on){wantLock=!!on;if(!on){lock?.release().catch(()=>{});lock=null}else if(!lock)try{const l=await navigator.wakeLock?.request('screen');if(!wantLock)l?.release();else{lock=l;l?.addEventListener('release',()=>{if(lock===l)lock=null})}}catch{}}
 function rTitle(){toggles($('#t-tog'));padNote()}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Touge Drift</title>
 <meta name="claude:search" content="A top-down pixel-art drift racing game set on Japanese mountain passes. Pick from eighteen Japanese and American cars and fourteen courses, from easy to hard, then race, chase drift scores or beat your ghost. Up to four players share the screen with controllers, keyboard or touch. Touge, drift and arcade racer in the style of 16-bit games.">
+<meta name="description" content="A top-down pixel-art drift racer on Japanese mountain passes. Eighteen cars, fourteen courses, split screen, controllers, touch and tilt steering.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#17489c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,7 +23,7 @@
  <table><thead><tr><th></th><th>Controller</th><th>Keys, left</th><th>Keys, right</th></tr></thead><tbody>
  <tr><th>Steer</th><td>Left stick, D-pad</td><td>A D</td><td>← →</td></tr><tr><th>Gas</th><td>RT or A</td><td>W</td><td>↑</td></tr><tr><th>Brake</th><td>LT or X</td><td>S</td><td>↓</td></tr><tr><th>Handbrake</th><td>B or a bumper</td><td>Space</td><td>Enter</td></tr><tr><th>Pause</th><td>Start</td><td>Esc</td><td>P</td></tr></tbody></table>
  <h3>How to drift</h3><p>Turn in, tap the handbrake, and stay on the gas. Hold the wheel to swing wider, steer the other way to straighten up. Points build while you slide and bank when you grip again. Hit a rail and you lose them.</p><p>Stability steadies the slide and eases the car back to its lane when you let go of the wheel. Turn it down in the menu for a wilder car.</p><p>Rivals drift in a train, nose to tail, and a quicker car will pull out and pass mid-slide. Anyone far behind gets a small boost to catch up. Match the speed of the car ahead to hook on, anywhere in the line: two cars sliding together score 50% faster, and every extra car in the chain adds more.</p>
- <p>On a phone, steer with your left thumb. Up to four people can play on one screen: each controller and each half of the keyboard is a player.</p>
+ <p>On a phone, steer with the joystick under your left thumb and hold Handbrake with your right to kick the tail out. Turn on Tilt to steer by tipping the phone like a wheel instead; the joystick goes away while it is on. Up to four people can play on one screen: each controller and each half of the keyboard is a player.</p>
  <button data-n data-first id="how-back">Back</button></div></main>
 
 <main id="setup" class="screen sheet" hidden><header class="bar"><button data-n id="s-back">Back</button><div id="modes" role="radiogroup" aria-label="Mode"></div><div id="opts"></div></header><p id="mode-info"></p><div id="tiers" role="radiogroup" aria-label="Difficulty"></div><p id="tier-info"></p><div id="courses"></div></main>
@@ -38,7 +39,8 @@
 <main id="results" class="screen sheet mid" hidden><div class="sign"><div class="win"><canvas id="r-car" width="204" height="216"></canvas><div><b lang="ja" id="r-jp" class="jp"></b><h2 id="r-title"></h2></div></div>
  <table><thead><tr><th></th><th>Driver</th><th>Time</th><th>Drift</th></tr></thead><tbody id="r-rows"></tbody></table><div class="row"><button data-n data-first id="r-again" class="big">Race again</button><button data-n id="r-menu">Change course</button></div></div></main>
 
-<div id="touch" hidden><div id="steer" aria-label="Steering"><i>← →</i></div><button id="tpause" aria-label="Pause">Ⅱ</button><div id="tb"><button id="tbrake">Brake</button><button id="tgas">Gas</button><button id="tdrift">Drift</button></div></div>
+<div id="touch" hidden><div id="steer" aria-label="Steering joystick"><div class="base"><i></i></div></div><div id="level" aria-hidden="true"><i></i></div><button id="ttilt" data-tilt>Tilt <b>off</b></button><button id="tpause" aria-label="Pause">Ⅱ</button><div id="tb"><button id="tbrake">Brake</button><button id="tgas">Gas</button><button id="tdrift">Hand<br>brake</button></div></div>
+<p id="note" role="status" hidden></p>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
