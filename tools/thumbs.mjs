@@ -1,0 +1,14 @@
+// Renders course thumbnails and app icons with the real game code. Needs Playwright and `npm start` running on the given port.
+import {createRequire} from 'node:module';import fs from 'node:fs';const {chromium}=createRequire(import.meta.url)('playwright');
+const root=new URL('..',import.meta.url).pathname,b=await chromium.launch(),url='http://localhost:'+(process.argv[2]||8080)+'/manifest.webmanifest';fs.mkdirSync(root+'assets/courses',{recursive:true});
+// where on the course to park the hero car (fraction of its length) and which way to shift the frame
+const SPOT={fuji:[.385,30,-10,4,3],lake:[.30,20,-10,14,1],myogi:[.42,-20,0,12,1],hakone:[.90,30,0,3,1],haruna:[.40,-20,-10,0,0],enna:[.205,20,0,1,8],momiji:[.35,-10,-10,2,2],nagao:[.45,10,-10,5,5],akagi:[.52,20,-10,9,2],iroha:[.30,20,-14,6,4],usui:[.42,0,-24,8,0],nana:[.5,10,0,3,4],happo:[.30,10,0,16,2],tsubaki:[.45,10,-10,15,3]}; // where, frame shift, car, paint
+const save=(f,d)=>fs.writeFileSync(root+f,Buffer.from(d.split(',')[1],'base64'));
+const ids=Object.keys(SPOT);await Promise.all([0,1,2,3].map(async()=>{for(let id;id=ids.shift();){const p=await b.newPage();await p.goto(url);const d=await p.evaluate(async([id,[f,ox,oy,ci,pi]])=>{const[{COURSES,PAINTS},{buildTrack},{makeWorld},as]=await Promise.all(['data','track','world','assets'].map(m=>import('/js/'+m+'.js')));
+  document.body.innerHTML='';const ff=new FontFace('DotGothic16','url(/assets/font/dotgothic16.woff2)');document.fonts.add(await ff.load());const base=document.createElement('base');base.href='/';document.head.append(base);await as.loadAssets();const T=buildTrack(COURSES.find(c=>c.id===id)),W=makeWorld(T,as.A.props);await W.load();
+  const R=await import('/js/render.js'),P=await import('/js/physics.js'),{CARS}=await import('/js/data.js');const v=R.makeView();v.cv.width=320;v.cv.height=180;v.lm.width=161;v.lm.height=91;v.w=320;v.h=180;v.s=1;
+  const bi=T.n*f|0;const c=P.makeCar(CARS[ci],T,0);c.x=T.x[bi];c.y=T.y[bi];c.a=Math.atan2(T.ty[bi],T.tx[bi])+(T.k[bi]>0?.6:-.6);c.paint=PAINTS[pi][1];c.vx=c.vy=0;const x=v.cx=Math.round(c.x-160+ox),y=v.cy=Math.round(c.y-90+oy);
+  const smoke=[];for(let i=0;i<26;i++)smoke.push({x:c.x-Math.cos(c.a)*(24+i*1.6)+(Math.sin(i*9)*9),y:c.y-Math.sin(c.a)*(24+i*1.6)+Math.cos(i*7)*9,t:i/40,l:1,s:2,g:7,up:8,a:.7,z:i%2});
+  R.drawWorld(v,{T,W,cars:[c],smoke,sparks:[],time:3.3,humans:[]},0);
+  const out=[v.cv.toDataURL()];if(id==='haruna')for(const S of[192,512]){const k=document.createElement('canvas');k.width=k.height=S;const g=k.getContext('2d');g.imageSmoothingEnabled=false;const z=S===192?2:5,n=S/z;g.drawImage(v.cv,c.x-x-n/2,c.y-y-n/2-3,n,n,0,0,S,S);out.push(k.toDataURL())}return out},[id,SPOT[id]]);
+  save(`assets/courses/${id}.png`,d[0]);if(d[1]){save('assets/icon-192.png',d[1]);save('assets/icon-512.png',d[2])}await p.close()}}));await b.close();

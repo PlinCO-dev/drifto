@@ -1,0 +1,151 @@
+// Arcade drift model. A car is a point mass with a heading; tyres pull velocity toward the heading with a
+// limited lateral force. Past the limit (or with the handbrake) the limit drops and the car slides.
+import {locate,lateral} from './track.js';
+import {RAILD} from './const.js';
+// Sliding feel. SLICK: sideways bite per px/s of slide, lower = bigger angle for the same bend. SLIDE / HOOK: share of
+// each car's sliding / rolling grip in use, lower = wider, longer arcs.
+const SLICK=1.4,SLIDE=.75,HOOK=.72,RATE=1.9,HELP=.6; // HELP: share of the stability aids a player gets, rivals always have all of it. // RATE: fastest the nose may swing, rad/s
+const cl=(v,a=-1,b=1)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+Math.PI)%(Math.PI*2);return(a<0?a+Math.PI*2:a)-Math.PI};
+export {cl,wrap};
+export const DT=1/120;
+export function makeCar(spec,T,slot){
+  const row=slot*52+36,i=T.I(T.s0-Math.round(row/T.d)),off=(slot&1?1:-1)*T.hw*.44;
+  const p0=(T.loop&&i>T.n/2?i-T.n:i)-T.s0;return{spec,s:p0*T.d,sv:0,lane:0,x:T.x[i]-T.ty[i]*off,y:T.y[i]+T.tx[i]*off,a:Math.atan2(T.ty[i],T.tx[i]),vx:0,vy:0,w:0,i,pi:i,prog:(T.loop&&i>T.n/2?i-T.n:i)-T.s0,best:0,
+    slip:0,spd:0,vf:0,drift:false,dt:0,hb:false,brake:0,gas:0,steer:0,gear:1,rpm:.2,boost:0,hit:0,lat:0,wrong:0,done:0,
+    score:0,combo:0,mult:1,comboT:0,grace:0,pop:null,topCombo:0,topSpd:0}}
+// Catch-up: a car well behind the leader gets a little more engine and top speed. The slower it is next to the leader, the
+// more it gets, and it fades out as the gap closes. Players get it too.
+const CATCH=.08,rate=s=>s.top*Math.sqrt(s.slide);
+export function catchUp(cars,dt){let l=null;for(const c of cars)if(!c.done&&(!l||c.s>l.s))l=c;
+  for(const c of cars){const far=l&&c!==l&&!c.done?cl((l.s-c.s-220)/700,0,1):0,slow=far?cl((rate(l.spec)/rate(c.spec)-1)/.15,0,1):0;c.cu=(c.cu||0)+(far*(.35+.65*slow)*CATCH-(c.cu||0))*Math.min(1,dt*.8)}}
+export function stepCar(c,inp,T,dt,events){
+  const s=c.spec,g=T.c.grip||1,grip=g+(1-g)*s.awd*.45,cu=1+(c.cu||0),top=s.top*cu;
+  const sr=inp.dig?(inp.steer*c.steer<=0?13:5.5):12,steer=c.steer+=cl(inp.steer-c.steer,-dt*sr,dt*sr); // keys ease on, snap off
+  c.gas=inp.gas;c.brake=inp.brake;c.hb=inp.hb;
+  const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vl=-c.vx*sa+c.vy*ca;const spd=Math.hypot(vf,vl);
+  const slip=spd>30&&vf>-10?Math.atan2(vl,Math.abs(vf)):0,as=Math.abs(slip);
+  // engine, brakes, drag
+  const torque=vf<60?1:1.08-.38*Math.max(0,vf-60)/(top-60);
+  let ax=0;if(inp.gas>0)ax+=s.power*cu*inp.gas*Math.max(0,torque)*(vf<0?1.6:1)*(.55+.45*grip);
+  if(inp.brake>0)ax-=vf>8?520*inp.brake*(.4+.6*grip):inp.gas>0?0:vf>-110?200*inp.brake:0;
+  if(inp.hb&&vf>0)ax-=c.drift?34:85;
+  ax-=s.power*.7*vf*Math.abs(vf)/(top*top)*(.55+.45*grip)+(inp.gas||Math.abs(vf)<2?0:Math.sign(vf)*42);
+  const sl=T.e[T.I(c.i+2)]-T.e[T.I(c.i-2)];ax-=cl(sl/(4*T.d),-.2,.2)*220*(T.tx[c.i]*ca+T.ty[c.i]*sa); // gradient
+  if(Math.abs(c.lat)>T.hw+3)ax-=vf*.5;
+  // break traction: handbrake, brake + turn, or power on the rear wheels
+  const turn=Math.abs(steer);
+  c.lock=turn>.85?(c.lock||0)+dt:0; // how long the wheel has been held over
+  const Kn=T.k[T.I(c.i+3)],bendIn=cl((Math.abs(Kn)-1/1100)*700,0,1)*cl(steer*Math.sign(Kn)*1.6,0,1);c.inv=bendIn>.3&&inp.gas>.3&&spd>140?(c.inv||0)+dt:0; // turning into a real corner on the gas
+  if(!c.drift){const kick=c.inv>.07+s.awd*.05||spd>120&&((inp.hb&&turn>.1)||as>.42||(inp.brake>.25&&turn>.5&&spd>170)||(inp.gas>.7&&c.lock>.34+s.awd*.16&&spd>170&&as>.12));
+    if(kick){c.drift=true;c.dt=0;c.low=0;c.ang=as;c.w*=.4;c.side=turn>.1?Math.sign(steer):Math.sign(-slip)||1}}
+  else{c.dt+=dt;const sweep=inp.gas>.3&&Kn*c.side>1/1100&&steer*c.side>-.5; // foot in, still in the bend: stay sideways
+    c.low=as<(sweep?.05:turn<.3?.15:.07)&&!inp.hb?(c.low||0)+dt:0;if(c.low>(turn<.3?.16:.4)||spd<70)c.drift=false}
+  const lim=(c.drift?s.slide*SLIDE*(inp.hb?.9:1):s.grip*HOOK)*grip;let al=cl(-vl*(c.drift?SLICK:8),-lim,lim);
+  // yaw
+  const low=cl(spd/130,0,1),hi=1-.42*cl((spd-160)/340,0,1);let tw=steer*s.steer*1.14*low*hi*(vf<-5?-1:1)*(g<1?.95:1);
+  const ci=T.I(c.i+2),road=Math.atan2(T.ty[ci],T.tx[ci]),fwd=vf>60&&Math.cos(road-c.a)>0,A=(c.assist??.5)*(c.ai?1:HELP);
+  if(c.drift){ // gyro: the stick asks for a slide angle and a damped yaw controller holds it
+    if(turn>.3&&Math.sign(steer)!==c.side&&slip*c.side>-.16)c.side=Math.sign(steer); // flick over to the other side
+    // hands still, foot in: the slide settles at the angle this bend needs, so a sweeper can be held from end to end.
+    // Steering in tightens it, easing off widens it. The angle builds and fades; it never snaps.
+    const q=steer*c.side,kv=t=>T.k[T.I(c.i+Math.round(c.spd*t/T.d))]*c.side,kk=Math.max(kv(.1),kv(.4)*.75,0),on=inp.gas>.3||inp.hb;
+    const hold=on?Math.asin(Math.min(.8,spd*kk/SLICK))*(c.ai?.92:.34+.3*A):0,ask=inp.slip??(q>=0?hold+(.42-s.awd*.06)*q+(inp.hb?.08*q:0):hold+q*(turn>.6&&c.dt>.25?.7:.34));
+    const ang=c.ang+=(Math.min(.88,ask)-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:5)),want=-c.side*ang;
+    const vr=al*Math.cos(slip)/Math.max(90,spd); // how fast the direction of travel is turning
+    tw=vr+cl((slip-want)*(4+A*1.4),-RATE,RATE);c.w+=(tw-c.w)*Math.min(1,dt*(9+A*5))}
+  else c.w+=(tw-c.w)*Math.min(1,dt*10);
+  c.a=wrap(c.a+c.w*dt);
+  if(A&&fwd){ // lane assist: bends travel and nose together toward the lane; fades as you steer, firms up near a rail
+    const va=Math.atan2(c.vy,c.vx),e=c.lat/T.hw,out=Math.sign(e)*Math.sin(va-road)>0,edge=Math.max(0,Math.abs(e)-.5);
+    const free=1-turn;let r=wrap(road-va)*(2.2+3*free)+T.k[ci]*spd*.4-(e-(c.lane||0)/T.hw)*(.6+edge*(out?3.6:1.2));const m=1.6+.9*free;const K=T.k[ci],bend=cl((Math.abs(K)-1/1100)*700,0,1),into=cl(steer*Math.sign(K)*2.2,0,1); // corners have to be earned: help only once you turn in
+    r=cl(r,-m,m)*A*(1-.95*bend*(1-into))*(1-.3*turn*(Math.sign(steer)===Math.sign(r)?0:1))*cl(spd/200,0,1);
+    c.a=wrap(c.a+r*dt);c.gyro=r}else c.gyro=0;
+  vf+=ax*dt;vl+=al*dt;
+  if(c.drift){const keep=Math.max(0,as-.7);vf-=vf*keep*.4*dt;if(inp.gas>.5&&spd>60){const tgt=spd-26*dt*(1+as),n=Math.hypot(vf,vl);if(n<tgt){vf*=tgt/n;vl*=tgt/n}}} // sliding on throttle keeps momentum
+  {const g=c.gyro*dt,cg=Math.cos(g),sg=Math.sin(g),X=vf*ca-vl*sa,Y=vf*sa+vl*ca;c.vx=X*cg-Y*sg;c.vy=X*sg+Y*cg}c.x+=c.vx*dt;c.y+=c.vy*dt;
+  // road position, rails
+  const i=c.i=locate(T,c.x,c.y,c.i);let d=lateral(T,c.x,c.y,i);
+  const ext=c.spec.hwid-1.5+.32*c.spec.hl*Math.abs(Math.sin(c.a-Math.atan2(T.ty[i],T.tx[i]))),m=T.hw+RAILD-ext;c.hit=Math.max(0,c.hit-dt*3);
+  if(Math.abs(d)>m){const sd=Math.sign(d),nx=-T.ty[i]*sd,ny=T.tx[i]*sd,vn=c.vx*nx+c.vy*ny,push=Math.abs(d)-m;c.x-=nx*push;c.y-=ny*push;d=sd*m;
+    if(vn>0){c.vx-=nx*vn*1.2;c.vy-=ny*vn*1.2;const f=Math.max(.8,1-vn/1200);c.vx*=vn>40?f:1-dt*.6;c.vy*=vn>40?f:1-dt*.6;
+      const rel=wrap(Math.atan2(T.ty[i],T.tx[i])-c.a),r2=Math.abs(rel)>Math.PI/2?0:rel;c.w+=r2*vn*.018;if(vn>45){c.hit=Math.min(1,vn/220);events?.push({t:'hit',c,p:c.hit,x:c.x+nx*14,y:c.y+ny*14});if(c.combo){c.pop={txt:'CRASH',bad:1,t:1.2};c.combo=0;c.mult=1;c.comboT=0}}}}
+  // off either end of a point-to-point road
+  if(!T.loop){const e=(c.x-T.x[i])*T.tx[i]+(c.y-T.y[i])*T.ty[i];if((i<14&&e<0)||(i>T.n-14&&e>0)){const v=c.vx*T.tx[i]+c.vy*T.ty[i];if((i<14)===(v<0)){c.vx-=T.tx[i]*v;c.vy-=T.ty[i]*v}}}
+  c.lat=d;let di=i-c.pi;if(T.loop){if(di>T.n/2)di-=T.n;if(di<-T.n/2)di+=T.n}c.prog+=di;c.pi=i;
+  c.s=c.prog*T.d+(c.x-T.x[i])*T.tx[i]+(c.y-T.y[i])*T.ty[i];c.sv=(c.vx*T.tx[i]+c.vy*T.ty[i])/Math.max(.4,1-T.k[i]*d); // place and pace along the centreline
+  c.spd=Math.hypot(c.vx,c.vy);c.vf=vf;c.slip=slip;c.topSpd=Math.max(c.topSpd,c.spd);
+  c.wrong=(c.vx*T.tx[i]+c.vy*T.ty[i]<-60)?c.wrong+dt:0;
+  // gearbox for sound + HUD
+  const R=[0,80,145,215,290,365,480],gr=c.gear;if(vf>R[gr]&&gr<6){c.gear++;events?.push({t:'shift',c})}else if(gr>1&&vf<R[gr-1]*.86)c.gear--;
+  const lo=c.gear>1?R[c.gear-1]*.62:0,want=cl((Math.abs(vf)-lo)/(R[c.gear]-lo),0,1)*.8+.2+(c.drift&&inp.gas>.5?.12:0);c.rpm+=(Math.min(1,want)-c.rpm)*Math.min(1,dt*12);
+  c.boost+=((inp.gas>.6?1:0)-c.boost)*dt*(inp.gas>.6?1.6:7);
+}
+const WORDS=[[600,'NICE','ナイス！'],[1500,'GREAT','すごい！'],[3000,'AWESOME','見事！'],[6000,'INSANE','神業！'],[12000,'DRIFT KING','最高！！']];
+// Cars sliding the same way, nose to tail or door to door, link up into a chain. c.chain is how many cars are in it.
+const LINK=165,MATCH=60; // reach along the road, and how close two speeds must be (px/s)
+export function markTandem(cars){const L=cars.filter(c=>c.drift&&Math.abs(c.slip)>.12).sort((a,b)=>b.s-a.s);for(const c of cars){c.was=c.tan;c.tan=false;c.chain=1}
+  for(let i=0;i<L.length;){let j=i;while(j+1<L.length&&L[j].s-L[j+1].s<LINK&&L[j].slip*L[j+1].slip>0&&Math.abs(L[j].sv-L[j+1].sv)<(L[j].was&&L[j+1].was?MATCH*1.7:MATCH)&&(L[j].x-L[j+1].x)**2+(L[j].y-L[j+1].y)**2<36000)j++;
+    if(j>i)for(let k=i;k<=j;k++){L[k].tan=true;L[k].chain=j-i+1}i=j+1}}
+export const tandemBonus=c=>c.tan?1.5+.25*(c.chain-2):1;
+export function stepScore(c,dt){
+  if(c.pop&&(c.pop.t-=dt)<=0)c.pop=null;
+  const as=Math.abs(c.slip);if(c.drift&&as>.2&&c.spd>120){const near=1+.8*Math.max(0,(Math.abs(c.lat)-30)/40);c.combo+=c.spd*Math.min(1.1,as)*near*tandemBonus(c)*dt*.9;c.comboT+=dt;c.grace=.75;c.mult=Math.min(5,1+Math.floor(c.comboT/1.3)*.5)}
+  else if(c.combo>0&&(c.grace-=dt)<=0){const v=Math.round(c.combo*c.mult);if(v>=100){c.score+=v;c.topCombo=Math.max(c.topCombo,v);let w=null;for(const q of WORDS)if(v>=q[0])w=q;c.pop={txt:w?w[1]:'',jp:w?w[2]:'',v,t:1.6}}c.combo=0;c.mult=1;c.comboT=0}}
+export function collide(a,b,events){const dx=b.x-a.x,dy=b.y-a.y;if(dx*dx+dy*dy>6400)return;
+  const ra=a.spec.hwid-.4,rb=b.spec.hwid-.4,D=ra+rb,oa=a.spec.hl-ra-3.5,ob=b.spec.hl-rb-3.5; // three circles along each car, at its own size
+  for(const p of[-oa,0,oa])for(const q of[-ob,0,ob]){const ax=a.x+Math.cos(a.a)*p,ay=a.y+Math.sin(a.a)*p,bx=b.x+Math.cos(b.a)*q,by=b.y+Math.sin(b.a)*q;let ex=bx-ax,ey=by-ay;const d=Math.hypot(ex,ey);if(d>=D||d<.01)continue;ex/=d;ey/=d;
+    const o=(D-d)/2,ma=b.spec.mass/(a.spec.mass+b.spec.mass),mb=1-ma;a.x-=ex*o*ma*2;a.y-=ey*o*ma*2;b.x+=ex*o*mb*2;b.y+=ey*o*mb*2;
+    const rv=(a.vx-b.vx)*ex+(a.vy-b.vy)*ey;if(rv>0){const j=rv*1.25;a.vx-=ex*j*ma;a.vy-=ey*j*ma;b.vx+=ex*j*mb;b.vy+=ey*j*mb;if(rv>50)events?.push({t:'hit',c:a,o:b,p:Math.min(1,rv/260),x:(ax+bx)/2,y:(ay+by)/2})}return}}
+// ---- computer drivers ----
+// They run as a train. Each car tucks in behind the one ahead, on the same line, nose by its rear wheel, and copies
+// its angle, so a slide passes down the line. A car only hooks on once its speed matches the car ahead, and lets go when
+// it has more pace to give, pulling out to go by. Nobody waits. A player can be any link: leading, in the middle or last.
+export const makeAI=(skill,seed)=>({skill,off:((seed*37)%11/5-1)*.35,t:seed*1.7,hb:0,stuck:0});
+const FOLLOW=2.4,PACE=.92,TIGHT=.18,REACH=560,GAP=104,TUCK=12,HOLD=.11,PASS=.05,REST=2.5,GOBY=42,WIDE=.6,EASE=k=>.2-.09*k; // GAP: centre to centre along the road, a little more in tight bends; TUCK: how far inside the car ahead; HOLD: extra pace a car gives up to stay in line; PASS: extra pace it needs before it pulls out, REST: seconds before it tries again; EASE: pace a leading rival gives a player behind
+const next=(c,cars,dir)=>{let b=null,bd=REACH;for(const o of cars){if(o===c||o.done)continue;const g=(o.s-c.s)*dir;if(g>0&&g<(b||o.ai?bd:1000)){bd=g;b=o}}return b};
+export function drive(ai,c,T,cars,lead,dt){
+  ai.t+=dt;c.assist=1;const s=c.spec,G=T.c.grip||1,g=G+(1-G)*s.awd*.45,rg=Math.sqrt(g),d=T.d;
+  if(c.s===undefined){c.s=c.prog*d;c.sv=0}
+  let m=next(c,cars,1);const ahead=n=>T.k[T.I(c.i+Math.round(c.spd*n/d))],k0=T.k[T.I(c.i+1)],k1=ahead(.16),k2=ahead(.42),k3=ahead(.7),bend=Math.abs(k1)>1/900?k1:Math.abs(k2)>1/700&&(!c.drift||k2*c.side>0)?k2:0;
+  const straight=!bend&&Math.abs(k3)<1/900&&Math.abs(ahead(1.1))<1/900;
+  // pace, measured along the centreline so inside and outside cars stay level
+  const j=T.I(c.i+3),lvl=.90+.10*ai.skill,rub=!lead?0:lead.s>c.s?cl((lead.s-c.s)/500,0,1)*.1:-cl((c.s-lead.s-60)/260,0,1)*EASE(ai.skill);let vs=T.vmax[j]*PACE*lvl*rg*Math.sqrt(s.slide/570)*(1+rub);
+  vs*=1-TIGHT*cl((Math.max(Math.abs(k0),Math.abs(k1),Math.abs(k2))-1/240)*300,0,1); // hairpins and tight S-bends want patience
+  vs*=1+(c.cu||0);const bendy=vs,own=Math.min(vs,s.top*(1+(c.cu||0))*.97);
+  // hook on to the car ahead once the speeds match; let go when it is holding us up or pulling away
+  const f=m,gapF=f?f.s-c.s:0;if(ai.on&&ai.on!==f)ai.on=null;
+  if(f){const patient=f.ai?HOLD:HOLD+.18*(1-ai.skill),slow=own>f.sv*(1+patient)+8,lost=gapF>330||f.sv>c.sv+150;
+    // quicker than the car ahead? pull out and pass, mid-slide or not, as long as the lane beside it is empty
+    ai.rest=Math.max(0,(ai.rest||0)-dt);const quick=f.ai&&gapF<200&&own>f.sv*(1+PASS)+3;ai.q=quick?(ai.q||0)+dt:Math.max(0,(ai.q||0)-dt*.6);
+    if(!ai.go&&f.ai&&ai.q>.45&&!ai.rest){const sd=f.lat>0?-1:1,clear=x=>cars.every(o=>o===c||o===f||o.done||Math.abs(o.s-c.s)>190||(o.lat-f.lat)*x<34);
+      const sB=bend?Math.sign(bend):sd,side=Math.abs(f.lat)>T.hw*.22?sd:sB;const x=clear(side)?side:clear(-side)&&-side*f.lat<T.hw*.2?-side:0;if(x){ai.go=f;ai.by=x;ai.goT=9;ai.on=null;ai.bad=ai.ok=0}}
+    if(ai.on){ai.bad=slow||lost?(ai.bad||0)+dt:Math.max(0,(ai.bad||0)-dt*2);if(ai.bad>1.6){ai.on=null;ai.bad=0;ai.rest=.4}}
+    else if(!ai.go){ai.ok=gapF<300&&!slow&&Math.abs(f.sv-c.sv)<45?(ai.ok||0)+dt:0;if(ai.ok>.25){ai.on=f;ai.ok=0;ai.bad=0}}}
+  if(ai.go){const o=ai.go;if(o.done||c.s>o.s+GAP*.85||c.s<o.s-260||(ai.goT-=dt)<0||own<o.sv-40){ai.go=null;ai.q=0;ai.rest=REST;ai.by=0}}
+  m=ai.on;const by=ai.go||(!m&&f&&gapF<240&&own>f.sv-10?f:null); // free and quicker: go by
+  // which line to take
+
+  let lane=T.line[T.I(c.i+8)]*.45;
+  if(m)lane=cl(m.lat+(bend?Math.sign(bend)*TUCK:0),-T.hw*.5,T.hw*.5);
+  for(const o of cars)if(!o.ai&&o!==m&&!o.done&&Math.abs(o.s-c.s)<170&&Math.abs(o.lat-c.lat)>24)lane=cl(lane-Math.sign(o.lat-c.lat)*T.hw*.34,-T.hw*.6,T.hw*.6); // a player is coming past: leave them a lane
+  if(by){if(!ai.by)ai.by=by.lat>0?-1:1;lane=cl(by.lat+ai.by*78,-T.hw*WIDE,T.hw*WIDE);if(Math.abs(lane-by.lat)<50&&!ai.go)ai.by=-ai.by}else ai.by=0;
+  for(const o of cars)if(o.ai&&o.ai.go===c)lane=cl(lane-o.ai.by*T.hw*.42,-T.hw*.5,T.hw*.5); // being passed: hold to our half
+  c.lane=(c.lane||0)+cl(lane-(c.lane||0),-dt*90,dt*90);
+  vs=own;let push=1;if(ai.go){vs=Math.max(own,Math.min(ai.go.sv+GOBY,bendy*1.12,s.top*(1.04+(c.cu||0))));push=1.35}
+  if(m){const gap=gapF,room=GAP+16*cl((Math.max(Math.abs(k0),Math.abs(k1),Math.abs(k2))-1/420)*700,0,1)+(m.ai?0:6),want=m.sv+cl((gap-room)*FOLLOW,-90,60+40*ai.skill);
+    vs=Math.min(want,bendy*(1.08+.14*ai.skill),Math.max(s.top,m.spec.top)*1.08);push=1.1+cl((gap-room)/60,0,1)*(.3+.2*ai.skill)}
+  else if(f&&!f.ai&&gapF>150&&gapF<900){vs=Math.max(vs,Math.min(f.sv+cl((gapF-120)*.8,0,30+60*ai.skill),bendy*(1.08+.14*ai.skill),Math.max(s.top,f.spec.top)*1.08));push=1.15+.35*ai.skill} // chase a player down
+  else if(f&&gapF<190&&Math.abs(f.lat-c.lat)<46)vs=Math.min(vs,f.sv+(gapF-112)*1.6); // not alongside yet: don't run into them
+  const v=Math.max(60,vs*Math.max(.55,1-k0*c.lat)),over=c.spd-v;
+  const inp={steer:0,gas:over<-6?push:over<10?.7:over<26?.4:0,brake:over>26?cl((over-16)/90,0,1):0,hb:false};
+  const mateGo=m&&m.drift&&m.s-c.s<155&&bend;
+  if(bend&&c.spd>125&&Math.abs(c.slip)<1.2&&(c.drift||Math.abs(k1)>1/1200||mateGo)){ // slide: choose an angle, let the gyro hold it
+    const sd=Math.sign(bend),K=Math.max(k1*sd,k2*sd*.8,0),need=Math.min(.9,c.spd*K/(SLICK*1)),err=(c.lat-c.lane)*sd/T.hw,drift=(c.vx*-T.ty[c.i]+c.vy*T.tx[c.i])*sd/Math.max(120,c.spd); // err +: too far inside, drift +: heading further in
+    let ang=cl(Math.asin(need)+.05-err*.45-(drift-0)*.9,.17,.8);if(m&&m.drift&&m.slip*sd<0&&m.s-c.s<160)ang=ang*.6+cl(Math.abs(m.slip),.17,.8)*.4; // copy the angle of the car ahead
+    inp.slip=ang;inp.steer=sd*.5;
+    if(!c.drift||c.side!==sd){inp.steer=sd*(c.drift?1:.3);if(c.drift)inp.slip=undefined;else inp.hb=true}
+    if(c.drift){inp.gas=Math.max(inp.gas,over<40?.45:.35);inp.brake*=.6}
+  }else{const look=5+Math.round(c.spd/d*.3),q=T.I(c.i+look),tx=T.x[q]-T.ty[q]*c.lane,ty=T.y[q]+T.tx[q]*c.lane,va=c.spd>60?Math.atan2(c.vy,c.vx):c.a;
+    const e=wrap(Math.atan2(ty-c.y,tx-c.x)-(c.drift?c.a*.45+(c.a+wrap(va-c.a))*.55:c.a));inp.steer=cl(e*2.6,-.8,.8)}
+  ai.stuck=c.spd<25?ai.stuck+dt:0;if(ai.stuck>1.2){inp.gas=0;inp.brake=1;inp.hb=false;inp.steer*=-1;if(ai.stuck>2)ai.stuck=0}
+  return inp}

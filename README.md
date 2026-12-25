@@ -1,0 +1,34 @@
+# Touge Drift 峠
+
+Top-down pixel drift racer on Japanese mountain passes: eighteen Japanese and American cars, fourteen courses in three difficulties. Plain HTML, canvas and ES modules: no build step, no runtime dependencies.
+
+```bash
+npm start
+```
+
+Open the printed address. Phones on the same Wi-Fi can use the second one. Any static host works; on HTTPS it installs to a phone's home screen and plays offline.
+
+| | Controller | Keyboard, left | Keyboard, right | Touch |
+|---|---|---|---|---|
+| Steer | Left stick / D-pad | A D | ← → | Left thumb pad |
+| Gas | RT / A | W | ↑ | Automatic (or a button) |
+| Brake, reverse | LT / X | S | ↓ | Brake |
+| Handbrake | B / LB / RB | Space | Enter | Drift |
+| Pause | Start | Esc | P | Ⅱ |
+
+Up to four players on one screen: in the garage, each controller or keyboard half that presses its confirm button gets a card.
+
+## Where things are
+
+- `js/data.js` cars and paints. `js/courses.js` courses, by difficulty. Add a course by adding control points; `npm test` checks it for overlaps and tight radii.
+- `js/physics.js` drift model, stability gyro and lane assist, scoring, computer drivers. Runs at a fixed 120 Hz, no DOM. `SLICK`, `SLIDE`, `HOOK` and `RATE` at the top set how the slide feels and `HELP` how much the stability aids help a player; `drive()` runs the rivals as a drift train, with `GAP` setting how closely they follow and `HOLD` how much pace a car gives up before it unhooks. `PASS` is the extra pace a rival needs before it pulls out to overtake, mid-slide included, and `CATCH` the most that a car far behind is helped.
+- `js/dims.js` holds each car's real size in mm; sprites, collisions, skid marks and lights all follow it. Sizes are measured against the AE86: `SPREAD` sets how much of the real difference shows (0 = all AE86-sized, 1 = strictly to scale) and `WIDE` the stance; rerun `node tools/genassets.mjs cars` after changing either.
+- `js/camera.js` look-ahead camera that leans slightly toward a sliding chain (`FOCUS`); `test/camera.mjs` checks it.
+- `test/partner.mjs` measures how well a rival stays linked to a human player.
+- `test/tandem.mjs` measures how much of the field drifts linked in one chain and fails if it drops.
+- `js/track.js`, `js/world.js` centreline to terrain fields, then painted per pixel into 512 px chunks.
+- `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` synthesised engines, tyres and music.
+- `tools/` the art pipeline. `cars.mjs` sculpts each car in real millimetres (body lines, lamps, grilles, vents, wings) and `vox.mjs` draws it as inked, flat-shaded pixel art: 96 headings for the race (`assets/cars`) and 32 larger, more front-facing ones for the garage (`assets/garage`). `npm run assets` regenerates everything (`node tools/genassets.mjs r34` for one car).
+- `js/tint.js` mixes the light-to-dark ramp for each paint colour.
+
+The font is DotGothic16 (SIL Open Font License, `assets/font/OFL.txt`). Cars are identified by chassis code; this project is not affiliated with any manufacturer. Several courses take their character from the roads of Initial D; the layouts are original and the project is not affiliated with it.
