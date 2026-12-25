@@ -15,6 +15,8 @@ export function carSheet(id,hex){const k=id+hex;if(cache.has(k))return cache.get
 const big={},bigDye=new Map();const BW=204,BH=216;
 export function drawBig(g,id,hex,a){const b=big[id]??=(()=>{const o={};img(`assets/garage/${id}.png`).then(i=>{o.i=i},()=>{});return o})();if(!b.i){drawCar(g,carSheet(id,hex),a,88,120);return}
   const k=id+hex;let s=bigDye.get(k);if(!s){if(bigDye.size>5)bigDye.delete(bigDye.keys().next().value);bigDye.set(k,s=dye(b.i,hex))}const f=((Math.round(a/(Math.PI*2)*32)%32)+32)%32;g.drawImage(s,(f%8)*BW,(f>>3)*BH,BW,BH,0,0,BW,BH)}
+// one still of a car, for lists: only that frame is painted
+export function drawThumb(g,id,hex,a){const f=frameOf(a),c=document.createElement('canvas');c.width=c.height=CELL;c.getContext('2d').drawImage(A.cars[id],(f%GRID)*CELL,(f/GRID|0)*CELL,CELL,CELL,0,0,CELL,CELL);g.clearRect(0,0,CELL,CELL);g.drawImage(dye(c,hex),0,0)}
 export const frameOf=a=>((Math.round(a/(Math.PI*2)*FR)%FR)+FR)%FR;
 export function drawCar(g,sheet,a,x,y){const f=frameOf(a);g.drawImage(sheet,(f%GRID)*CELL,(f/GRID|0)*CELL,CELL,CELL,Math.round(x)-AX,Math.round(y)-AY,CELL,CELL)}
 // ---- bitmap text: font glyphs snapped to hard pixels with a baked outline ----

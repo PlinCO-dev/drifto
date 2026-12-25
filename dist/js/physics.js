@@ -4,7 +4,7 @@ import {locate,lateral} from './track.js';
 import {RAILD} from './const.js';
 // Sliding feel. SLICK: sideways bite per px/s of slide, lower = bigger angle for the same bend. SLIDE / HOOK: share of
 // each car's sliding / rolling grip in use, lower = wider, longer arcs.
-const SLICK=1.4,SLIDE=.75,HOOK=.72,RATE=1.9,HELP=.6; // HELP: share of the stability aids a player gets, rivals always have all of it. // RATE: fastest the nose may swing, rad/s
+const SLICK=1.4,SLIDE=.75,KICK=.36,HOOK=.72,RATE=1.9,HELP=.6; // KICK: extra slide angle while the handbrake is held, rad. HELP: share of the stability aids a player gets, rivals always have all of it. // RATE: fastest the nose may swing, rad/s
 const cl=(v,a=-1,b=1)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+Math.PI)%(Math.PI*2);return(a<0?a+Math.PI*2:a)-Math.PI};
 export {cl,wrap};
 export const DT=1/120;
@@ -21,7 +21,9 @@ export function catchUp(cars,dt){let l=null;for(const c of cars)if(!c.done&&(!l|
 export function stepCar(c,inp,T,dt,events){
   const s=c.spec,g=T.c.grip||1,grip=g+(1-g)*s.awd*.45,cu=1+(c.cu||0),top=s.top*cu;
   const sr=inp.dig?(inp.steer*c.steer<=0?13:5.5):12,steer=c.steer+=cl(inp.steer-c.steer,-dt*sr,dt*sr); // keys ease on, snap off
-  c.gas=inp.gas;c.brake=inp.brake;c.hb=inp.hb;
+  // touch has no brake pedal: holding the handbrake at a standstill backs the car out
+  if(inp.auto){c.rv=inp.hb&&(c.rv>.4||c.spd<30)?(c.rv||0)+dt:0;if(c.rv>.4)inp={...inp,gas:0,brake:1,hb:false}}
+  c.gas=inp.gas;c.brake=inp.brake;c.hb=inp.hb;c.pull=cl((c.pull||0)+(inp.hb?dt/.3:-dt/.9),0,1); // the handbrake's extra angle swings in fast and eases out
   const ca=Math.cos(c.a),sa=Math.sin(c.a);let vf=c.vx*ca+c.vy*sa,vl=-c.vx*sa+c.vy*ca;const spd=Math.hypot(vf,vl);
   const slip=spd>30&&vf>-10?Math.atan2(vl,Math.abs(vf)):0,as=Math.abs(slip);
   // engine, brakes, drag
@@ -49,8 +51,8 @@ export function stepCar(c,inp,T,dt,events){
     // hands still, foot in: the slide settles at the angle this bend needs, so a sweeper can be held from end to end.
     // Steering in tightens it, easing off widens it. The angle builds and fades; it never snaps.
     const q=steer*c.side,kv=t=>T.k[T.I(c.i+Math.round(c.spd*t/T.d))]*c.side,kk=Math.max(kv(.1),kv(.4)*.75,0),on=inp.gas>.3||inp.hb;
-    const hold=on?Math.asin(Math.min(.8,spd*kk/SLICK))*(c.ai?.92:.34+.3*A):0,ask=inp.slip??(q>=0?hold+(.42-s.awd*.06)*q+(inp.hb?.08*q:0):hold+q*(turn>.6&&c.dt>.25?.7:.34));
-    const ang=c.ang+=(Math.min(.88,ask)-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:5)),want=-c.side*ang;
+    const hold=on?Math.asin(Math.min(.8,spd*kk/SLICK))*(c.ai?.92:.34+.3*A):0,ask=inp.slip??(q>=0?hold+(.42-s.awd*.06+(s.angle||0)*.5)*q:hold+q*(turn>.6&&c.dt>.25?.7:.34));
+    const ang=c.ang+=(Math.min(.88+c.pull*(.27+(s.angle||0)),ask+(inp.slip==null&&q>-.1?c.pull*(KICK+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8:5)),want=-c.side*ang;
     const vr=al*Math.cos(slip)/Math.max(90,spd); // how fast the direction of travel is turning
     tw=vr+cl((slip-want)*(4+A*1.4),-RATE,RATE);c.w+=(tw-c.w)*Math.min(1,dt*(9+A*5))}
   else c.w+=(tw-c.w)*Math.min(1,dt*10);
