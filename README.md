@@ -18,6 +18,8 @@ Open the printed address. Phones on the same Wi-Fi can use the second one. Any s
 
 Up to four players on one screen: in the garage, each controller or keyboard half that presses its confirm button gets a card.
 
+**Full screen** is on by default and starts with the first tap, click or key, because browsers do not allow it sooner. iPhone browsers do not offer it to web pages; adding the game to the Home Screen does the same.
+
 **Tilt steering** (button in a race, on the title and in the pause menu) steers by tipping the phone like a wheel. While it is on, the joystick is off. It needs https and, on iPhone, motion access; without a sensor the joystick stays. `FULL` in `js/tilt.js` is the angle for full lock.
 
 ## Tuner shop, rivals and records

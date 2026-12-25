@@ -14,7 +14,7 @@ import * as snd from './audio.js';
 const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const cv=$('#game'),cx=cv.getContext('2d');
 // ---- saved settings and records ----
-const KEY='touge-drift-1';let save={mode:'race',course:2,rivals:3,skill:1,music:true,sfx:true,autoGas:true,tilt:false,assist:2,cars:[0,3,7,8],paints:[0,1,2,3],best:{},pts:0,parts:{},names:['','','',''],group:'make'};
+const KEY='touge-drift-1';let save={mode:'race',course:2,rivals:3,skill:1,music:true,sfx:true,autoGas:true,tilt:false,full:true,assist:2,cars:[0,3,7,8],paints:[0,1,2,3],best:{},pts:0,parts:{},names:['','','',''],group:'make'};
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o)save={...save,...o,best:{...o.best}}}catch{}
 if(save.v!==3){save.v=3;save.best={};save.course=4;try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY+'-ghost-'))localStorage.removeItem(k)}catch{}} // the courses were extended and reordered: old times and ghosts no longer fit
 for(const k of Object.keys(save.best))if(k.endsWith(':drift')){const c=COURSES[parseInt(k)];if(c&&save.best[k].s)rec.add(c.id,{name:'P1',car:'',score:save.best[k].s});delete save.best[k]}
@@ -92,7 +92,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function finish(){R.over=true;bank();snd.engines([]);show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);({title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
@@ -114,6 +114,7 @@ $('#tpause').onclick=()=>pause(true);
 const LEVEL=['Off','Medium','Full'],ASSIST=[0,.6,1];
 function toggles(el){el.innerHTML=`<button data-n class="stab">Stability <b>${LEVEL[save.assist]}</b></button>`+[['music','Music'],['sfx','Sound'],...(isTouch?[['autoGas','Auto gas']]:[])].map(([k,l])=>`<button data-n data-k="${k}" aria-pressed="${save[k]}">${l} <b>${save[k]?'on':'off'}</b></button>`).join('');
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
+  if(canFull){st.insertAdjacentHTML('beforebegin','<button data-n data-full>Full screen <b></b></button>');st.previousElementSibling.onclick=fullFlip;fullShow()}
   if(isTouch){st.insertAdjacentHTML('afterend','<button data-n data-tilt>Tilt steering <b></b></button>');st.nextElementSibling.onclick=tiltFlip;tiltShow()}
   for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();b.querySelector('b').textContent=save[k]?'on':'off';b.setAttribute('aria-pressed',save[k])}}
 // tilt steering: takes the joystick's place while it is on
@@ -130,8 +131,18 @@ function rTitle(){toggles($('#t-tog'));padNote()}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
 $('#t-go').onclick=()=>show('setup');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');
-$('#t-full').onclick=()=>{const d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else(e.requestFullscreen?.()||Promise.reject()).then(()=>screen_lock()).catch(()=>{$('#t-full').textContent='Full screen unavailable'})};
-const screen_lock=()=>window.screen.orientation?.lock?.('landscape').catch(()=>{});
+// full screen: on by default. Browsers only allow it from a tap, click or key, so the first one switches it on.
+// Leaving it by hand is respected for the rest of the visit; the button also changes the default.
+const root=document.documentElement,FS=root.requestFullscreen||root.webkitRequestFullscreen,canFull=!!FS&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true)!==false,inFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let wantFull=save.full;
+function fullShow(){for(const b of $$('[data-full]')){b.setAttribute('aria-pressed',wantFull);b.querySelector('b').textContent=wantFull?'on':'off'}}
+async function goFull(){try{await FS.call(root,{navigationUI:'hide'});navigator.keyboard?.lock?.(['Escape']).catch(()=>{});holdTurn()}catch{}}
+function holdTurn(){const o=window.screen.orientation;try{if(inFull()&&screen==='race')o?.lock?.(o.type)?.catch(()=>{});else o?.unlock?.()}catch{}} // no flipping mid-race while the phone is tipped
+function fullFlip(){save.full=wantFull=!wantFull;persist();fullShow();if(wantFull)goFull();else if(inFull())(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+const asksMotion=()=>save.tilt&&!tilt.on&&!!window.DeviceOrientationEvent?.requestPermission; // iPad: one tap can only open one of the two, and the motion prompt needs it more
+if(canFull){const first=e=>{if(!wantFull||inFull()||e.target.closest?.('[data-full],[data-tilt],input')||e.key==='Escape'||asksMotion())return;goFull()};addEventListener('click',first,true);addEventListener('keydown',first,true);
+  for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!inFull()&&wantFull&&!document.hidden){wantFull=false;fullShow();if(screen==='race')pause(true)}})}
+$('#t-home').hidden=!(/iPhone|iPod/.test(navigator.userAgent)&&!canFull&&!navigator.standalone&&window===window.top);
 // course + mode
 const TINFO=[,'Wide roads and gentle bends. Hold the slide and find the rhythm.','Longer passes that mix fast sweepers with hairpins.','Narrow, dark, wet or frozen. Every metre counts.'];
 const KM=c=>(c.km??=spline(c.pts,c.loop,60).len*(c.loop?c.laps:1)*.44/3600).toFixed(1); // same scale as the speedometer
