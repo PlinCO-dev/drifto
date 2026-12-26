@@ -16,8 +16,12 @@ export function makeCar(spec,T,slot){
 // Catch-up: a car well behind the leader gets a little more engine and top speed. The slower it is next to the leader, the
 // more it gets, and it fades out as the gap closes. Players get it too.
 const CATCH=.08,rate=s=>s.top*Math.sqrt(s.slide);
-export function catchUp(cars,dt){let l=null;for(const c of cars)if(!c.done&&(!l||c.s>l.s))l=c;
-  for(const c of cars){const far=l&&c!==l&&!c.done?cl((l.s-c.s-220)/700,0,1):0,slow=far?cl((rate(l.spec)/rate(c.spec)-1)/.15,0,1):0;c.cu=(c.cu||0)+(far*(.35+.65*slow)*CATCH*(c.help??1)-(c.cu||0))*Math.min(1,dt*.8)}}
+// The S2000's own trick: close to the finish it picks up a draft from the car ahead and slingshots by.
+const DRAFT=.13,ZONE=5200,TOW=900,HANG=.9; // extra pace, px before the finish where it starts, how far back it can catch a tow, seconds it lasts once past
+export function catchUp(cars,dt,T){let l=null;for(const c of cars)if(!c.done&&(!l||c.s>l.s))l=c;
+  for(const c of cars){const far=l&&c!==l&&!c.done?cl((l.s-c.s-220)/700,0,1):0,slow=far?cl((rate(l.spec)/rate(c.spec)-1)/.15,0,1):0;let tow=0;
+    if(T&&c.spec.id==='ap1'){const left=((T.loop?T.n*T.c.laps:T.raceLen)-c.prog)*T.d;c.zone=!c.done&&left<ZONE;if(c.zone&&cars.some(o=>o!==c&&!o.done&&o.s>c.s&&o.s-c.s<TOW))c.towT=HANG;else c.towT=Math.max(0,(c.towT||0)-dt);tow=c.zone&&c.towT>0?DRAFT:0;c.draft=tow>0}
+    c.cu=(c.cu||0)+(Math.max(far*(.35+.65*slow)*CATCH*(c.help??1),tow)-(c.cu||0))*Math.min(1,dt*(tow?2.2:.8))}}
 // ---- nitrous ----
 // A shot is NOS seconds of extra power. Fire one and steer into the inside rail of a bend, and the car hops the rail, cuts
 // across the corner and lands back on the road further along. Sliding slowly refills the bottle.

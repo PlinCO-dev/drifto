@@ -10,7 +10,7 @@ import {pack,at,REC} from './trace.js';
 import {cleanName,nameOk,scoreOk,timeOk,msOf} from './rules.js';
 import {loadAssets,drawBig,drawThumb,text} from './assets.js';
 import {setNav,read,pollPads,pads,padsBlocked,rumble,devName,isTouch,touch,bindTouch,resetTouch} from './input.js';
-import {tilt,tiltOn,tiltOff} from './tilt.js';
+import {tilt,tiltOn,tiltOff,needsAsk} from './tilt.js';
 import {track} from './camera.js';
 import {makeView,sizeView,drawWorld,hud,fmt,PCOL} from './render.js';
 import * as snd from './audio.js';
@@ -33,6 +33,7 @@ function newRace(w,mode,humans,field,attract){
   const lv=rivals(w.k);
   const{T,W}=w,cars=[],n=humans.length+field;const recK=w.k+':'+mode;
   const used=new Set(humans.map(h=>h.car)),pool=CARS.map((_,i)=>i).filter(i=>!used.has(i)&&(attract||lv.levels.includes(levelOf(CARS[i])))).sort(()=>Math.random()-.5);
+  {const s2=CARS.findIndex(c=>c.id==='ap1'),i=pool.indexOf(s2);if(i>0){pool.splice(i,1);pool.unshift(s2)}} // the S2000 shows up wherever its class races
   for(let q=0;q<field;q++){const c=makeCar(tuned(CARS[pool[q%pool.length]],attract?null:rivalParts(lv,q)),T,q);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
   const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q);c.help=lv.help;c.paint=PAINTS[h.paint][1];c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk(),rec:[]}});
   R={T,W,k:w.k,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract?0:-3.6,time:0,state:attract?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,showGhost:save.ghost,best:mode==='time'?save.best[recK]?.t:0,recK,top:attract?null:rec.top(T.c.id),quick:attract?null:rec.fastest(T.c.id),stage:attract?null:stage};
@@ -43,7 +44,7 @@ function newRace(w,mode,humans,field,attract){
 let countN=4,shownAt=0;
 function simStep(dt){
   const ev=[],{T}=R;R.t+=R.attract&&R.t<0?0:dt;const go=R.t>=0;if(R.state==='count'){const n=Math.ceil(-R.t);if(n<countN&&n<=3&&n>0){countN=n;snd.beep(520,.16)}if(go){R.state='run';countN=4;snd.beep(1040,.45)}}
-  if(go&&R.cars.length>1)catchUp(R.cars,dt);
+  if(go&&R.cars.length>1)catchUp(R.cars,dt,T);
   for(const c of R.cars){let inp;const p=R.humans.find(h=>h.car===c&&!R.attract);
     if(c.done){const past=c.prog-(T.loop?0:T.raceLen);c.ai||=makeAI(.5,2);inp=drive(c.ai,c,T,R.cars,null,dt);if(!T.loop){inp.gas=0;inp.hb=false;inp.brake=past>4?1:.4;if(c.vf<8){inp.brake=0}}else if(c.spd>220)inp.gas=0}
     else if(p){c.assist=ASSIST[save.assist];inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
@@ -80,7 +81,7 @@ function draw(dt,alpha){
   R.time+=dt;ranking();cx.imageSmoothingEnabled=false;if(R.humans.length>1){cx.fillStyle='#f4f4ee';cx.fillRect(0,0,cv.width,cv.height)}
   if(R.ghost){const q=R.t*15,i=Math.floor(q),f=R.ghost.f,n=f.length/3;R.ghostAt=q>=0&&i<n-1?[0,1].map(k=>f[i*3+k]+(f[i*3+3+k]-f[i*3+k])*(q-i)).concat(f[i*3+2]/100):null}
   R.leadAt=R.leader?at(R.leader.tr,R.t):null;
-  if(!R.attract&&!paused&&R.state==='run'){if(save.taunt)emotes(R.cars,dt,R.rank[0]);if(save.talk)for(const p of R.humans)heckle(p.talk,p.car,R.rank.indexOf(p.car)+1,R.cars.length,R.W.spots,R.T,dt)}
+  if(!R.attract&&!paused&&R.state==='run')if(save.talk){emotes(R.cars,dt,R.rank[0]);for(const p of R.humans)heckle(p.talk,p.car,R.rank.indexOf(p.car)+1,R.cars.length,R.W.spots,R.T,dt)}
   for(const p of R.humans){const v=p.view;track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
     if(R.humans.length>1){cx.fillStyle='#f4f4ee';}}
   if(R.humans.length>1){const g=Math.max(2,Math.round(3*dpr));cx.fillStyle='#f4f4ee';const[,,a,b]=R.humans[0].box;if(a<cv.width)cx.fillRect(a,0,g,cv.height);if(b<cv.height)cx.fillRect(0,b,cv.width,g)}
@@ -125,18 +126,28 @@ const LEVEL=['Off','Medium','Full'],ASSIST=[0,.6,1];
 // settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
 const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
 const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
-function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',save.tilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="taunt"','Taunts',save.taunt)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
+function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
-  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R)for(const p of R.humans)if(p.talk)p.talk.say=null;if(k==='taunt'&&!save.taunt&&R)for(const c of R.cars)c.emo=null;if(R)R.showGhost=save.ghost;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
-// tilt steering: takes the joystick's place while it is on
-function tiltShow(){const on=save.tilt;for(const b of $$('[data-tilt]'))flip(b,on);$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
+  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R){for(const p of R.humans)if(p.talk)p.talk.say=null;for(const c of R.cars)c.emo=null} // one switch for everybody's mouth
+    if(R)R.showGhost=save.ghost;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
+// Tilt steering takes the joystick's place while it is on. The choice is kept for each player name (save.tilts), and as the
+// default for this device (save.tilt). wantTilt is what the switches show; askTilt: a saved choice is waiting for a tap,
+// because iPhones only show their permission prompt straight from one.
+let wantTilt=save.tilt,askTilt=false;
+const tiltName=()=>save.names[(slots.find(s=>s?.dev==='t')||(R&&!R.attract&&R.humans.find(h=>h.dev==='t')))?.slot??0];
+function keepTilt(on){save.tilt=on;const n=tiltName();if(n)save.tilts[n]=on;persist()}
+function tiltShow(){for(const b of $$('[data-tilt]'))flip(b,wantTilt);$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
 let noteT=0;function note(t){const e=$('#note');e.textContent=t;e.hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>e.hidden=true,4500)}
-async function tiltStart(){save.tilt=true;const p=tiltOn();tiltShow();const err=await p;if(err===null)return;if(err){save.tilt=false;note(err)}persist();tiltShow()}
-function tiltFlip(){if(save.tilt){save.tilt=false;tiltOff();persist();tiltShow()}else tiltStart()}
+async function tiltStart(byHand){wantTilt=true;askTilt=false;const p=tiltOn();tiltShow();const err=await p;if(err===null)return;
+  if(err==='tap'){askTilt=true;setTimeout(()=>note('Tap the screen to allow tilt steering'),60)}else if(err){wantTilt=false;setTimeout(()=>note(err),60)}else if(byHand)keepTilt(true);tiltShow()} // a refusal never overwrites a saved choice: the next visit asks again
+function tiltStop(){wantTilt=askTilt=false;tiltOff();tiltShow()}
+function tiltFlip(){if(wantTilt&&!askTilt){tiltStop();keepTilt(false)}else tiltStart(true)}
+// bring back the choice of whoever holds the phone
+function tiltFor(){if(!isTouch)return;const n=tiltName(),on=(n?save.tilts[n]:undefined)??save.tilt;if(on===wantTilt&&(!on||tilt.on||askTilt))return;if(!on)return tiltStop();if(needsAsk()){wantTilt=askTilt=true;tiltShow()}else tiltStart()}
 $('#ttilt').onclick=tiltFlip;
-// a saved choice comes back on its own; iPhones need a tap first, so there it waits for one
-if(isTouch&&save.tilt){if(window.DeviceOrientationEvent?.requestPermission)addEventListener('click',e=>{if(save.tilt&&!tilt.on&&!e.target.closest?.('[data-tilt]'))tiltStart()},{capture:true,once:true});else tiltStart()}
+if(isTouch)addEventListener('click',e=>{if(askTilt&&!e.target.closest?.('[data-tilt],input')){tiltStart();heldTap=true;setTimeout(()=>heldTap=false)}},true);let heldTap=false;
+tiltFor();
 // keep the screen on: with tilt and automatic gas nobody touches it
 let lock=null,wantLock=false;async function awake(on){wantLock=!!on;if(!on){lock?.release().catch(()=>{});lock=null}else if(!lock)try{const l=await navigator.wakeLock?.request('screen');if(!wantLock)l?.release();else{lock=l;l?.addEventListener('release',()=>{if(lock===l)lock=null})}}catch{}}
 function rTitle(){toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
@@ -151,7 +162,7 @@ function fullShow(){for(const b of $$('[data-full]'))flip(b,wantFull)}
 async function goFull(){try{await FS.call(root,{navigationUI:'hide'});navigator.keyboard?.lock?.(['Escape']).catch(()=>{});holdTurn()}catch{}}
 function holdTurn(){const o=window.screen.orientation;try{if(inFull()&&screen==='race')o?.lock?.(o.type)?.catch(()=>{});else o?.unlock?.()}catch{}} // no flipping mid-race while the phone is tipped
 function fullFlip(){save.full=wantFull=!wantFull;persist();fullShow();if(wantFull)goFull();else if(inFull())(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
-const asksMotion=()=>save.tilt&&!tilt.on&&!!window.DeviceOrientationEvent?.requestPermission; // iPad: one tap can only open one of the two, and the motion prompt needs it more
+const asksMotion=()=>askTilt||heldTap; // iPad: one tap can only open one of the two, and the motion prompt needs it more
 if(canFull){const first=e=>{if(!wantFull||inFull()||e.target.closest?.('[data-full],[data-tilt],input')||e.key==='Escape'||asksMotion())return;goFull()};addEventListener('click',first,true);addEventListener('keydown',first,true);
   for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!inFull()&&wantFull&&!document.hidden){wantFull=false;fullShow();if(screen==='race')pause(true)}})}
 $('#t-home').hidden=!(/iPhone|iPod/.test(navigator.userAgent)&&!canFull&&!navigator.standalone&&window===window.top);
@@ -172,7 +183,7 @@ function rSave(){const cars=Object.keys(save.parts).length;$('#v-info').textCont
 $('#v-copy').onclick=async()=>{const t=sv.pack(save,rec.dump());try{await navigator.clipboard.writeText(t);note('Save code copied')}catch{const e=$('#v-code');e.value=t;e.focus();e.select();note('Copy the code from the box')}};
 let sure=-1e9;$('#v-load').onclick=()=>{const o=sv.unpack($('#v-code').value);if(!o){note('That is not a complete save code');return}
   if(performance.now()-sure>6000){sure=performance.now();note('This replaces the progress in this browser. Press again to load');return}
-  sure=-1e9;for(const k of Object.keys(save))delete save[k];Object.assign(save,o.save);if(save.tilt){save.tilt=false;tiltOff()}rec.merge(o.records);persist();wantFull=save.full;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();$('#v-code').value='';show('title');note('Save loaded')};
+  sure=-1e9;for(const k of Object.keys(save))delete save[k];Object.assign(save,o.save);tiltFor();rec.merge(o.records);persist();wantFull=save.full;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();$('#v-code').value='';show('title');note('Save loaded')};
 $('#v-back').onclick=()=>{snd.ui('back');show('title')};
 // course + mode
 const TINFO=[,'Wide roads and gentle bends. Hold the slide and find the rhythm.','Longer passes that mix fast sweepers with hairpins.','Narrow, dark, wet or frozen. Every metre counts.'];
@@ -194,7 +205,7 @@ $('#s-back').onclick=()=>show('title');
 const shut=i=>stage!==null&&levelOf(CARS[i])>openLevel(save.earned),STREET=CARS.map((_,i)=>i).filter(i=>levelOf(CARS[i])===0);
 const shutText=i=>`${LEVELS[levelOf(CARS[i])]} cars open at ${pt(UNLOCK[levelOf(CARS[i])])} drift points earned`;
 // garage: each device owns one card
-function join(dev){if(slots.some(s=>s?.dev===dev))return;const i=slots.indexOf(null);if(i<0)return;slots[i]={dev,slot:i,car:shut(save.cars[i])?STREET[i]:save.cars[i],paint:save.paints[i],ready:false};snd.ui('ok');rGarage()}
+function join(dev){if(slots.some(s=>s?.dev===dev))return;const i=slots.indexOf(null);if(i<0)return;slots[i]={dev,slot:i,car:shut(save.cars[i])?STREET[i]:save.cars[i],paint:save.paints[i],ready:false};snd.ui('ok');if(dev==='t')tiltFor();rGarage()}
 function garageNav(dev,a,rep){const s=slots.find(q=>q?.dev===dev);if(!s){if((a==='ok'||a==='start')&&!rep)join(dev);else if(a==='back'&&!slots.some(Boolean))show(fromRace());return}
   if(a==='ok'||a==='start'){if(!rep)ready(s,true)}else if(a==='back'){if(rep)return;snd.ui('back');if(s.ready)ready(s,false);else leave(s)}
   else if(a==='tune'||a==='cars'){if(!rep&&!s.ready)a==='tune'?openShop(s):openCars(s)}
@@ -241,7 +252,7 @@ function bank(){R.runs=[];R.newRec=false;R.earned=0;const send=[];
     const name=save.names[p.slot]||'P'+(p.slot+1),run={course:R.T.c.id,name,car:c.spec.id,score,secs:c.done,id:Array.from({length:16},()=>(Math.random()*36|0).toString(36)).join(''),f:timeOk(c.done)?pack(p.rec):undefined},best=rec.top(run.course);if(scoreOk(score,c.done)&&(!best||score>best.score))R.newRec=true;
     R.runs.push({run,slot:p.slot,...rec.add(run.course,run)});if(save.names[p.slot])send.push(run)}
   const lvl=openLevel(save.earned);save.pts+=R.earned;save.earned+=R.earned;if(R.stage!==null){careerPay();save.earned+=R.prize}R.unlocked=openLevel(save.earned)>lvl?LEVELS[openLevel(save.earned)]:'';persist();sv.keepSafe();if(send.length)rec.send(send).then(rRuns)}
-function setName(slot,v,el){const n=cleanName(v);if(n&&!nameOk(n)){note('Pick another name: 2 to 10 letters or numbers');el.value=save.names[slot];return false}save.names[slot]=n;el.value=n;persist();return !!n}
+function setName(slot,v,el){const n=cleanName(v);if(n&&!nameOk(n)){note('Pick another name: 2 to 10 letters or numbers');el.value=save.names[slot];return false}save.names[slot]=n;el.value=n;persist();if((slots[slot]||(screen==='results'&&R.humans.find(h=>h.slot===slot)))?.dev==='t'){if(n&&save.tilts[n]===undefined&&wantTilt)save.tilts[n]=true;tiltFor()}return !!n}
 function rRuns(){if(!R?.runs)return;const W=rec.board.all?.[R.T.c.id];
   $('#r-runs').innerHTML=`<p class="pts">+${pt(R.earned)} drift points <small>${pt(save.pts)} to spend in the tuner shop</small></p>${R.prize?`<p class="pts">+${pt(R.prize)} prize money</p>`:''}${R.unlocked?`<p class="pts">${R.unlocked} cars are now open in career</p>`:''}`+R.runs.map((q,i)=>{const w=W?W.findIndex(x=>x.name===q.run.name&&x.score===q.run.score)+1:0,ms=msOf(q.run.secs),F=rec.board.times?.[R.T.c.id],u=F?F.findIndex(x=>x.name===q.run.name&&x.ms===ms)+1:0,at=(a,b)=>a?`, number ${a} of all players on this course`:b?`, number ${b} on this device`:'';
     return save.names[q.slot]?`<p>${esc(q.run.name)}: ${pt(q.run.score)}${at(w,q.place)}</p>${timeOk(q.run.secs)?`<p>Time ${fmt(q.run.secs)}${at(u,q.quick)}</p>`:''}`:`<label>P${q.slot+1} scored ${pt(q.run.score)}. Name for the ${rec.board.all?'public ':''}records <input data-n data-i="${i}" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>`}).join('');

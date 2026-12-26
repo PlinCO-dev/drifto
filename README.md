@@ -31,11 +31,13 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - Stock cars run below their potential, the fast ones most of all, and upgrades give it back (`c.pace` in `js/data.js`). `test/career.mjs` races every stage in stock and upgraded cars and fails if a stock car can still place late on, or a fully upgraded one cannot.
 - **Nitrous** (`NITRO`) is the last upgrade, for a car with every other part maxed. A shot gives a burst of power; fired while steering into the inside of a bend, the car hops the rail and cuts the corner (`jumpSpot()` in `js/physics.js`, checked by `test/nitro.mjs`).
 - In career, Sport, Super and Hyper cars open at 60,000, 180,000 and 400,000 lifetime drift points (`UNLOCK`). Points spent in the shop still count, and quick races are open to every car.
-- Spectators at the corners heckle the player, one bubble at a time. A bubble is fixed beside its spectator and goes up before the player gets there. The tC throws its own emotes at cars it passes (`EMOTES`). The lines and the timing are in `js/crowd.js`; "Crowd talk" in the settings turns them off.
+- Spectators at the corners heckle the player, one bubble at a time. A bubble is fixed beside its spectator and goes up before the player gets there. The tC throws its own emotes at cars it passes (`EMOTES`). The lines and the timing are in `js/crowd.js`; A line is not repeated until its whole list has been heard, across races and visits. "Crowd talk" in the settings turns off the spectators and every taunt and emote.
 - Progress, upgrades and settings save by themselves in the browser, with a backup copy (`js/save.js`). "Save data" on the title screen makes a code that moves them to another device.
 - Cars are grouped by make or by speed level (Street, Sport, Super, Hyper).
 - Leaderboards (`js/records.js`): fastest times and drift scores per course, and total drift points per name. They are kept on the device and, when the game runs on its Worker, shared by all players (`worker/index.js`, stored in a Durable Object that the first deploy creates). A run is only sent once the player has entered a name. It carries the path driven (`js/trace.js`): the server only accepts a time if that path follows the course at a speed a car can reach. The game still runs in the player's browser and names have no password, so a determined cheat can post a made-up run.
 - The gold ghost replays the best run on the board, by time or in drift attack by score, in every mode except career.
+- Within the last stretch before the finish the S2000 catches a draft from the car ahead (`DRAFT` in `js/physics.js`) and has its own taunt for a pass there (`JUNIOR`).
+- Tilt steering is remembered per player name.
 - Whoever leads a race taunts the others every few seconds (`TAUNTS` in `js/crowd.js`).
 
 ## Deploy to Cloudflare

@@ -7,7 +7,7 @@ export const CARS=[
  {id:'rps13',make:'Nissan',code:'RPS13',name:'One-Eighty',jp:'ワンエイティ',power:282,top:410,grip:920,slide:540,steer:3.3,awd:0,mass:.95,cyl:4,turbo:.7,note:'Pop-up drift classic. Holds long, smoky angles.'},
  {id:'s15',make:'Nissan',code:'S15',name:'Spec-R',jp:'スペックR',power:296,top:420,grip:960,slide:560,steer:3.3,awd:0,mass:.96,cyl:4,turbo:.8,note:'The balanced choice. Quick into and out of a slide.'},
  {id:'fd3s',make:'Mazda',code:'FD3S',name:'Rotary Seven',jp:'ロータリー',power:304,top:430,grip:1000,slide:570,steer:3.4,awd:0,mass:.95,cyl:9,turbo:.8,note:'Razor turn-in and a rotary that never stops revving.'},
- {id:'ap1',make:'Honda',code:'AP1',name:'Nine-K Roadster',jp:'エーピーワン',power:278,top:415,grip:1010,slide:555,steer:3.45,awd:0,mass:.9,cyl:4,turbo:0,note:'Open top, high revs, nervous tail.'},
+ {id:'ap1',make:'Honda',code:'S2000',name:'AP1 Roadster',jp:'エスニセン',power:278,top:415,grip:1010,slide:555,steer:3.45,awd:0,mass:.9,cyl:4,turbo:0,note:'Open top, high revs, nervous tail. Tucks into the draft near the finish and slingshots past.'},
  {id:'jza80',make:'Toyota',code:'JZA80',name:'Two-Jay',jp:'ツージェイ',power:330,top:455,grip:940,slide:540,steer:3.0,awd:0,mass:1.12,cyl:6,turbo:1,note:'Straight-line monster. Needs a firm hand in hairpins.'},
  {id:'r32',make:'Nissan',code:'BNR32',name:'Godzilla',jp:'ゴジラ',power:312,top:440,grip:1040,slide:620,steer:3.0,awd:.6,mass:1.1,cyl:6,turbo:.9,note:'All-wheel grip. Flick it hard to break it loose.'},
  {id:'r34',make:'Nissan',code:'BNR34',name:'Midnight',jp:'ミッドナイト',power:326,top:450,grip:1060,slide:630,steer:2.95,awd:.65,mass:1.14,cyl:6,turbo:1,note:'Fastest out of any corner, heavy on the way in.'},

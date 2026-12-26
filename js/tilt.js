@@ -8,12 +8,16 @@ export function tiltSteer(deg){const m=Math.abs(deg);return m<DEAD?0:Math.sign(d
 export const tilt={on:false,live:false,steer:0};let run=0,wake=null;
 const turned=()=>{const a=screen.orientation?.angle??window.orientation??0;return(a+360)%360};
 function sense(e){if(e.beta==null||e.gamma==null)return;tilt.steer=tiltSteer(tiltAngle(e.beta,e.gamma,turned()));if(!tilt.live){tilt.live=true;wake?.()}}
-// Resolves to '' once the sensor is live, a message if it can't be used, or null if it was switched off meanwhile.
+export const needsAsk=()=>!!window.DeviceOrientationEvent?.requestPermission;
+// Resolves to '' once the sensor is live, 'tap' if the browser wants a fresh tap before it will ask, a message if tilt can't
+// be used, or null if it was switched off meanwhile.
 // iPhones only show their permission prompt when this runs straight from a tap.
 export async function tiltOn(){tiltOff();const me=run;
   if(!window.isSecureContext||!window.DeviceOrientationEvent)return'Tilt steering needs a phone and an https address';
-  if(DeviceOrientationEvent.requestPermission){let r;try{r=await DeviceOrientationEvent.requestPermission()}catch{r='denied'}
-    if(me!==run)return null;if(r!=='granted')return'Motion access is off. Allow it for this site to steer by tilting'}
+  if(DeviceOrientationEvent.requestPermission){let r;try{r=await DeviceOrientationEvent.requestPermission()}catch(e){r=e?.name==='NotAllowedError'?'tap':'denied'}
+    if(me!==run)return null;if(r==='tap')return'tap';if(r!=='granted')return'Motion access was refused. Close this page, open it again and tap Allow to steer by tilting'}
   tilt.on=true;addEventListener('deviceorientation',sense);
-  await new Promise(r=>{wake=r;setTimeout(r,2000)});if(me!==run)return null;if(tilt.live)return'';tiltOff();return'No tilt sensor found on this device'}
+  await new Promise(r=>{wake=r;setTimeout(r,2000)});if(me!==run)return null;if(tilt.live)return'';
+  let shut=false;try{shut=(await navigator.permissions.query({name:'accelerometer'})).state==='denied'}catch{}if(me!==run)return null;
+  tiltOff();return shut?'Motion sensors are blocked for this site. Allow them in the browser\'s site settings':'No tilt sensor found on this device'}
 export function tiltOff(){run++;removeEventListener('deviceorientation',sense);tilt.on=tilt.live=false;tilt.steer=0;wake?.()}
