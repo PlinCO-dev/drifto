@@ -7,6 +7,7 @@ import {RAILD} from './const.js';
 const SLICK=1.4,SLIDE=.75,KICK=.36,HOOK=.72,RATE=1.9,HELP=.6; // KICK: extra slide angle while the handbrake is held, rad. HELP: share of the stability aids a player gets, rivals always have all of it. // RATE: fastest the nose may swing, rad/s
 const cl=(v,a=-1,b=1)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+Math.PI)%(Math.PI*2);return(a<0?a+Math.PI*2:a)-Math.PI};
 export {cl,wrap};
+export const GEARS=[0,115,190,265,335,405,490]; // px/s at which each gear runs out
 export const DT=1/120;
 export function makeCar(spec,T,slot){
   const row=slot*52+36,i=T.I(T.s0-Math.round(row/T.d)),off=(slot&1?1:-1)*T.hw*.44;
@@ -99,7 +100,7 @@ export function stepCar(c,inp,T,dt,events){
   c.spd=Math.hypot(c.vx,c.vy);c.vf=vf;c.slip=slip;c.topSpd=Math.max(c.topSpd,c.spd);
   c.wrong=(c.vx*T.tx[i]+c.vy*T.ty[i]<-60)?c.wrong+dt:0;
   // gearbox for sound + HUD
-  const R=[0,80,145,215,290,365,480],gr=c.gear;if(vf>R[gr]&&gr<6){c.gear++;events?.push({t:'shift',c})}else if(gr>1&&vf<R[gr-1]*.86)c.gear--;
+  const R=GEARS,gr=c.gear;if(vf>R[gr]&&gr<6){c.gear++;events?.push({t:'shift',c})}else if(gr>1&&vf<R[gr-1]*.8)c.gear--;
   const lo=c.gear>1?R[c.gear-1]*.62:0,want=cl((Math.abs(vf)-lo)/(R[c.gear]-lo),0,1)*.8+.2+(c.drift&&inp.gas>.5?.12:0);c.rpm+=(Math.min(1,want)-c.rpm)*Math.min(1,dt*12);
   c.boost+=((inp.gas>.6?1:0)-c.boost)*dt*(inp.gas>.6?1.6:7);
 }

@@ -59,7 +59,8 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - `test/partner.mjs` measures how well a rival stays linked to a human player.
 - `test/tandem.mjs` measures how much of the field drifts linked in one chain and fails if it drops.
 - `js/track.js`, `js/world.js` centreline to terrain fields, then painted per pixel into 512 px chunks.
-- `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` synthesised engines, tyres and music.
+- `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` engines, tyres and music.
+- Engine sounds are simulated live with [Firing Order](https://github.com/Meenic/firing-order) by Meenic (MIT, `engine/firing-order/`). `engine/touge.cpp` describes each car's engine; `node tools/engine.mjs` rebuilds `assets/engine/` (needs Emscripten). Phones and 3-4 player games use the half-rate build, and a device that can't keep up gets simple oscillators.
 - `tools/` the art pipeline. `cars.mjs` sculpts each car in real millimetres (body lines, lamps, grilles, vents, wings) and `vox.mjs` draws it as inked, flat-shaded pixel art: 96 headings for the race (`assets/cars`) and 32 larger, more front-facing ones for the garage (`assets/garage`). `npm run assets` regenerates everything (`node tools/genassets.mjs r34` for one car).
 - `js/sprite.js` reads car art straight from the PNG file and `js/glyphs.js` holds the lettering (made by `tools/glyphs.mjs`; run it after using a new character). Nothing is read back from a canvas, because Firefox can scramble that to block fingerprinting.
 - `js/tint.js` mixes the light-to-dark ramp for each paint colour.
