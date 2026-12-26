@@ -1,4 +1,5 @@
 // Paints a course into 512px blocks, one pixel at a time, then bakes scenery sprites on top.
+import {GRID} from './const.js';
 import {G,N64,N32,N16,N8,N4,nz,hash,locate,lateral} from './track.js';
 import {ATLAS} from './atlas.js';import {GLYPHS} from './glyphs.js';import {mk} from './canvas.js';
 export const CS=512;
@@ -78,7 +79,7 @@ export function makeWorld(T,atlas,masks){
         if(T.bridge[i]){R+=12;Gc+=10;B+=8;if((s%40)<1.6){R-=30;Gc-=30;B-=30}}
         if(ln===1){R=214;Gc=212;B=204}else if(ln===2){R=238;Gc=164;B=44}
         const gs=T.s0,ds=(i-gs)*step+((x-T.x[i])*T.tx[i]+(y-T.y[i])*T.ty[i]);if(a<hw-8){const fl=T.loop?ds:(i-T.s1)*step;if(ds>=0&&ds<18||(!T.loop&&fl>=0&&fl<20)){const w=(Math.floor((T.loop||ds<30?ds:fl)/6)+Math.floor((d+300)/6))&1;R=Gc=B=w?232:34}
-          if(ds<0&&ds>-330){const row=Math.floor(-ds/52),u=-ds%52,lx=row&1?1:-1;if(u>8&&u<11&&d*lx>14&&d*lx<hw-16||(u>8&&u<22&&(Math.abs(d*lx-14)<1.5||Math.abs(d*lx-hw+16)<1.5)))R=Gc=B=216}}
+          if(ds<0&&ds>-GRID*6){const row=Math.floor(-ds/GRID),u=-ds%GRID,lx=row&1?1:-1;if(u>8&&u<11&&d*lx>14&&d*lx<hw-16||(u>8&&u<22&&(Math.abs(d*lx-14)<1.5||Math.abs(d*lx-hw+16)<1.5)))R=Gc=B=216}}
         if(snow){const tr=Math.abs(lane-15),sn=(fine+mid)*.5+(tr<11?-.34:.02)+(a>hw-16?.3:0)+(a<8?.16:0);if(sn>.42){const w=sn>.6?0:-16;R=196+w+v*.8;Gc=210+w+v*.8;B=232+w*.6+v*.5}}
         if(wet){const pd=nz(N16,x+50,y>>1)*.6+mid*.4;if(pd>.62&&ln!==1){const g=pd>.68?1:.5;R=R*.62+14*g;Gc=Gc*.66+22*g;B=B*.75+44*g;if(((y+(x>>3))&7)===0&&h1>.4){R+=16;Gc+=22;B+=30}}}
         const lit=(hash(x>>1,y>>1,9)+fine*.6);if(!snow&&!wet&&a>hw-26&&lit>1.5-(a-hw+26)*.006){const p=specks[(hash(x>>1,y>>1,4)*4)|0];R=p[0]*.9;Gc=p[1]*.9;B=p[2]*.9}
