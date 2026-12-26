@@ -5,6 +5,7 @@ import {makeCar,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive
 import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel,costOf,gateOf} from './tuner.js';
 import {newTalk,heckle,emotes} from './crowd.js';import {nosMax} from './physics.js';
 import {LIVERIES,forCar,owns,wearing,goldWins} from './liveries.js';import {ceremony} from './ceremony.js';
+import {awake,keepAwake,state as awakeState} from './awake.js';
 import * as sv from './save.js';import {KEY} from './save.js';
 import * as rec from './records.js';
 import {pack,at,REC} from './trace.js';
@@ -94,7 +95,7 @@ function draw(dt,alpha){
     const X=ox+m.cv.width*k+10;R.rank.slice(0,Math.floor((h-24)/18)).forEach((c,i)=>text(g,`${i+1} ${c.name}`,X,14+i*18,{col:c.col}));cx.drawImage(f,0,0,w,h,x,y,w*s,h*s)}}
 // ---- main loop ----
 const levelDot=$('#level i');let last=0,acc=0,recT=0,nosN=-1;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();keepAwake(now,note);
   if(R&&!paused&&!loading){for(const p of R.humans)if(!R.attract){p.inp=read(p.dev,solo());if(p.inp.lost&&!p.lost&&!R.over)pause(true);p.lost=p.inp.lost}
     acc+=dt;while(acc>=DT){simStep(DT);acc-=DT}
     if(!R.attract){for(const p of R.humans){const c=p.car;while(R.t>=0&&(c.done||R.t)*REC>=p.rec.length/3&&p.rec.length<60000)p.rec.push(Math.round(c.x),Math.round(c.y),Math.round(c.a*100))}
@@ -107,7 +108,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function finish(){R.over=true;bank();snd.engines([]);if(R.prizes.length)award(R.prizes,'results');else show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;if(s==='title')snd.mood(0);if(!['garage','shop','cars'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,trophy:rTrophy,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;if(s==='title')snd.mood(0);if(!['garage','shop','cars'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='loading'||s==='trophy'||s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,trophy:rTrophy,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();if(a.type==='range'&&(dir==='left'||dir==='right')){a.value=+a.value+(dir==='left'?-1:1);a.oninput();return}const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
@@ -156,8 +157,6 @@ function tiltFor(){if(!isTouch)return;const n=tiltName(),on=(n?save.tilts[n]:und
 $('#ttilt').onclick=tiltFlip;
 if(isTouch)addEventListener('click',e=>{if(askTilt&&!e.target.closest?.('[data-tilt],input')){tiltStart();heldTap=true;setTimeout(()=>heldTap=false)}},true);let heldTap=false;
 tiltFor();
-// keep the screen on: with tilt and automatic gas nobody touches it
-let lock=null,wantLock=false;async function awake(on){wantLock=!!on;if(!on){lock?.release().catch(()=>{});lock=null}else if(!lock)try{const l=await navigator.wakeLock?.request('screen');if(!wantLock)l?.release();else{lock=l;l?.addEventListener('release',()=>{if(lock===l)lock=null})}}catch{}}
 function rTitle(){toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
@@ -350,4 +349,4 @@ bindTouch($('#touch'));$('#tgas').hidden=save.autoGas;
   newRace(world,'race',[],4,true);show('title');rec.load()})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window===window.top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 persist();
-window.__game={get R(){return R},get screen(){return screen},start,save};
+window.__game={get awake(){return awakeState()},get R(){return R},get screen(){return screen},start,save};
