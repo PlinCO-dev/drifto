@@ -47,7 +47,7 @@ function simStep(dt){
   if(go&&R.cars.length>1)catchUp(R.cars,dt,T);
   for(const c of R.cars){let inp;const p=R.humans.find(h=>h.car===c&&!R.attract);
     if(c.done){const past=c.prog-(T.loop?0:T.raceLen);c.ai||=makeAI(.5,2);inp=drive(c.ai,c,T,R.cars,null,dt);if(!T.loop){inp.gas=0;inp.hb=false;inp.brake=past>4?1:.4;if(c.vf<8){inp.brake=0}}else if(c.spd>220)inp.gas=0}
-    else if(p){c.assist=ASSIST[save.assist];inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
+    else if(p){c.assist=1;c.tcs=save.tcs;inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
     if(!go)inp={...inp,brake:1,gas:0,hb:false,steer:inp.steer,rev:inp.gas};
     if(go||R.attract)stepCar(c,inp,T,dt,ev);else{c.rpm+=((inp.rev?.75:.2)-c.rpm)*dt*7;c.gas=inp.rev;c.steer=0}
     if(!c.done&&go)stepScore(c,dt);
@@ -122,12 +122,12 @@ addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='race')pause(true)});
 function pause(on){if(on===paused||!R||R.attract||R.over)return;paused=on;if(on){R.humans.forEach((p,i)=>snd.engineSet(i,p.car,false));show('pause')}else show('race')}
 $('#tpause').onclick=()=>pause(true);
-const LEVEL=['Off','Medium','Full'],ASSIST=[0,.6,1];
+const LEVEL=['off','balanced','aggressive'];
 // settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
 const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
 const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
-function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
-  const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
+function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
+  const st=el.querySelector('.stab');st.onclick=()=>{save.tcs=(save.tcs+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.tcs]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
   for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R){for(const p of R.humans)if(p.talk)p.talk.say=null;for(const c of R.cars)c.emo=c.say=null} // one switch for everybody's mouth
     if(R)R.showGhost=save.ghost;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}

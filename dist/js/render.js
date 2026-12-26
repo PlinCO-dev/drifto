@@ -67,6 +67,7 @@ export function hud(g,v,R,p,ins){
   // speed + tacho
   const kmh=Math.round(c.spd*.44),sx=touchy?w/2+40:Rr,sy=touchy&&h>w?B-172*(R.dpr||1)/s:B-34;text(g,kmh,sx-34,sy,{s:2,al:1});text(g,'km/h',sx,sy+16,{al:1,col:'#c8d4ec'});text(g,c.vf<-8?'R':c.gear,sx,sy-1,{al:1,col:'#ffd21e'});
   for(let i=0;i<16;i++){const on=c.rpm*16>i;g.fillStyle='#0a0e1c';g.fillRect(sx-97+i*6,sy-8,6,7);g.fillStyle=on?(i>13?'#ff4030':i>10?'#ffd21e':'#eef4ff'):'#3a4666';g.fillRect(sx-96+i*6,sy-7,4,5)}
+  if(c.tcs&&c.cut>.15&&!c.done)text(g,'TCS',sx-100,sy-11,{al:1,col:Math.floor(R.time*9)&1?'#ffd21e':'#ff9a30'}); // traction control is slowing the car
   // nitrous: shots left, and a nudge when a corner is there to be cut
   const N=nosMax(c.spec);if(N){const x0=sx-97,y0=sy-19;text(g,'N2O',x0,y0-5,{col:c.nt?'#fff':'#6cd8ff'});for(let q=0;q<N;q++){const f=Math.max(0,Math.min(1,c.nos-q));g.fillStyle='#0a0e1c';g.fillRect(x0+28+q*15,y0,14,7);g.fillStyle='#3a4666';g.fillRect(x0+29+q*15,y0+1,12,5);g.fillStyle=f>=1?'#5cd0ff':'#3a7cb0';g.fillRect(x0+29+q*15,y0+1,Math.round(12*f),5)}
     if(c.spot&&!c.done&&!c.air&&R.state==='run')text(g,c.nt?'STEER IN!':'NITRO = JUMP',c.x-v.cx,c.y-v.cy+34,{al:.5,col:'#6cd8ff'})}

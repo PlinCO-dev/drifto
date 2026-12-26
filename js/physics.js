@@ -9,6 +9,12 @@ const cl=(v,a=-1,b=1)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+Math.PI)%(Math.PI*2);return(a
 export {cl,wrap};
 export const GEARS=[0,150,235,320,405,495,590]; // px/s at which each gear runs out. Sixth is only for a well-tuned car flat out
 export const DT=1/120;
+// Traction control for players: Off, Balanced, Aggressive (c.tcs 0..2; rivals never use it).
+// aid: strength of the lane and slide gyro, against HELP with it off. brk: how hard it slows the car for a bend that is too tight
+// for its speed, px/s2. turnIn, push: how fast it expects to get round, rad/s and share of the sliding grip. cap: largest slide angle without the handbrake, rad.
+// free: how much help is there in a bend before the player turns in.
+const TCS=[null,{aid:.95,brk:240,turnIn:2.7,push:1.8,cap:.82,free:.2},{aid:1.35,brk:340,turnIn:2.2,push:1.45,cap:.66,free:.5}];
+
 export function makeCar(spec,T,slot){
   const row=slot*52+36,i=T.I(T.s0-Math.round(row/T.d)),off=(slot&1?1:-1)*T.hw*.44;
   const p0=(T.loop&&i>T.n/2?i-T.n:i)-T.s0;return{spec,s:p0*T.d,sv:0,lane:0,x:T.x[i]-T.ty[i]*off,y:T.y[i]+T.tx[i]*off,a:Math.atan2(T.ty[i],T.tx[i]),vx:0,vy:0,w:0,i,pi:i,prog:(T.loop&&i>T.n/2?i-T.n:i)-T.s0,best:0,
@@ -56,6 +62,10 @@ export function stepCar(c,inp,T,dt,events){
   ax-=s.power*.7*vf*Math.abs(vf)/(top*top)*(.55+.45*grip)+(inp.gas||Math.abs(vf)<2?0:Math.sign(vf)*42);
   const sl=T.e[T.I(c.i+2)]-T.e[T.I(c.i-2)];ax-=cl(sl/(4*T.d),-.2,.2)*220*(T.tx[c.i]*ca+T.ty[c.i]*sa); // gradient
   if(Math.abs(c.lat)>T.hw+3)ax-=vf*.5;
+  const tc=c.ai?null:TCS[c.tcs||0];c.cut=0;
+  if(tc&&!nb&&vf>120&&!inp.brake){ // look down the road for a bend this speed will not go round, and ease off in time
+    const far=Math.min(520,spd*spd/tc.brk*.5+60),G=s.slide*SLIDE*grip;let over=0;for(let m=0;m*T.d<far;m+=2){const q=c.i+m;if(!T.loop&&q>=T.n)break;const k=Math.abs(T.k[T.I(q)]);if(k<1/520)continue;const v=Math.min(tc.turnIn/k,Math.sqrt(G*tc.push/k)),d=Math.max(0,m*T.d-spd*.08);over=Math.max(over,spd-Math.sqrt(v*v+2*tc.brk*d))}
+    if(over>0){c.cut=cl(over/40,0,1);if(ax>0)ax*=1-c.cut;ax-=tc.brk*c.cut*(.4+.6*grip)}}
   // break traction: handbrake, brake + turn, or power on the rear wheels
   const turn=Math.abs(steer);
   c.lock=turn>.85?(c.lock||0)+dt:0; // how long the wheel has been held over
@@ -67,14 +77,14 @@ export function stepCar(c,inp,T,dt,events){
   const lim=(c.drift?s.slide*SLIDE*(inp.hb?.9:1):s.grip*HOOK)*grip;let al=cl(-vl*(c.drift?SLICK:8),-lim,lim);
   // yaw
   const low=cl(spd/130,0,1),hi=1-.42*cl((spd-160)/340,0,1);let tw=steer*s.steer*1.14*low*hi*(vf<-5?-1:1)*(g<1?.95:1);
-  const ci=T.I(c.i+2),road=Math.atan2(T.ty[ci],T.tx[ci]),fwd=vf>60&&Math.cos(road-c.a)>0,A=(c.assist??.5)*(c.ai?1:HELP);
+  const ci=T.I(c.i+2),road=Math.atan2(T.ty[ci],T.tx[ci]),fwd=vf>60&&Math.cos(road-c.a)>0,A=(c.assist??.5)*(c.ai?1:tc?tc.aid:HELP);
   if(c.drift){ // gyro: the stick asks for a slide angle and a damped yaw controller holds it
     if(turn>.3&&Math.sign(steer)!==c.side&&slip*c.side>-.16)c.side=Math.sign(steer); // flick over to the other side
     // hands still, foot in: the slide settles at the angle this bend needs, so a sweeper can be held from end to end.
     // Steering in tightens it, easing off widens it. The angle builds and fades; it never snaps.
     const q=steer*c.side,kv=t=>T.k[T.I(c.i+Math.round(c.spd*t/T.d))]*c.side,kk=Math.max(kv(.1),kv(.4)*.75,0),on=inp.gas>.3||inp.hb;
     const hold=on?Math.asin(Math.min(.8,spd*kk/SLICK))*(c.ai?.92:.34+.3*A):0,ask=inp.slip??(q>=0?hold+(.42-s.awd*.06+(s.angle||0)*.5)*q:hold+q*(turn>.6&&c.dt>.25?.7:.34));
-    const ang=c.ang+=(Math.min(.88+c.pull*(.27+(s.angle||0)),ask+(inp.slip==null&&q>-.1?c.pull*(KICK+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8:5)),want=-c.side*ang;
+    const ang=c.ang+=(Math.min((tc?tc.cap:.88)+c.pull*(.27+(s.angle||0)),ask+(inp.slip==null&&q>-.1?c.pull*(KICK+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8:5)),want=-c.side*ang;
     const vr=al*Math.cos(slip)/Math.max(90,spd); // how fast the direction of travel is turning
     tw=vr+cl((slip-want)*(4+A*1.4),-RATE,RATE);c.w+=(tw-c.w)*Math.min(1,dt*(9+A*5))}
   else c.w+=(tw-c.w)*Math.min(1,dt*10);
@@ -82,10 +92,10 @@ export function stepCar(c,inp,T,dt,events){
   if(A&&fwd){ // lane assist: bends travel and nose together toward the lane; fades as you steer, firms up near a rail
     const va=Math.atan2(c.vy,c.vx),e=c.lat/T.hw,out=Math.sign(e)*Math.sin(va-road)>0,edge=Math.max(0,Math.abs(e)-.5);
     const free=1-turn;let r=wrap(road-va)*(2.2+3*free)+T.k[ci]*spd*.4-(e-(c.lane||0)/T.hw)*(.6+edge*(out?3.6:1.2));const m=1.6+.9*free;const K=T.k[ci],bend=cl((Math.abs(K)-1/1100)*700,0,1),into=cl(steer*Math.sign(K)*2.2,0,1); // corners have to be earned: help only once you turn in
-    r=cl(r,-m,m)*A*(1-.95*bend*(1-into))*(1-.3*turn*(Math.sign(steer)===Math.sign(r)?0:1))*cl(spd/200,0,1);
+    r=cl(r,-m,m)*A*(1-(tc?.95-tc.free:.95)*bend*(1-into))*(1-.3*turn*(Math.sign(steer)===Math.sign(r)?0:1))*cl(spd/200,0,1);
     c.a=wrap(c.a+r*dt);c.gyro=r}else c.gyro=0;
   vf+=ax*dt;vl+=al*dt;
-  if(c.drift){const keep=Math.max(0,as-.7);vf-=vf*keep*.4*dt;if(inp.gas>.5&&spd>60){const tgt=spd-26*dt*(1+as),n=Math.hypot(vf,vl);if(n<tgt){vf*=tgt/n;vl*=tgt/n}}} // sliding on throttle keeps momentum
+  if(c.drift){const keep=Math.max(0,as-.7);vf-=vf*keep*.4*dt;if(inp.gas>.5&&spd>60&&!c.cut){const tgt=spd-26*dt*(1+as),n=Math.hypot(vf,vl);if(n<tgt){vf*=tgt/n;vl*=tgt/n}}} // sliding on throttle keeps momentum
   {const g=c.gyro*dt,cg=Math.cos(g),sg=Math.sin(g),X=vf*ca-vl*sa,Y=vf*sa+vl*ca;c.vx=X*cg-Y*sg;c.vy=X*sg+Y*cg}c.x+=c.vx*dt;c.y+=c.vy*dt;
   // road position, rails
   const i=c.i=locate(T,c.x,c.y,c.i);let d=lateral(T,c.x,c.y,i);
