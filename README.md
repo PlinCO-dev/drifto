@@ -61,6 +61,7 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - `js/track.js`, `js/world.js` centreline to terrain fields, then painted per pixel into 512 px chunks.
 - `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` synthesised engines, tyres and music.
 - `tools/` the art pipeline. `cars.mjs` sculpts each car in real millimetres (body lines, lamps, grilles, vents, wings) and `vox.mjs` draws it as inked, flat-shaded pixel art: 96 headings for the race (`assets/cars`) and 32 larger, more front-facing ones for the garage (`assets/garage`). `npm run assets` regenerates everything (`node tools/genassets.mjs r34` for one car).
+- `js/sprite.js` reads car art straight from the PNG file and `js/glyphs.js` holds the lettering (made by `tools/glyphs.mjs`; run it after using a new character). Nothing is read back from a canvas, because Firefox can scramble that to block fingerprinting.
 - `js/tint.js` mixes the light-to-dark ramp for each paint colour.
 
 The font is DotGothic16 (SIL Open Font License, `assets/font/OFL.txt`). Cars are identified by chassis code; this project is not affiliated with any manufacturer. Several courses take their character from the roads of Initial D; the layouts are original and the project is not affiliated with it.

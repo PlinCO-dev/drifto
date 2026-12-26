@@ -1,14 +1,13 @@
 // Paints a course into 512px canvas chunks, one pixel at a time, then bakes scenery sprites on top.
 import {G,N64,N32,N16,N8,N4,nz,hash,locate,lateral} from './track.js';
-import {ATLAS} from './atlas.js';
+import {ATLAS} from './atlas.js';import {GLYPHS} from './glyphs.js';
 export const CS=512;
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16-.47);
 const LX=-.83,LY=-.56;
 export const RAIL=14; // rail/wall distance past the asphalt edge
 function glyphs(text){ // road lettering mask, read in the direction of travel
-  const n=text.length,c=document.createElement('canvas');c.width=16;c.height=16*n;const x=c.getContext('2d',{willReadFrequently:true});x.font='16px DotGothic16,monospace';x.textBaseline='top';x.fillStyle='#fff';
-  [...text].forEach((ch,i)=>x.fillText(ch,0,i*16));const d=x.getImageData(0,0,16,16*n).data,m=new Uint8Array(16*16*n);for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>110?1:0;return{m,h:16*n}}
+  const n=text.length,m=new Uint8Array(16*16*n);[...text].forEach((ch,i)=>{const rows=GLYPHS[ch][1];for(let y=0;y<16;y++)for(let x=0;x<16;x++)m[(i*16+y)*16+x]=rows[y+1]>>(x+1)&1});return{m,h:16*n}}
 export function makeWorld(T,atlasImg,masks){
   const c=T.c,W={T,c,cols:Math.ceil(c.w/CS),rows:Math.ceil(c.h/CS),chunks:[],lights:[],fans:[],spots:[],sprites:[],props:[]},th=c.theme,hw=c.hw;
   const ramps={g:th.ground.map(hex),a:th.alt.map(hex),r:th.rock.map(hex)},specks=th.specks.map(hex);
@@ -131,8 +130,9 @@ export function makeWorld(T,atlasImg,masks){
           else{const rust=hash(X>>2,Y>>2)>.94;px(X,Y-7,250,252,250);px(X,Y-6,rust?176:222,rust?132:226,rust?100:226);px(X,Y-5,150,156,166);px(X,Y-4,206,210,212);px(X,Y-3,112,118,130);if(snow)px(X,Y-8,255,255,255)}}
         if(i%6===2){px(Math.round(X0),Math.round(Y0)-6,255,170,40);px(Math.round(X0)+1,Math.round(Y0)-6,255,120,20)}}}
     return D}
-  function finish(cx,cy,D){const cv=document.createElement('canvas');cv.width=cv.height=CS;const ctx=cv.getContext('2d'),ox=cx*CS,oy=cy*CS;ctx.putImageData(new ImageData(D,CS,CS),0,0);
-    for(const p of props){const a=ATLAS[p.id];if(!a)continue;const X=p.x-a[4]-ox,Y=p.y-a[5]-oy;if(X<CS&&Y<CS&&X+a[2]>0&&Y+a[3]>0)ctx.drawImage(atlasImg,a[0],a[1],a[2],a[3],X,Y,a[2],a[3])}
+  function finish(cx,cy,D){const cv=document.createElement('canvas');cv.width=cv.height=CS;const ctx=cv.getContext('2d'),ox=cx*CS,oy=cy*CS;const fill=D=>{ctx.putImageData(new ImageData(D,CS,CS),0,0);
+    for(const p of props){const a=ATLAS[p.id];if(!a)continue;const X=p.x-a[4]-ox,Y=p.y-a[5]-oy;if(X<CS&&Y<CS&&X+a[2]>0&&Y+a[3]>0)ctx.drawImage(atlasImg,a[0],a[1],a[2],a[3],X,Y,a[2],a[3])}};fill(D);
+    cv.addEventListener('contextrestored',()=>setTimeout(()=>{if(cv.width)fill(pixels(cx,cy))},Math.random()*600)); // emptied by a phone short of memory: paint it again
     return{cv,ctx}}
   // Course pixels are painted by a few background workers; if the browser won't allow them, this thread does the job.
   W.load=async(prog)=>{const n=W.cols*W.rows;let next=0,done=0;const put=(k,D)=>{W.chunks[k]=finish(k%W.cols,k/W.cols|0,D);prog?.(++done/n)},todo=[];
