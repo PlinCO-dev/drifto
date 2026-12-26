@@ -108,6 +108,7 @@ const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();if(a.type==='range'&&(dir==='left'||dir==='right')){a.value=+a.value+(dir==='left'?-1:1);a.oninput();return}const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
   for(const e of L){if(e===a)continue;const q=e.getBoundingClientRect(),dx=q.left+q.width/2-X,dy=q.top+q.height/2-Y,[p,o]=dir==='left'?[-dx,dy]:dir==='right'?[dx,dy]:dir==='up'?[-dy,dx]:[dy,dx];if(p<6||(dir==='left'||dir==='right')&&(q.bottom<=r.top||q.top>=r.bottom))continue;const s=p+Math.abs(o)*(dir==='up'||dir==='down'?.7:3);if(s<bs){bs=s;b=e}}
+  if(!b&&a.type==='range'&&dir==='up')b=$('.screen:not([hidden]) [data-first]'); // left and right move the slider, so give it a way out
   if(b){b.focus({focusVisible:true});b.scrollIntoView({block:'nearest',inline:'nearest'});snd.ui('mv')}}
 setNav((dev,a,rep)=>{snd.unlock();if(loading)return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):0;lastDev=dev;
   if(screen==='results'&&(rep||performance.now()-shownAt<900))return; // thumbs are still on the stick and gas
