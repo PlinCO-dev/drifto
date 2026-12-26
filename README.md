@@ -60,7 +60,7 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - `test/tandem.mjs` measures how much of the field drifts linked in one chain and fails if it drops.
 - `js/track.js`, `js/world.js` centreline to terrain fields, then painted per pixel into 512 px chunks.
 - `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` engines, tyres and the revs in the garage. `js/music.js` the songs: chords, drums and melodies as text, one entry per song.
-- Engine sounds are simulated live with [Firing Order](https://github.com/Meenic/firing-order) by Meenic (MIT, `engine/firing-order/`). `engine/touge.cpp` describes each car's engine; `node tools/engine.mjs` rebuilds `assets/engine/` (needs Emscripten). Phones and 3-4 player games use the half-rate build, and a device that can't keep up gets simple oscillators.
+- **Special Thanks** to Meenic for [Firing Order](https://github.com/Meenic/firing-order), which simulates the engine sounds live (MIT, `engine/firing-order/`). `engine/touge.cpp` describes each car's engine; `node tools/engine.mjs` rebuilds `assets/engine/` (needs Emscripten). Phones and 3-4 player games use the half-rate build, and a device that can't keep up gets simple oscillators.
 - `tools/` the art pipeline. `cars.mjs` sculpts each car in real millimetres (body lines, lamps, grilles, vents, wings) and `vox.mjs` draws it as inked, flat-shaded pixel art: 96 headings for the race (`assets/cars`) and 32 larger, more front-facing ones for the garage (`assets/garage`). `npm run assets` regenerates everything (`node tools/genassets.mjs r34` for one car).
 - `js/sprite.js` reads car art straight from the PNG file and `js/glyphs.js` holds the lettering (made by `tools/glyphs.mjs`; run it after using a new character). Nothing is read back from a canvas, because Firefox can scramble that to block fingerprinting. The painted course is kept as plain pixel arrays in `js/world.js`, not canvases, because Firefox on Android can blank or swap them when a page holds many.
 - `js/tint.js` mixes the light-to-dark ramp for each paint colour.
@@ -71,6 +71,6 @@ The font is DotGothic16 (SIL Open Font License, `assets/font/OFL.txt`). Cars are
 
 `js/liveries.js` holds every design as a small function from a point on the body to a colour. `js/assets.js` works out where on the
 car each painted pixel sits, using the body shapes in `js/shapes.js`, so no extra artwork is needed. After changing a car in
-`tools/cars.mjs`, run `node tools/genassets.mjs <car>` and then `node tools/shapes.mjs`.
+`tools/cars.mjs`, run `node tools/genassets.mjs <car>` (race, garage and face-on podium art) and then `node tools/shapes.mjs`.
 
 With TCS off the whole field drives in door-to-door mode (`c.door` in `js/physics.js`); `test/door.mjs` measures it.

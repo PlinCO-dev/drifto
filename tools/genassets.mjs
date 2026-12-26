@@ -1,10 +1,15 @@
 // node tools/genassets.mjs  -> assets/cars/*.png, assets/props.png, js/atlas.js
 import fs from 'node:fs';import {CARS,buildCar} from './cars.mjs';import {PROPS,FACING} from './props.mjs';import {blit,K} from './vox.mjs';import {spriteScale,WIDE as wide} from '../js/dims.js';import {writePNG} from './png.mjs';
-const root=new URL('..',import.meta.url).pathname,only=process.argv[2]; // optional: 'props', 'cars' or one car id; a second word 'garage' redraws only the garage art
-for(const d of['cars','garage'])fs.mkdirSync(root+'assets/'+d,{recursive:true});
+const root=new URL('..',import.meta.url).pathname,only=process.argv[2]; // optional: 'props', 'cars' or one car id; a second word 'garage' or 'podium' redraws only that art
+for(const d of['cars','garage','podium'])fs.mkdirSync(root+'assets/'+d,{recursive:true});
 const C=132,AX=56,AY=67,N=96,G=12; // race sprites: cell px, anchor, headings, grid
 const BW=204,BH=216,BX=88,BY=120,BN=32,BG=8,BS=2.5/1.6; // garage sprites: bigger and tilted towards the viewer
-if(only!=='props')for(const id in CARS){if(CARS[only]&&id!==only)continue;const v=buildCar(id);if(process.argv[3]!=='garage'){const o=new Uint8Array(C*G*C*(N/G)*4);
+// podium sprites: face-on, from a low camera, lit from the front (js/assets.js: PODIUM must match)
+const PW=200,PH=112,PX=100,PY=78,PN=64,PG=8,LOW={wide:1.06,tilt:.95,squash:.31,fine:3,shadow:0,light:[-.42,.42,.8].map(v=>v/Math.hypot(.42,.42,.8))};
+if(only!=='props')for(const id in CARS){if(CARS[only]&&id!==only)continue;const v=buildCar(id);
+  const pd=new Uint8Array(PW*PG*PH*(PN/PG)*4);for(let a=0;a<PN;a++)blit(pd,PW*PG,v.cel(a/PN*Math.PI*2,PW,PH,PX,PY,{...LOW,scale:spriteScale(id)*2}),PW,PH,(a%PG)*PW,(a/PG|0)*PH);
+  writePNG(root+`assets/podium/${id}.png`,PW*PG,PH*(PN/PG),pd);if(process.argv[3]==='podium'){console.log(id);continue}
+  if(process.argv[3]!=='garage'){const o=new Uint8Array(C*G*C*(N/G)*4);
   for(let a=0;a<N;a++)blit(o,C*G,v.cel(a/N*Math.PI*2,C,C,AX,AY,{wide,scale:spriteScale(id)}),C,C,(a%G)*C,(a/G|0)*C);
   writePNG(root+`assets/cars/${id}.png`,C*G,C*(N/G),o)}
   const b=new Uint8Array(BW*BG*BH*(BN/BG)*4);for(let a=0;a<BN;a++)blit(b,BW*BG,v.cel(a/BN*Math.PI*2,BW,BH,BX,BY,{wide,scale:spriteScale(id)*BS,tilt:.86}),BW,BH,(a%BG)*BW,(a/BG|0)*BH);

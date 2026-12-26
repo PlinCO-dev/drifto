@@ -9,7 +9,7 @@ import * as sv from './save.js';import {KEY} from './save.js';
 import * as rec from './records.js';
 import {pack,at,REC} from './trace.js';
 import {cleanName,nameOk,scoreOk,timeOk,msOf} from './rules.js';
-import {loadAssets,drawBig,drawThumb,carSheet,glint,text} from './assets.js';
+import {loadAssets,drawBig,drawThumb,carSheet,loadFace,glint,text} from './assets.js';
 import {setNav,read,pollPads,pads,padsBlocked,rumble,devName,isTouch,touch,bindTouch,resetTouch} from './input.js';
 import {tilt,tiltOn,tiltOff,needsAsk} from './tilt.js';
 import {track} from './camera.js';
@@ -266,7 +266,8 @@ const fromRace=()=>stage===null?'setup':'career';$('#g-back').onclick=()=>show(f
 setInterval(()=>{if(!['garage','results','shop'].includes(screen))return;const a=reduced?.6:performance.now()/1000*.9;for(const c of $$('#slots canvas, #r-car, #sh-car')){if(!c.offsetParent)continue;if(c.id==='sh-car'){const g=c.getContext('2d');g.clearRect(0,0,204,216);drawBig(g,CARS[shop.car].id,look(shop.car,shop.paint,shop.look??undefined),a);if(look(shop.car,shop.paint,shop.look??undefined).endsWith('gold'))glint(g,88,112,performance.now()/1000,1.6);continue}const s=c.id?R.winner:slots[+c.closest('.slot').dataset.i];if(!s)continue;const g=c.getContext('2d');g.clearRect(0,0,204,216);c.id?drawBig(g,s.spec.id,s.paint,a):drawBig(g,CARS[s.car].id,look(s.car,s.paint),a)}},90);
 // ---- start / results ----
 async function start(humans){loading=true;paused=false;{snd.mood(COURSES[courseK()].diff);const s=snd.nextSong();$('#l-song').textContent=save.mvol?`Music: ${s.name}, ${s.style.toLowerCase()}`:''}const ck=courseK(),c=COURSES[ck];$('#l-jp').textContent=c.jp;$('#l-name').textContent=c.name;$('#l-tip').textContent=(stage===null?'':`Stage ${stage+1}. Finish in the top three. `)+TIPS[Math.random()*TIPS.length|0];const m=$('#l-bar');m.value=0;show('loading');await new Promise(r=>setTimeout(r,30));
-  try{if(world?.k!==ck)R=null;const w=await getWorld(ck,p=>m.value=p);for(const h of humans)carSheet(CARS[h.car].id,look(h.car,h.paint));newRace(w,stage===null?save.mode:'race',humans,stage===null?save.mode==='race'?save.rivals:0:FIELD)}catch(e){console.error(e);loading=false;$('#l-tip').textContent='This course could not be loaded. Reload the page to try again.';return}
+  try{if(world?.k!==ck)R=null;const w=await getWorld(ck,p=>m.value=p);if(stage!==null&&cleared()>=COURSES.length-1)for(const h of humans)loadFace(CARS[h.car].id); // a prize-giving may be next
+    for(const h of humans)carSheet(CARS[h.car].id,look(h.car,h.paint));newRace(w,stage===null?save.mode:'race',humans,stage===null?save.mode==='race'?save.rivals:0:FIELD)}catch(e){console.error(e);loading=false;$('#l-tip').textContent='This course could not be loaded. Reload the page to try again.';return}
   loading=false;countN=4;acc=0;show('race')}
 const TIPS=['Nitrous is the last upgrade. Fire it into the inside of a bend to hop the rail.','Tap the handbrake as you turn in, then hold the throttle.','Steer against the slide to straighten up.','Slide beside another car for a tandem bonus. Rivals will hold their half of the road.','Long slides build a multiplier. Touching a rail wipes it out.','Sliding close to the rail scores up to 80% more.','All-wheel-drive cars keep their grip in rain and snow.','Lift off before a hairpin. The orange paving means tight.'];
 function rResults(){const D=R.mode==='drift';let rec_=R.newRec&&R.mode!=='time'?'New drift record':'';const L=[...R.cars].filter(c=>c.dev||R.mode==='race').sort(D?(a,b)=>b.score-a.score:(a,b)=>(a.done||1e6-a.prog)-(b.done||1e6-b.prog));R.winner=L[0];let rec=rec_;

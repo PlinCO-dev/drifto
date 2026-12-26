@@ -65,17 +65,18 @@ export class Vox{
     return out}
   // Hand-drawn look: flat colour bands, one winning colour per pixel (no blending), black ink outline.
   // Paint is stored as a brightness step and tinted at runtime (js/assets.js).
-  cel(ang,W,H,ax,ay,{ss=4,shadow=.42,scale=1,step=3.2,tilt=K,wide=1}={}){
+  cel(ang,W,H,ax,ay,{ss=4,shadow=.42,scale=1,step=3.2,tilt=K,wide=1,squash=1,light=L,fine=1}={}){ // squash < 1: a lower camera, the ground seen flatter; fine: smaller steps along the line of sight
+    const VL=Math.hypot(tilt,squash),HV=LN([light[0],light[1]+tilt/VL,light[2]+squash/VL]);
     const out=new Uint8Array(W*H*4),{r,w,d,nx:NX,ny:NY}=this,ca=Math.cos(ang),sa=Math.sin(ang),dz=1/r;
     if(!this.cm){this.cm=new Int16Array(NX*NY).fill(-1);for(let k=0;k<this.nz;k++)for(let q=0,o=k*NX*NY;q<NX*NY;q++)if(this.g[o+q])this.cm[q]=k}
-    const cm=this.cm,lx=ca*L[0]+sa*L[1],ly=-sa*L[0]+ca*L[1],S=ss*ss;
-    const lit=(px,py,pz)=>{const s=1.6/r;for(let n=0,t=.9;n<150;n++,t+=s){const z=pz+L[2]*t;if(z>=this.h)return 1;if(this.at(Math.floor((px+lx*t+w/2)*r),Math.floor(((py+ly*t)/wide+d/2)*r),Math.floor(z*r)))return 0}return 1};
+    const cm=this.cm,lx=ca*light[0]+sa*light[1],ly=-sa*light[0]+ca*light[1],S=ss*ss;
+    const lit=(px,py,pz)=>{const s=1.6/r;for(let n=0,t=.9;n<150;n++,t+=s){const z=pz+light[2]*t;if(z>=this.h)return 1;if(this.at(Math.floor((px+lx*t+w/2)*r),Math.floor(((py+ly*t)/wide+d/2)*r),Math.floor(z*r)))return 0}return 1};
     const PV=[34,62,92,122,166,222],BM=[.42,.62,.82,1,1.22,1.6],key=new Int32Array(W*H),dep=new Float32Array(W*H),cnt=new Map();
     for(let Y=0;Y<H;Y++)for(let X=0;X<W;X++){cnt.clear();let hits=0,sh=0,zs=0;
       for(let v=0;v<ss;v++)for(let u=0;u<ss;u++){const sx=(X+(u+.5)/ss-ax)/scale,sy=(Y+(v+.5)/ss-ay)/scale;let hit=0;
-        for(let k=this.nz-1;k>=0;k--){const z=(k+.5)*dz,wy=sy+tilt*z,px=ca*sx+sa*wy,py=-sa*sx+ca*wy,i=Math.floor((px+w/2)*r),j=Math.floor((py/wide+d/2)*r);
+        for(let e=this.nz*fine-1;e>=0;e--){const k=e/fine|0,z=(e+.5)*dz/fine,wy=(sy+tilt*z)/squash,px=ca*sx+sa*wy,py=-sa*sx+ca*wy,i=Math.floor((px+w/2)*r),j=Math.floor((py/wide+d/2)*r);
           if(i<0||j<0||i>=NX||j>=NY||k>cm[j*NX+i])continue;const m=this.at(i,j,k);if(!m)continue;hit=1;hits++;zs+=z;const mt=mats[m];let b=3;
-          if(!mt.flat){const q=this.normal(i,j,k,3),N=this.nc,Ny=N[q+1]/wide,nn=1/Math.hypot(N[q],Ny,N[q+2]),nx=(ca*N[q]-sa*Ny)*nn,ny=(sa*N[q]+ca*Ny)*nn,nz=N[q+2]*nn,nl=nx*L[0]+ny*L[1]+nz*L[2];
+          if(!mt.flat){const q=this.normal(i,j,k,3),N=this.nc,Ny=N[q+1]/wide,nn=1/Math.hypot(N[q],Ny,N[q+2]),nx=(ca*N[q]-sa*Ny)*nn,ny=(sa*N[q]+ca*Ny)*nn,nz=N[q+2]*nn,nl=nx*light[0]+ny*light[1]+nz*light[2];
             let a=.52+.48*nl+.17*Math.max(0,ny);const on=nl>.16?lit(px,py,z):1;if(!on)a-=.24;b=on&&mt.paint&&nx*HV[0]+ny*HV[1]+nz*HV[2]>.9965?5:a>.952&&on?4:a>.79?3:a>.6?2:a>.4?1:0}
           const c=m*8+b;cnt.set(c,(cnt.get(c)||0)+(mt.w||1));break}
         if(!hit&&shadow&&!lit(ca*sx+sa*sy,-sa*sx+ca*sy,0))sh++}
