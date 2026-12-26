@@ -53,7 +53,7 @@ function weather(g,k,cx,cy,w,h,t){const wrap=(v,m)=>((v%m)+m)%m;if(!k||k==='clea
 export const fmt=t=>{if(!(t<5999))return'-:--.--';t=Math.floor(t*100+1e-4)/100;const m=t/60|0,s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 // ---- HUD ----
 export function hud(g,v,R,p,ins){
-  const c=p.car,{T,W}=R,w=v.w,h=v.h,s=v.s,L=8+ins.l/s,Rr=w-8-ins.r/s,Tp=7+ins.t/s,pb=p.dev==='t'?162*(R.dpr||1)/s:0,B=h-8-ins.b/s,touchy=p.dev==='t',small=w<430;
+  const c=p.car,{T,W}=R,w=v.w,h=v.h,s=v.s,L=8+ins.l/s,Rr=w-8-ins.r/s,Tp=7+ins.t/s,pb=p.dev==='t'?(R.barW||162)*(R.dpr||1)/s:0,B=h-8-ins.b/s,touchy=p.dev==='t',small=w<430;
   bubble(g,v,p);const eb={w,h,l:L,r:Rr,t:Tp+(touchy?100:74),b:touchy&&h>w?B-200*(R.dpr||1)/s:B-60};for(const o of R.cars){speech(g,o,v.cx,v.cy,R.reduced,w,h);emote(g,o,v.cx,v.cy,R.reduced,eb)}
   const la=R.showGhost&&R.leader&&R.leadAt;if(la)text(g,R.leader.name,la[0]-v.cx,la[1]-v.cy-52,{col:'#ffd21e',al:.5});
   for(const o of R.cars){if(!o.tag||o===c&&R.humans.length<2)continue;const x=o.x-v.cx,y=o.y-v.cy-52;if(x>-10&&y>-10&&x<w+10&&y<h+10){g.fillStyle='#0a0e1c';g.fillRect(x-5|0,y+13|0,9,2);g.fillStyle=o.col;g.fillRect(x-4|0,y+13|0,7,1);g.fillRect(x-3|0,y+14|0,5,1);g.fillRect(x-1|0,y+15|0,1,1);text(g,o.tag,x,y-4,{col:o.col,al:.5})}}

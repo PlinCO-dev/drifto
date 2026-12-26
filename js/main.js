@@ -72,7 +72,7 @@ function ranking(){const f=c=>c.done?1e7-c.place:c.prog+((c.x-R.T.x[c.i])*R.T.tx
 // ---- viewports ----
 let ins={l:0,r:0,t:0,b:0},dpr=1;
 function layout(){dpr=Math.min(3,devicePixelRatio||1);const W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const cs=getComputedStyle($('#safe'));ins={l:parseFloat(cs.paddingLeft)*dpr,r:parseFloat(cs.paddingRight)*dpr,t:parseFloat(cs.paddingTop)*dpr,b:parseFloat(cs.paddingBottom)*dpr};
-  if(!R)return;R.dpr=dpr;const w=cv.width,h=cv.height,n=R.humans.length,g=n>1?Math.max(2,Math.round(3*dpr)):0,wide=w>h*1.05;
+  if(!R)return;R.dpr=dpr;R.barW=canFull&&W>H?214:162;const w=cv.width,h=cv.height,n=R.humans.length,g=n>1?Math.max(2,Math.round(3*dpr)):0,wide=w>h*1.05;
   const X=(w-g)/2|0,Y=(h-g)/2|0;const B=n===1?[[0,0,w,h]]:n===2?(wide?[[0,0,X,h],[X+g,0,w-X-g,h]]:[[0,0,w,Y],[0,Y+g,w,h-Y-g]]):[[0,0,X,Y],[X+g,0,w-X-g,Y],[0,Y+g,X,h-Y-g],[X+g,Y+g,w-X-g,h-Y-g]];
   R.humans.forEach((p,i)=>{p.box=B[i];const[x,y,a,b]=B[i];p.ins={l:x?0:ins.l,t:y?0:ins.t,r:x+a>=w-2?ins.r:0,b:y+b>=h-2?ins.b:0};sizeView(p.view,a,b)});R.free=n===3?B[3]:null}
 addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));
@@ -163,8 +163,9 @@ async function goFull(){try{await FS.call(root,{navigationUI:'hide'});navigator.
 function holdTurn(){const o=window.screen.orientation;try{if(inFull()&&screen==='race')o?.lock?.(o.type)?.catch(()=>{});else o?.unlock?.()}catch{}} // no flipping mid-race while the phone is tipped
 function fullFlip(){save.full=wantFull=!wantFull;persist();fullShow();if(wantFull)goFull();else if(inFull())(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
 const asksMotion=()=>askTilt||heldTap; // iPad: one tap can only open one of the two, and the motion prompt needs it more
-if(canFull){const first=e=>{if(!wantFull||inFull()||e.target.closest?.('[data-full],[data-tilt],input')||e.key==='Escape'||asksMotion())return;goFull()};addEventListener('click',first,true);addEventListener('keydown',first,true);
-  for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!inFull()&&wantFull&&!document.hidden){wantFull=false;fullShow();if(screen==='race')pause(true)}})}
+document.body.classList.toggle('canfull',canFull);$('#tfull').onclick=()=>wantFull&&!inFull()?goFull():fullFlip();
+if(canFull){const first=e=>{if(!wantFull||inFull()||e.target.closest?.('[data-full],#tfull,[data-tilt],input')||e.key==='Escape'||asksMotion())return;goFull()};addEventListener('click',first,true);addEventListener('keydown',first,true);
+  for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{$('#tfull').setAttribute('aria-checked',inFull());if(!inFull()&&wantFull&&!document.hidden){wantFull=false;fullShow();if(screen==='race')pause(true)}})}
 $('#t-home').hidden=!(/iPhone|iPod/.test(navigator.userAgent)&&!canFull&&!navigator.standalone&&window===window.top);
 // ---- career: every course in order, top three to go on ----
 let stage=null; // the stage being driven, or null in a quick race
