@@ -278,7 +278,8 @@ function rResults(){const D=R.mode==='drift';let rec_=R.newRec&&R.mode!=='time'?
   $('#r-jp').textContent=rec?'新記録':(me?w===me:w.dev)?(R.mode==='race'?'勝利':'完走'):'完走';
   $('#r-rows').innerHTML=L.map((c,i)=>`<tr class="${c.dev?'me':''}"><td>${i+1}</td><td><i style="background:${c.col}"></i>${esc(c.dev?c.name+' · '+c.spec.code:c.spec.code+' '+c.spec.name)}</td><td>${c.done?fmt(c.done):'–'}</td><td>${Math.round(c.score)}</td></tr>`).join('')}
 $('#r-again').onclick=$('#p-again').onclick=()=>{paused=false;start(R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint})))};
-$('#r-menu').onclick=$('#p-menu').onclick=()=>{paused=false;snd.engines([]);if(world)newRace(world,'race',[],4,true);show(fromRace())};
+const quit=to=>{paused=false;snd.engines([]);if(world)newRace(world,'race',[],4,true);show(to)};
+$('#r-menu').onclick=$('#p-menu').onclick=()=>quit(fromRace());$('#r-quit').onclick=$('#p-quit').onclick=()=>quit('title');
 const seats=()=>{const h=R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint}));snd.engines([]);slots=[null,null,null,null];return()=>{for(const q of h)slots[q.slot]={...q,ready:false}}}; // everybody back into the garage as they were
 $('#r-next').onclick=()=>{const sit=seats();goStage(R.stage+1);sit();rGarage()};
 $('#r-car2').onclick=()=>{seats()();show('garage')};

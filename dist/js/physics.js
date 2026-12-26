@@ -17,6 +17,9 @@ export const DT=1/120;
 // at full angle, and rivals pair up side by side instead of lining up nose to tail. The other modes never use any of it.
 const DS=globalThis.DUNE?.ds||1.27,DP=globalThis.DUNE?.dp||1.4,DCAP=globalThis.DUNE?.cap||1.06,STAG=globalThis.DUNE?.stag??16,SEP=globalThis.DUNE?.sep||70;
 const need=(c,v)=>c.door?Math.asin(Math.min(.88,(Math.max(0,v)/DS)**(1/DP))):Math.asin(Math.min(.8,v/SLICK)); // slide angle that turns the car at v rad/s
+// Steering help on the road, per mode. TRACK: how much the car follows the road by itself. CARVE: extra turn in answer to the player's
+// own steering, which makes up for it. GUARD: help away from the rail, only from RIM (share of the half width) outward.
+const TRACK=[.1,.3,.5],CARVE=[.5,.4,.25],GUARD=[1.35,1.65,1.85],RIM=.54;
 const TCS=[null,{aid:.95,brk:240,turnIn:2.7,push:1.8,cap:.82,free:.2},{aid:1.35,brk:340,turnIn:2.2,push:1.45,cap:.66,free:.5}];
 
 export function makeCar(spec,T,slot){
@@ -95,8 +98,10 @@ export function stepCar(c,inp,T,dt,events){
   c.a=wrap(c.a+c.w*dt);
   if(A&&fwd){ // lane assist: bends travel and nose together toward the lane; fades as you steer, firms up near a rail
     const va=Math.atan2(c.vy,c.vx),e=c.lat/T.hw,out=Math.sign(e)*Math.sin(va-road)>0,edge=Math.max(0,Math.abs(e)-.5);
-    const free=1-turn;let r=wrap(road-va)*(2.2+3*free)+T.k[ci]*spd*.4-(e-(c.lane||0)/T.hw)*(.6+edge*(out?3.6:1.2));const m=1.6+.9*free;const K=T.k[ci],bend=cl((Math.abs(K)-1/1100)*700,0,1),into=cl(steer*Math.sign(K)*2.2,0,1); // corners have to be earned: help only once you turn in
-    r=cl(r,-m,m)*A*(1-(tc?.95-tc.free:.95)*bend*(1-into))*(1-.3*turn*(Math.sign(steer)===Math.sign(r)?0:1))*cl(spd/200,0,1);
+    const free=1-turn;let r=wrap(road-va)*(2.2+3*free)+T.k[ci]*spd*.4-(e-(c.lane||0)/T.hw)*.6,gd=-e*edge*(out?3.6:1.2);const m=1.6+.9*free;const K=T.k[ci],bend=cl((Math.abs(K)-1/1100)*700,0,1),into=cl(steer*Math.sign(K)*2.2,0,1); // corners have to be earned: help only once you turn in
+    if(c.ai)r=cl(r+gd,-m,m)*A;else{const q=c.tcs||0,rim=Math.max(0,Math.abs(e)-RIM),near=cl(rim*(out?6:1.5),0,1);r=cl(r*(TRACK[q]+(GUARD[q]-TRACK[q])*near)-e*rim*(out?6:1.5)*GUARD[q],-m*GUARD[q],m*GUARD[q])}
+    r*=(1-(tc?.95-tc.free:.95)*bend*(1-into))*(1-.3*turn*(Math.sign(steer)===Math.sign(r)?0:1))*cl(spd/200,0,1);
+    if(!c.ai)r+=steer*CARVE[c.tcs||0]*cl(spd/200,0,1);
     c.a=wrap(c.a+r*dt);c.gyro=r}else c.gyro=0;
   vf+=ax*dt;vl+=al*dt;
   if(c.drift){const keep=Math.max(0,as-.7);vf-=vf*keep*.4*dt;if(inp.gas>.5&&spd>60&&!c.cut){const tgt=spd-26*dt*(1+as),n=Math.hypot(vf,vl);if(n<tgt){vf*=tgt/n;vl*=tgt/n}}} // sliding on throttle keeps momentum

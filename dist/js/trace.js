@@ -10,9 +10,11 @@ export function unpack(t){try{const s=atob(t),n=s.length/5;if(!Number.isInteger(
 // where the ghost is t seconds after the start: [x, y, heading], or null once it has finished
 export function at(o,t){const q=t*HZ,i=Math.floor(q),f=q-i;if(q<0||i>=o.n-1)return null;let d=o.a[i+1]-o.a[i];if(d>Math.PI)d-=T2;else if(d<-Math.PI)d+=T2;return[o.x[i]+(o.x[i+1]-o.x[i])*f,o.y[i]+(o.y[i+1]-o.y[i])*f,o.a[i]+d*f]}
 // ---- could this path have been driven? ----
-const FAST=780,NEAR=420,SHORT=.8; // px a second no car reaches, how far off the road a corner hop can stray, least share of the road that has to be covered
-const lines=new Map(),line=c=>{let l=lines.get(c.id);if(!l){const s=spline(c.pts,c.loop,STEP,c.round||ROUND),n=s.pts.length,s0=Math.round((c.loop?260:420)/s.d),s1=c.loop?s0+n*c.laps:n-1-Math.round(300/s.d);l={p:i=>s.pts[i%n],s0,s1,d:s.d};lines.set(c.id,l)}return l};
+const FAST=780,NEAR=520,SHORT=.8,ROAD=150,ON=.7; // px a second no car reaches, how far off the road a corner hop can stray, least share of the road that has to be covered, how close counts as on the road, least share of the run spent there
+const lines=new Map(),line=c=>{let l=lines.get(c.id);if(!l){const s=spline(c.pts,c.loop,STEP,c.round||ROUND),n=s.pts.length,s0=Math.round((c.loop?260:420)/s.d),s1=c.loop?s0+n*c.laps:n-1-Math.round(300/s.d);l={n,p:i=>s.pts[i%n],s0,s1,d:s.d};lines.set(c.id,l)}return l};
 export function drove(c,o,secs){if(!o||Math.abs(o.n-secs*HZ)>5)return false;const l=line(c),dist=(i,p)=>Math.hypot(o.x[i]-p[0],o.y[i]-p[1]);
   if(dist(0,l.p(l.s0))>450||dist(o.n-1,l.p(l.s1))>400)return false;let k=l.s0,len=0;const step=Math.round(400/l.d);
   for(let i=0;i<o.n;i++){if(i){const d=Math.hypot(o.x[i]-o.x[i-1],o.y[i]-o.y[i-1]);if(d>FAST/HZ)return false;len+=d}if(k<l.s1&&dist(i,l.p(k))<NEAR)k+=step}
-  return k>=l.s1&&len>(l.s1-l.s0)*l.d*SHORT}
+  if(k<l.s1||len<=(l.s1-l.s0)*l.d*SHORT)return false;
+  const pts=[],by=Math.max(1,Math.round(90/l.d));for(let q=l.s0;q<l.s1&&q<l.s0+l.n;q+=by)pts.push(l.p(q));let on=0;for(let i=0;i<o.n;i++)if(pts.some(p=>dist(i,p)<ROAD))on++;
+  return on/o.n>=ON}
