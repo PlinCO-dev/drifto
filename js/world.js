@@ -1,6 +1,6 @@
-// Paints a course into 512px canvas chunks, one pixel at a time, then bakes scenery sprites on top.
+// Paints a course into 512px blocks, one pixel at a time, then bakes scenery sprites on top.
 import {G,N64,N32,N16,N8,N4,nz,hash,locate,lateral} from './track.js';
-import {ATLAS} from './atlas.js';import {GLYPHS} from './glyphs.js';
+import {ATLAS} from './atlas.js';import {GLYPHS} from './glyphs.js';import {mk} from './canvas.js';
 export const CS=512;
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16-.47);
@@ -8,7 +8,7 @@ const LX=-.83,LY=-.56;
 export const RAIL=14; // rail/wall distance past the asphalt edge
 function glyphs(text){ // road lettering mask, read in the direction of travel
   const n=text.length,m=new Uint8Array(16*16*n);[...text].forEach((ch,i)=>{const rows=GLYPHS[ch][1];for(let y=0;y<16;y++)for(let x=0;x<16;x++)m[(i*16+y)*16+x]=rows[y+1]>>(x+1)&1});return{m,h:16*n}}
-export function makeWorld(T,atlasImg,masks){
+export function makeWorld(T,atlas,masks){
   const c=T.c,W={T,c,cols:Math.ceil(c.w/CS),rows:Math.ceil(c.h/CS),chunks:[],lights:[],fans:[],spots:[],sprites:[],props:[]},th=c.theme,hw=c.hw;
   const ramps={g:th.ground.map(hex),a:th.alt.map(hex),r:th.rock.map(hex)},specks=th.specks.map(hex);
   const nor=i=>[-T.ty[i],T.tx[i]];
@@ -130,10 +130,11 @@ export function makeWorld(T,atlasImg,masks){
           else{const rust=hash(X>>2,Y>>2)>.94;px(X,Y-7,250,252,250);px(X,Y-6,rust?176:222,rust?132:226,rust?100:226);px(X,Y-5,150,156,166);px(X,Y-4,206,210,212);px(X,Y-3,112,118,130);if(snow)px(X,Y-8,255,255,255)}}
         if(i%6===2){px(Math.round(X0),Math.round(Y0)-6,255,170,40);px(Math.round(X0)+1,Math.round(Y0)-6,255,120,20)}}}
     return D}
-  function finish(cx,cy,D){const cv=document.createElement('canvas');cv.width=cv.height=CS;const ctx=cv.getContext('2d'),ox=cx*CS,oy=cy*CS;const fill=D=>{ctx.putImageData(new ImageData(D,CS,CS),0,0);
-    for(const p of props){const a=ATLAS[p.id];if(!a)continue;const X=p.x-a[4]-ox,Y=p.y-a[5]-oy;if(X<CS&&Y<CS&&X+a[2]>0&&Y+a[3]>0)ctx.drawImage(atlasImg,a[0],a[1],a[2],a[3],X,Y,a[2],a[3])}};fill(D);
-    cv.addEventListener('contextrestored',()=>setTimeout(()=>{if(cv.width)fill(pixels(cx,cy))},Math.random()*600)); // emptied by a phone short of memory: paint it again
-    return{cv,ctx}}
+  // The ground is kept as plain numbers, not canvases: a course has about a hundred blocks, and phones (Firefox above all) lost or swapped them.
+  function finish(cx,cy,D){const ox=cx*CS,oy=cy*CS,S=atlas.px,sw=atlas.w;
+    for(const p of props){const a=ATLAS[p.id];if(!a)continue;const X=p.x-a[4]-ox,Y=p.y-a[5]-oy,x0=Math.max(0,-X),x1=Math.min(a[2],CS-X),y1=Math.min(a[3],CS-Y);
+      for(let y=Math.max(0,-Y);y<y1;y++)for(let x=x0,s=((a[1]+y)*sw+a[0]+x0)*4,o=((Y+y)*CS+X+x0)*4;x<x1;x++,s+=4,o+=4){const k=S[s+3];if(!k)continue;if(k===255){D[o]=S[s];D[o+1]=S[s+1];D[o+2]=S[s+2]}else{const q=k/255;D[o]+=(S[s]-D[o])*q;D[o+1]+=(S[s+1]-D[o+1])*q;D[o+2]+=(S[s+2]-D[o+2])*q}}}
+    return new Uint32Array(D.buffer)}
   // Course pixels are painted by a few background workers; if the browser won't allow them, this thread does the job.
   W.load=async(prog)=>{const n=W.cols*W.rows;let next=0,done=0;const put=(k,D)=>{W.chunks[k]=finish(k%W.cols,k/W.cols|0,D);prog?.(++done/n)},todo=[];
     const N=Math.min(4,Math.max(1,(navigator.hardwareConcurrency||2)-1)),crew=[];let own=false;
@@ -146,11 +147,17 @@ export function makeWorld(T,atlasImg,masks){
     if(own){while(next<n)todo.push(next++);let t=performance.now();for(const k of todo){put(k,pixels(k%W.cols,k/W.cols|0));if(performance.now()-t>30){await new Promise(r=>setTimeout(r));t=performance.now()}}}
     W.mini=minimap(T)};
   W.pixels=k=>pixels(k%W.cols,k/W.cols|0);
-  W.draw=(g,cx,cy,w,h)=>{const x0=Math.max(0,Math.floor(cx/CS)),y0=Math.max(0,Math.floor(cy/CS)),x1=Math.min(W.cols-1,Math.floor((cx+w)/CS)),y1=Math.min(W.rows-1,Math.floor((cy+h)/CS));
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)g.drawImage(W.chunks[y*W.cols+x].cv,x*CS-cx,y*CS-cy)};
+  // copy the part in view into one picture the size of the view
+  const BACK=new Uint32Array(new Uint8Array([16,24,42,255]).buffer)[0],shots=new WeakMap();
+  W.draw=(g,cx,cy,w,h)=>{let v=shots.get(g);if(!v||v.im.width!==w||v.im.height!==h){const im=new ImageData(w,h);shots.set(g,v={im,d:new Uint32Array(im.data.buffer)})}const d=v.d,X1=Math.min(cx+w,W.cols*CS),Y1=W.rows*CS;
+    for(let y=0,o=0;y<h;y++,o+=w){const Y=cy+y;if(Y<0||Y>=Y1||cx<0||cx+w>X1)d.fill(BACK,o,o+w);if(Y<0||Y>=Y1)continue;const row=(Y>>9)*W.cols,q=(Y&511)<<9;
+      for(let x=Math.max(0,cx);x<X1;){const n=Math.min(CS-(x&511),X1-x),k=W.chunks[row+(x>>9)];if(k)d.set(k.subarray(q+(x&511),q+(x&511)+n),o+x-cx);x+=n}}
+    g.putImageData(v.im,0,0)};
+  const RUB=snow?[96,108,140]:[14,14,20];
   W.skid=(x0,y0,x1,y1,a)=>{ // permanent rubber, hard pixels
-    const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))/2));for(let i=0;i<n;i++){const x=Math.round(x0+(x1-x0)*i/n),y=Math.round(y0+(y1-y0)*i/n),k=W.chunks[Math.floor(y/CS)*W.cols+Math.floor(x/CS)];if(!k||x<0||y<0)continue;k.ctx.fillStyle=snow?`rgba(96,108,140,${a})`:`rgba(14,14,20,${a})`;k.ctx.fillRect(x%CS-1,y%CS-1,3,3)}};
+    const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))/2)),b=1-a,[r,q,u]=RUB.map(v=>v*a+.5);for(let i=0;i<n;i++){const X=Math.round(x0+(x1-x0)*i/n),Y=Math.round(y0+(y1-y0)*i/n);
+      for(let y=Math.max(0,Y-1);y<Y+2;y++)for(let x=Math.max(0,X-1);x<X+2;x++){const k=x<W.cols*CS&&W.chunks[(y>>9)*W.cols+(x>>9)];if(!k)continue;const o=(y&511)<<9|x&511,p=k[o];k[o]=0xff000000|((p>>16&255)*b+u)<<16|((p>>8&255)*b+q)<<8|(p&255)*b+r}}};
   return W}
-export function minimap(T,S=72){const m=Math.max(T.w,T.h),k=(S-8)/m,c=document.createElement('canvas');c.width=Math.ceil(T.w*k)+8;c.height=Math.ceil(T.h*k)+8;const g=c.getContext('2d');
+export function minimap(T,S=72){const m=Math.max(T.w,T.h),k=(S-8)/m,c=mk(Math.ceil(T.w*k)+8,Math.ceil(T.h*k)+8),g=c.getContext('2d');
   const dot=(r,col)=>{g.fillStyle=col;for(let i=0;i<T.n;i++)g.fillRect(Math.round(T.x[i]*k+4-r/2),Math.round(T.y[i]*k+4-r/2),r,r)};const f=T.c.fine?1:0;dot(5-f,'#0c1020');dot(3-f*2,'#eef2ff');g.fillStyle='#ff4a3a';g.fillRect(Math.round(T.x[T.s0]*k+4)-2,Math.round(T.y[T.s0]*k+4)-3,3,6);
   return{cv:c,k,o:4}}

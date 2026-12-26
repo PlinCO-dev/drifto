@@ -1,6 +1,6 @@
 import {CARS,COURSES,TIERS,PAINTS} from './data.js';
 import {buildTrack,spline} from './track.js';
-import {makeWorld} from './world.js';
+import {makeWorld} from './world.js';import {mk} from './canvas.js';
 import {makeCar,stepCar,stepScore,collide,markTandem,catchUp,makeAI,drive,DT} from './physics.js';
 import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel} from './tuner.js';
 import {newTalk,heckle,emotes} from './crowd.js';import {nosMax} from './physics.js';
@@ -27,8 +27,8 @@ const MODES={race:['Touge race','Beat the pack to the line.'],drift:['Drift atta
 let R=null,world=null,screen='load',slots=[null,null,null,null],lastDev=isTouch?'t':'k1',paused=false,loading=false;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---- race setup ----
-async function getWorld(k,prog){if(world?.k===k)return world;if(world){for(const c of world.W.chunks)if(c)c.cv.width=0;world=null}
-  const T=buildTrack(COURSES[k]),W=makeWorld(T,(await import('./assets.js')).A.props);await W.load(prog);return world={k,T,W}}
+async function getWorld(k,prog){if(world?.k===k)return world;world=null;
+  const T=buildTrack(COURSES[k]),W=makeWorld(T,(await import('./assets.js')).A.propPx);await W.load(prog);return world={k,T,W}}
 function newRace(w,mode,humans,field,attract){
   const lv=rivals(w.k);
   const{T,W}=w,cars=[],n=humans.length+field;const recK=w.k+':'+mode;
@@ -85,7 +85,7 @@ function draw(dt,alpha){
   for(const p of R.humans){const v=p.view;track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
     if(R.humans.length>1){cx.fillStyle='#f4f4ee';}}
   if(R.humans.length>1){const g=Math.max(2,Math.round(3*dpr));cx.fillStyle='#f4f4ee';const[,,a,b]=R.humans[0].box;if(a<cv.width)cx.fillRect(a,0,g,cv.height);if(b<cv.height)cx.fillRect(0,b,cv.width,g)}
-  if(R.free){const[x,y,a,b]=R.free,s=Math.max(1,Math.round(b/210)),w=Math.ceil(a/s),h=Math.ceil(b/s);const f=R.fcv||(R.fcv=document.createElement('canvas'));if(f.width!==w||f.height!==h){f.width=w;f.height=h}const g=f.getContext('2d');g.fillStyle='#17489c';g.fillRect(0,0,w,h);g.strokeStyle='#f4f4ee';g.strokeRect(4.5,4.5,w-9,h-9);
+  if(R.free){const[x,y,a,b]=R.free,s=Math.max(1,Math.round(b/210)),w=Math.ceil(a/s),h=Math.ceil(b/s);const f=R.fcv||(R.fcv=mk(2,2));if(f.width!==w||f.height!==h){f.width=w;f.height=h}const g=f.getContext('2d');g.fillStyle='#17489c';g.fillRect(0,0,w,h);g.strokeStyle='#f4f4ee';g.strokeRect(4.5,4.5,w-9,h-9);
     const m=R.W.mini,k=Math.max(1,Math.floor((h-24)/m.cv.height));g.imageSmoothingEnabled=false;const ox=14,oy=(h-m.cv.height*k)>>1;g.drawImage(m.cv,ox,oy,m.cv.width*k,m.cv.height*k);for(const c of R.cars){g.fillStyle=c.col;g.fillRect(Math.round((c.x*m.k+m.o)*k)+ox-2,Math.round((c.y*m.k+m.o)*k)+oy-2,5,5)}
     const X=ox+m.cv.width*k+10;R.rank.slice(0,Math.floor((h-24)/18)).forEach((c,i)=>text(g,`${i+1} ${c.name}`,X,14+i*18,{col:c.col}));cx.drawImage(f,0,0,w,h,x,y,w*s,h*s)}}
 // ---- main loop ----

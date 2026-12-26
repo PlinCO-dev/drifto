@@ -1,9 +1,8 @@
 import {tandemBonus,nosMax} from './physics.js';
 import {wrapText} from './crowd.js';
 import {A,ATLAS,carSheet,drawCar,text,CELL} from './assets.js';
-import {N64,N16,N32,nz,hash} from './track.js';
+import {N64,N16,N32,nz,hash} from './track.js';import {mk} from './canvas.js';
 export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870'];
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 // ---- generated effect sprites ----
 const smoke={};function smokeSet(k){if(smoke[k])return smoke[k];const pal={dry:[[250,250,252],[218,222,232],[176,182,200]],wet:[[190,214,240],[140,168,206],[96,120,166]],snow:[[255,255,255],[226,238,252],[186,204,232]]}[k];
@@ -19,7 +18,7 @@ export function sizeView(v,dw,dh){const wide=dw>dh,s=Math.max(1,Math.round(Math.
 export function drawWorld(v,R,alpha){
   const g=v.cv.getContext('2d'),{T,W}=R,c=T.c,w=v.w,h=v.h,t=R.time;g.imageSmoothingEnabled=false;
   const sh=R.reduced?0:v.shake*v.shake*5,cx=Math.round(v.cx+Math.sin(t*71)*sh),cy=Math.round(v.cy+Math.cos(t*83)*sh);
-  g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#10182a';g.fillRect(0,0,w,h);W.draw(g,cx,cy,w,h);
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';W.draw(g,cx,cy,w,h);
   const vis=(x,y,m)=>x>cx-m&&y>cy-m&&x<cx+w+m&&y<cy+h+m;
   // ghost car
   const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;drawCar(g,carSheet(R.ghost.car,'#8ad8ff'),gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
