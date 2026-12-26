@@ -34,7 +34,9 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - Spectators at the corners heckle the player, one bubble at a time. A bubble is fixed beside its spectator and goes up before the player gets there. The tC throws its own emotes at cars it passes (`EMOTES`). The lines and the timing are in `js/crowd.js`; "Crowd talk" in the settings turns them off.
 - Progress, upgrades and settings save by themselves in the browser, with a backup copy (`js/save.js`). "Save data" on the title screen makes a code that moves them to another device.
 - Cars are grouped by make or by speed level (Street, Sport, Super, Hyper).
-- Drift records are kept on the device and, when the game runs on its Worker, on a board shared by all players (`worker/index.js`, stored in a Durable Object that the first deploy creates). A run is only sent once the player has entered a name. The server checks names and scores (`js/rules.js`), but the game runs in the player's browser, so a determined cheat can still post a made-up score.
+- Leaderboards (`js/records.js`): fastest times and drift scores per course, and total drift points per name. They are kept on the device and, when the game runs on its Worker, shared by all players (`worker/index.js`, stored in a Durable Object that the first deploy creates). A run is only sent once the player has entered a name. It carries the path driven (`js/trace.js`): the server only accepts a time if that path follows the course at a speed a car can reach. The game still runs in the player's browser and names have no password, so a determined cheat can post a made-up run.
+- The gold ghost replays the best run on the board, by time or in drift attack by score, in every mode except career.
+- Whoever leads a race taunts the others every few seconds (`TAUNTS` in `js/crowd.js`).
 
 ## Deploy to Cloudflare
 

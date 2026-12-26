@@ -43,7 +43,15 @@ export function heckle(t,c,place,field,spots,T,dt){
   if(!k)k=t.idle>5?'idle':field>1&&place===field&&Math.random()<.6?'last':field>1&&place===1&&Math.random()<.5?'lead':Math.random()<.5?'idle':'shallow';
   t.want=null;t.last=spot.i;t.say={s:draw(k),k,t:0,spot}}
 export function wrapText(s,n){const o=[''];for(const w of s.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]+=(o.at(-1)?' ':'')+w}return o}
-// ---- the tC's own emotes, thrown at whoever it has just passed ----
+// ---- emotes over the cars ----
+// The tC throws its own at whoever it has just passed. n: how many fingers; face: which face.
 export const EMOTES=[{n:1,s:'LATER!'},{n:2,s:''},{n:1,s:'BYE BYE'},{n:1,s:'隼'},{n:2,s:'EAT IT'},{n:1,s:'TOO SLOW'}];
-export function emotes(cars,dt){for(const c of cars){if(c.spec.id!=='ant10')continue;c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>1.9)c.emo=null;const was=c.behind||(c.behind=new Map());
-  for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>34&&was.get(o)){was.delete(o);if(!c.done&&!o.done&&!c.emoCd&&g<420){c.emoN=((c.emoN??Math.random()*EMOTES.length|0)+1)%EMOTES.length;c.emo={...EMOTES[c.emoN],t:0};c.emoCd=2.6}}}}}
+// Whoever is in front taunts the rest every few seconds: the tC in its own way, all others with a face.
+export const TAUNTS={tc:[{n:1,s:'CATCH ME'},{n:2,s:'KEEP UP!'},{n:1,s:'NICE VIEW?'},{n:1,s:'隼'},{n:2,s:'YAWN'},{n:1,s:'STILL HERE'}],
+ all:[{face:1,s:'CATCH ME!'},{face:1,s:'KEEP UP!'},{face:1,s:'TOO EASY'},{face:1,s:'NICE VIEW?'},{face:1,s:'YAWN...'},{face:1,s:'HURRY UP!'},{face:1,s:'SEE YA!'},{face:1,s:'ANY DAY NOW'}]};
+const SHOW=1.9,FIRST=2.5,EVERY=6.5,MORE=2.5; // seconds: on screen, before a new leader's first taunt, then between taunts, plus up to this much
+const next=(c,k,L)=>(c[k]=((c[k]??Math.random()*L.length|0)+1)%L.length);
+export function emotes(cars,dt,lead){
+  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>SHOW)c.emo=null;if(c!==lead)c.tauntT=FIRST;if(c.spec.id!=='ant10')continue;const was=c.behind||(c.behind=new Map());
+    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>34&&was.get(o)){was.delete(o);if(!c.done&&!o.done&&!c.emoCd&&g<420){c.emo={...EMOTES[next(c,'emoN',EMOTES)],t:0};c.emoCd=2.6}}}}
+  if(lead&&cars.length>1&&!lead.done&&(lead.tauntT=(lead.tauntT??FIRST)-dt)<=0&&!lead.emoCd){const L=lead.spec.id==='ant10'?TAUNTS.tc:TAUNTS.all;lead.emo={...L[next(lead,'tauntN',L)],t:0,taunt:1};lead.emoCd=2.6;lead.tauntT=EVERY+Math.random()*MORE}}

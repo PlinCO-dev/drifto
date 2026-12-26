@@ -1,26 +1,13 @@
 // Turns a course definition into a sampled centreline plus terrain fields. No DOM: also used by the headless tests.
-export const STEP=8,G=8,ROUND=130;
+import {spline,STEP,ROUND} from './spline.js';export {spline,STEP};
+export const G=8;
+export {ROUND};
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,sm=t=>t*t*(3-2*t);
 export const hash=(x,y,z=0)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(z|0,1274126177);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296};
 export const NS=256; // tileable value-noise, 0..1
 export function makeNoise(cell,seed){const n=NS/cell,o=new Float32Array(NS*NS);for(let y=0;y<NS;y++)for(let x=0;x<NS;x++){const fx=x/cell,fy=y/cell,X=fx|0,Y=fy|0,a=sm(fx-X),b=sm(fy-Y),h=(i,j)=>hash((X+i)%n,(Y+j)%n,seed);o[y*NS+x]=(h(0,0)*(1-a)+h(1,0)*a)*(1-b)+(h(0,1)*(1-a)+h(1,1)*a)*b}return o}
 export const N64=makeNoise(64,1),N16=makeNoise(16,2),N8=makeNoise(8,3),N4=makeNoise(4,4),N32=makeNoise(32,5);
 export const nz=(t,x,y)=>t[((y&255)<<8)|(x&255)];
-export function spline(pts,loop,step,round=0){
-  const n=pts.length,out=[],P=i=>loop?pts[(i+n)%n]:i<0?[2*pts[0][0]-pts[1][0],2*pts[0][1]-pts[1][1]]:i>=n?[2*pts[n-1][0]-pts[n-2][0],2*pts[n-1][1]-pts[n-2][1]]:pts[i];
-  const raw=[];for(let i=0;i<(loop?n:n-1);i++){const p=[P(i-1),P(i),P(i+1),P(i+2)],k=[0];for(let j=1;j<4;j++)k[j]=k[j-1]+Math.sqrt(Math.hypot(p[j][0]-p[j-1][0],p[j][1]-p[j-1][1]));
-    for(let u=0;u<48;u++){const t=k[1]+(k[2]-k[1])*u/48,L=(a,b,ta,tb)=>[0,1].map(c=>a[c]*(tb-t)/(tb-ta)+b[c]*(t-ta)/(tb-ta));
-      const A=L(p[0],p[1],k[0],k[1]),B=L(p[1],p[2],k[1],k[2]),C=L(p[2],p[3],k[2],k[3]);raw.push(L(L(A,B,k[0],k[2]),L(B,C,k[1],k[3]),k[1],k[2]))}}
-  raw.push(loop?raw[0]:pts[n-1]);
-  if(round){ // ease every bend toward one steady radius
-    const N=raw.length-(loop?1:0),e=[0];for(let i=1;i<raw.length;i++)e.push(e[i-1]+Math.hypot(raw[i][0]-raw[i-1][0],raw[i][1]-raw[i-1][1]));const L=e.at(-1),M=Math.round(L/12),u=[];for(let i=0,j=1;i<M;i++){const s=i*L/M;while(e[j]<s)j++;const t=(s-e[j-1])/(e[j]-e[j-1]||1);u.push([0,1].map(c=>raw[j-1][c]+(raw[j][c]-raw[j-1][c])*t))}
-    if(!loop)u.push(raw[N-1].slice());const m=u.length;let a=u;for(let it=0;it<3;it++){const b=a.map(p=>p.slice());for(let i=0;i<m;i++){const R=Math.min(Math.round(round/12),loop?99:Math.min(i,m-1-i));let x=0,y=0;for(let k=-R;k<=R;k++){const p=a[((i+k)%m+m)%m];x+=p[0];y+=p[1]}b[i]=[x/(2*R+1),y/(2*R+1)]}a=b}
-    raw.length=0;raw.push(...a);if(loop)raw.push(a[0])}
-  let tot=0;for(let i=1;i<raw.length;i++)tot+=Math.hypot(raw[i][0]-raw[i-1][0],raw[i][1]-raw[i-1][1]);
-  const m=Math.round(tot/step),d=tot/m;let acc=0,j=1,seg=Math.hypot(raw[1][0]-raw[0][0],raw[1][1]-raw[0][1]);
-  for(let i=0;i<(loop?m:m+1);i++){const s=i*d;while(acc+seg<s&&j<raw.length-1){acc+=seg;j++;seg=Math.hypot(raw[j][0]-raw[j-1][0],raw[j][1]-raw[j-1][1])}
-    const t=seg?cl((s-acc)/seg):0;out.push([raw[j-1][0]+(raw[j][0]-raw[j-1][0])*t,raw[j-1][1]+(raw[j][1]-raw[j-1][1])*t])}
-  return{pts:out,d,len:tot}}
 export function buildTrack(c){
   const sp=spline(c.pts,c.loop,STEP,c.round||ROUND),n=sp.pts.length,T={c,n,d:sp.d,len:sp.len,loop:!!c.loop,hw:c.hw,w:c.w,h:c.h};
   const F=()=>new Float32Array(n);Object.assign(T,{x:F(),y:F(),tx:F(),ty:F(),k:F(),e:F(),bl:F(),br:F(),wl:F(),wr:F(),vmax:F(),line:F()});
