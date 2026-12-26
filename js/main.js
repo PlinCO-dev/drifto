@@ -161,7 +161,7 @@ let lock=null,wantLock=false;async function awake(on){wantLock=!!on;if(!on){lock
 function rTitle(){toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
-$('#t-go').onclick=()=>{stage=null;show('setup')};$('#t-career').onclick=()=>{if(done()&&!save.fin){save.fin=true;persist();award([{kind:'career',car:save.cars[0],paint:save.paints[0]}],'career')}else show('career')};$('#t-liv').onclick=()=>openShop(null,'title','liv');$('#t-save').onclick=()=>show('savedata');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');
+$('#t-go').onclick=()=>{stage=null;show('setup')};$('#t-career').onclick=()=>{const P=due(save.cars[0],save.paints[0]);if(P.length)award(P,'career');else show('career')};$('#t-liv').onclick=()=>openShop(null,'title','liv');$('#t-save').onclick=()=>show('savedata');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');
 // full screen: on by default. Browsers only allow it from a tap, click or key, so the first one switches it on.
 // Leaving it by hand is respected for the rest of the visit; the button also changes the default.
 const root=document.documentElement,FS=root.requestFullscreen||root.webkitRequestFullscreen,canFull=!!FS&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true)!==false,inFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -188,12 +188,14 @@ $('#k-back').onclick=()=>{snd.ui('back');show('title')};
 // prize money for a finished stage. A better place than before pays the difference, a repeat pays a quarter.
 function careerPay(){const k=R.stage,id=COURSES[k].id,was=save.career[id]||9,place=Math.min(9,...R.humans.filter(h=>h.car.done).map(h=>h.car.place));R.place=place;R.prize=0;R.opened=false;if(place>PASS_PLACE)return;
   const full=prize(k,place),had=was<=PASS_PLACE?prize(k,was):0;R.prize=place<was?full-had:Math.round(full/4);const n=cleared();if(place<was)save.career[id]=place;
-  if(place===1){const h=R.humans.find(h=>h.car.done&&h.car.place===1),c=CARS[h.carI].id,b=goldWins(save.wins[c],COURSES.length);save.wins[c]=(save.wins[c]||0)|1<<k;const w=goldWins(save.wins[c],COURSES.length);R.gold=`${CARS[h.carI].code} has won ${w} of ${COURSES.length} stages`;if(w>b&&w===COURSES.length)R.prizes.push({kind:'gold',car:h.carI,paint:h.paint})}
-  if(done()&&!save.fin){save.fin=true;const h=R.humans.find(h=>h.car.place===place);R.prizes.unshift({kind:'career',car:h.carI,paint:h.paint})}R.opened=cleared()>n;save.pts+=R.prize;if(R.opened)save.stage=Math.min(k+1,COURSES.length-1)}
+  if(place===1){const h=R.humans.find(h=>h.car.done&&h.car.place===1),c=CARS[h.carI].id;save.wins[c]=(save.wins[c]||0)|1<<k;const w=goldWins(save.wins[c],COURSES.length);R.gold=`${CARS[h.carI].code} has won ${w} of ${COURSES.length} stages`}
+  {const h=R.humans.find(h=>h.car.place===place);R.prizes=due(h.carI,h.paint)}R.opened=cleared()>n;save.pts+=R.prize;if(R.opened)save.stage=Math.min(k+1,COURSES.length-1)}
 // ---- prize-giving: once for finishing the career, and once for every car that wins all fourteen stages ----
 const done=()=>cleared()>=COURSES.length;let prizes=[],after='title',t0=0;
+// ceremonies earned but not seen yet. They are ticked off as they are shown, so closing the page at the finish loses nothing.
+function due(car,paint){const L=[];if(!done())return L;if(!save.fin)L.push({kind:'career',car,paint});CARS.forEach((c,i)=>{if(!save.golds[c.id]&&owns(save,c.id,'gold',COURSES.length))L.push({kind:'gold',car:i,paint})});return L}
 function award(list,then){prizes=list;after=then;show('trophy')}
-function rTrophy(){const p=prizes[0],k=CARS[p.car],wins=Object.values(save.career).filter(v=>v===1).length;t0=performance.now();snd.fanfare();
+function rTrophy(){const p=prizes[0],k=CARS[p.car],wins=Object.values(save.career).filter(v=>v===1).length;t0=performance.now();snd.fanfare();if(p.kind==='gold')save.golds[k.id]=true;else save.fin=true;persist();
   $('#y-jp').textContent=p.kind==='gold'?'大勝利':'優勝';$('#y-title').textContent=p.kind==='gold'?`The ${k.code} strikes gold`:'Mountain champion';
   $('#y-info').textContent=p.kind==='gold'?`First place on all ${COURSES.length} stages in the ${k.name}. The golden livery is yours, for this car only.`:`All ${COURSES.length} stages cleared, ${wins?wins+' of them won':'every one in the top three'}. The livery shop is now open: spend your drift points on new colours.`;
   $('#y-shop').textContent=p.kind==='gold'?'Wear the gold':'Open the livery shop'}
