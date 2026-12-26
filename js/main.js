@@ -21,7 +21,7 @@ const save=sv.clean(sv.raw);
 if(sv.raw&&sv.raw.v!==3)try{for(const k of Object.keys(localStorage))if(k.startsWith(KEY+'-ghost-'))localStorage.removeItem(k)}catch{} // from before the courses were extended: they no longer fit
 for(const[k,b]of Object.entries(sv.raw?.v===3&&sv.raw.best||{}))if(k.endsWith(':drift')&&COURSES[parseInt(k)]&&b?.s)rec.add(COURSES[parseInt(k)].id,{name:'P1',car:'',score:b.s});
 let saving=true;const persist=()=>{const ok=sv.store(save);if(!ok&&saving)note('This browser is not letting the game save. Private browsing can cause this');saving=ok};
-snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;
+snd.vol.music=save.mvol;snd.vol.sfx=save.svol;touch.autoGas=save.autoGas;
 COURSES.forEach((c,i)=>{const t=save.best[i+':time']?.t;if(t&&!rec.board.fast()[c.id]?.length)rec.merge({_fast:{[c.id]:[{name:save.names[0]||'P1',car:'',ms:msOf(t)}]}})}); // best times from before there was a list
 const MODES={race:['Touge race','Beat the pack to the line.'],drift:['Drift attack','Highest drift score wins. Style over speed.'],time:['Time attack','Just you, the clock and your ghost.']};
 let R=null,world=null,screen='load',slots=[null,null,null,null],lastDev=isTouch?'t':'k1',paused=false,loading=false;
@@ -103,10 +103,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function finish(){R.over=true;bank();snd.engines([]);show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;if(!['garage','shop','cars'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;if(s==='title')snd.mood(0);if(!['garage','shop','cars'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
-function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
+function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();if(a.type==='range'&&(dir==='left'||dir==='right')){a.value=+a.value+(dir==='left'?-1:1);a.oninput();return}const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
   for(const e of L){if(e===a)continue;const q=e.getBoundingClientRect(),dx=q.left+q.width/2-X,dy=q.top+q.height/2-Y,[p,o]=dir==='left'?[-dx,dy]:dir==='right'?[dx,dy]:dir==='up'?[-dy,dx]:[dy,dx];if(p<6||(dir==='left'||dir==='right')&&(q.bottom<=r.top||q.top>=r.bottom))continue;const s=p+Math.abs(o)*(dir==='up'||dir==='down'?.7:3);if(s<bs){bs=s;b=e}}
   if(b){b.focus({focusVisible:true});b.scrollIntoView({block:'nearest',inline:'nearest'});snd.ui('mv')}}
 setNav((dev,a,rep)=>{snd.unlock();if(loading)return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):0;lastDev=dev;
@@ -115,7 +115,7 @@ setNav((dev,a,rep)=>{snd.unlock();if(loading)return;if(a==='typed')return screen
   if(screen==='pause'&&(a==='start'||a==='back'))return pause(false);
   if(screen==='garage')return garageNav(dev,a,rep);
   if(a==='tune'||a==='cars')return;
-  if(dev[0]==='g'&&document.activeElement.matches('input')&&a!=='start'&&a!=='back'){if(!rep||a!=='ok')padType(document.activeElement,a);return}
+  if(dev[0]==='g'&&document.activeElement.matches('input:not([type=range])')&&a!=='start'&&a!=='back'){if(!rep||a!=='ok')padType(document.activeElement,a);return}
   if(a==='ok'||a==='start'){if(!rep){const e=document.activeElement;if(items().includes(e)){snd.ui('ok');e.click()}else focusFirst()}}
   else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
 addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?'t':'k1'},true);
@@ -125,13 +125,15 @@ $('#tpause').onclick=()=>pause(true);
 const LEVEL=['off','balanced','aggressive'];
 // settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
 const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
+const slide=(k,l,v)=>`<label class="vol"><span>${l}</span><input data-n data-v="${k}" type="range" min="0" max="10" step="1" value="${v}" aria-label="${l} volume"><b>${v||'off'}</b></label>`;
 const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
-function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+`<button data-n class="tune"><span>Next song</span><b>${snd.song()?.name||'Shuffle'}</b></button>`+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
+function toggles(el){el.innerHTML=slide('mvol','Music',save.mvol)+slide('svol','Sound',save.svol)+(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+`<button data-n class="tune"><span>Next song</span><b>${snd.song()?.name||'mix'}</b></button>`+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
   el.querySelector('.tune').onclick=()=>{snd.nextSong();for(const b of $$('.tune b'))b.textContent=snd.song().name};
+  for(const e of $$('[data-v]',el))e.oninput=()=>{const v=+e.value,k=e.dataset.v;save[k]=v;persist();e.nextElementSibling.textContent=v||'off';snd.vol[k==='mvol'?'music':'sfx']=v;snd.setVol();if(k==='svol')snd.ui('mv')};
   const st=el.querySelector('.stab');st.onclick=()=>{save.tcs=(save.tcs+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.tcs]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
   for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R){for(const p of R.humans)if(p.talk)p.talk.say=null;for(const c of R.cars)c.emo=c.say=null} // one switch for everybody's mouth
-    if(R)R.showGhost=save.ghost;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
+    if(R)R.showGhost=save.ghost;snd.vol.music=save.mvol;snd.vol.sfx=save.svol;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
 // Tilt steering takes the joystick's place while it is on. The choice is kept for each player name (save.tilts), and as the
 // default for this device (save.tilt). wantTilt is what the switches show; askTilt: a saved choice is waiting for a tap,
 // because iPhones only show their permission prompt straight from one.
@@ -190,7 +192,7 @@ const WHY={empty:()=>'Paste a save code first',none:()=>'That is not a save code
 let sure=-1e9;$('#v-code').oninput=()=>sure=-1e9;$('#v-load').onclick=()=>loadCode();
 async function loadCode(){const o=await sv.unpack($('#v-code').value);if(o.why){sure=-1e9;note(WHY[o.why](o));return}
   if(performance.now()-sure>6000){sure=performance.now();note('This replaces the progress in this browser. To confirm, press Load this code');return}
-  sure=-1e9;for(const k of Object.keys(save))delete save[k];Object.assign(save,o.save);tiltFor();rec.merge(o.records);persist();wantFull=save.full;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();$('#v-code').value='';show('title');note('Save loaded')};
+  sure=-1e9;for(const k of Object.keys(save))delete save[k];Object.assign(save,o.save);tiltFor();rec.merge(o.records);persist();wantFull=save.full;snd.vol.music=save.mvol;snd.vol.sfx=save.svol;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();$('#v-code').value='';show('title');note('Save loaded')};
 $('#v-back').onclick=()=>{snd.ui('back');show('title')};
 // course + mode
 const TINFO=[,'Wide roads and gentle bends. Hold the slide and find the rhythm.','Longer passes that mix fast sweepers with hairpins.','Narrow, dark, wet or frozen. Every metre counts.'];
@@ -244,7 +246,7 @@ function rGarage(){const c=COURSES[courseK()],need=rivals(courseK()).parts;$('#g
 const fromRace=()=>stage===null?'setup':'career';$('#g-back').onclick=()=>show(fromRace());
 setInterval(()=>{if(!['garage','results','shop'].includes(screen))return;const a=reduced?.6:performance.now()/1000*.9;for(const c of $$('#slots canvas, #r-car, #sh-car')){if(!c.offsetParent)continue;if(c.id==='sh-car'){const g=c.getContext('2d');g.clearRect(0,0,204,216);drawBig(g,CARS[shop.car].id,PAINTS[shop.paint][1],a);continue}const s=c.id?R.winner:slots[+c.closest('.slot').dataset.i];if(!s)continue;const g=c.getContext('2d');g.clearRect(0,0,204,216);c.id?drawBig(g,s.spec.id,s.paint,a):drawBig(g,CARS[s.car].id,PAINTS[s.paint][1],a)}},90);
 // ---- start / results ----
-async function start(humans){loading=true;paused=false;{const s=snd.nextSong();$('#l-song').textContent=save.music?`Music: ${s.name}, ${s.style.toLowerCase()}`:''}const ck=courseK(),c=COURSES[ck];$('#l-jp').textContent=c.jp;$('#l-name').textContent=c.name;$('#l-tip').textContent=(stage===null?'':`Stage ${stage+1}. Finish in the top three. `)+TIPS[Math.random()*TIPS.length|0];const m=$('#l-bar');m.value=0;show('loading');await new Promise(r=>setTimeout(r,30));
+async function start(humans){loading=true;paused=false;{snd.mood(COURSES[courseK()].diff);const s=snd.nextSong();$('#l-song').textContent=save.mvol?`Music: ${s.name}, ${s.style.toLowerCase()}`:''}const ck=courseK(),c=COURSES[ck];$('#l-jp').textContent=c.jp;$('#l-name').textContent=c.name;$('#l-tip').textContent=(stage===null?'':`Stage ${stage+1}. Finish in the top three. `)+TIPS[Math.random()*TIPS.length|0];const m=$('#l-bar');m.value=0;show('loading');await new Promise(r=>setTimeout(r,30));
   try{if(world?.k!==ck)R=null;const w=await getWorld(ck,p=>m.value=p);newRace(w,stage===null?save.mode:'race',humans,stage===null?save.mode==='race'?save.rivals:0:FIELD)}catch(e){console.error(e);loading=false;$('#l-tip').textContent='This course could not be loaded. Reload the page to try again.';return}
   loading=false;countN=4;acc=0;show('race')}
 const TIPS=['Nitrous is the last upgrade. Fire it into the inside of a bend to hop the rail.','Tap the handbrake as you turn in, then hold the throttle.','Steer against the slide to straighten up.','Slide beside another car for a tandem bonus. Rivals will hold their half of the road.','Long slides build a multiplier. Touching a rail wipes it out.','Sliding close to the rail scores up to 80% more.','All-wheel-drive cars keep their grip in rain and snow.','Lift off before a hairpin. The orange paving means tight.'];
