@@ -89,8 +89,13 @@ static S car(int i) {
     default: // Hellcat: 6.2 Hemi with a screaming supercharger
         s.cyl = layout(even(8), {0, 1, 1, 0, 1, 0, 0, 1}, {0.62, 0.78, 0.55, 0.85, 0.70, 0.60, 0.90, 0.66}); s.litres = 6.166; s.boreStroke = 1.143; s.compression = 9.5; s.idle = 720; s.redline = 6200; s.inertia = 0.36;
         s.evo = 114; s.evc = 386; s.ivo = 336; s.ivc = 602; s.burnVar = 0.055; s.headerDia = 0.048; s.exhaust = {{1.2, 0.076, 9500, 0.98}, {1.0, 0.070, 8500, 0.98}, {0.35, 0.130, 5000, 0.95}, {0.60, 0.076, 9500, 0.98}};
-        s.crossAfter = 0; s.crossMix = 0.4; s.steep = 1.1; s.crackle = 0.7; s.blown = Blown::Roots; s.boostBar = 0.8; s.whistle = 1.7; s.inLevel = 0.45;
+        s.crossAfter = 0; s.crossMix = 0.4; s.steep = 1.1; s.crackle = 0.7; s.blown = Blown::Roots; s.boostBar = 0.8; s.whistle = 1.0; s.inLevel = 0.38;
     }
+    // Take the rasp off: blunter pressure waves, less hiss and popping, duller pipes. The naturally harsh ones get more of it.
+    static const double harsh[18] = {1, 0, 0.2, 0.3, 1, 0.2, 0.4, 0.3, 0.1, 0.7, 0, 0.1, 0.5, 0.8, 0.8, 0.7, 0.5, 1};
+    const double k = harsh[i];
+    s.steep *= 0.72 - 0.22 * k; s.exNoise *= 0.5 - 0.15 * k; s.intakeHiss *= 0.5 - 0.15 * k; s.turboHiss *= 0.6; s.crackle *= 0.6; s.airHz = 6500 - 2900 * k; s.inLevel *= 1 - 0.3 * k;
+    for (auto& p : s.exhaust) p.lossHz *= 0.85 - 0.25 * k;
     return s;
 }
 

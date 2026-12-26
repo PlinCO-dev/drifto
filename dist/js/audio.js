@@ -25,7 +25,7 @@ function tyres(n){const sq=ac.createBufferSource();sq.buffer=noiseBuf;sq.loop=tr
 // spinning rear wheels in a slide.
 export function revs(c){const g=GEARS[c.gear]||GEARS[1],free=c.spd<30?Math.max(0,(c.rpm-.2)/.8):0;
   return Math.min(1.03,Math.max(Math.abs(c.vf)/g*.985,free,c.gas>.3&&c.gear===1&&c.spd>1?.42:0)+(c.drift&&c.gas>.5?.17*Math.min(1,Math.abs(c.slip)/.8):0))}
-function motor(s,n,q){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)]}}),out=G(.8/Math.sqrt(n),sfx),ty=tyres(n);w.connect(out);
+function motor(s,n,q){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),sfx),ty=tyres(n);w.connect(out);
   w.port.onmessage=e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;engines(now)};let gear=1,t0=-9,up=0;
   return{q,set(c,on){const t=ac.currentTime;if(c.gear!==gear){up=c.gear>gear;gear=c.gear;t0=t;w.port.postMessage('shift')}
     const d=t-t0,gas=d<.13?(up?0:.7):c.done?0:c.gas; // lift for an upshift, blip for a downshift

@@ -60,9 +60,14 @@ export const TAUNTS={tc:[{n:1,s:'CATCH ME'},{n:2,s:'KEEP UP!'},{n:1,s:'NICE VIEW
  all:['CATCH ME!','KEEP UP!','TOO EASY','NICE VIEW?','YAWN...','HURRY UP!','SEE YA!','ANY DAY NOW','EAT MY DUST','IS THIS THING ON?','LOST BACK THERE?','SEND A POSTCARD','CUTE CAR!','NEED A TOW?','WAKE ME UP','BRING SNACKS'].map(s=>({face:1,s}))};
 // the S2000's, for a pass on the run to the finish
 export const JUNIOR={joy:1,s:'Too soon, junior'};
-const SHOW=1.9,FIRST=2.5,EVERY=6.5,MORE=2.5; // seconds: on screen, before a new leader's first taunt, then between taunts, plus up to this much
+const SAY=2.6,SHOW=1.9,FIRST=2.5,EVERY=6.5,MORE=2.5; // seconds: on screen, before a new leader's first taunt, then between taunts, plus up to this much
 const throwIt=(c,e,o)=>{c.emo={...e,...o,t:0};c.emoCd=2.6};
+// What a driver says on being passed: [English, Japanese]. It stays in one language for one to three lines, then switches.
+export const PASSED=[['So frustrating!','くやしい!'],['Not done yet!','まだまだ!'],['Oh no!','やばい!'],['Look out!','あぶない!'],['Amazing!','すごい!'],
+ ["I'll give it my all!",'がんばるぞ!'],['Dang it!','しまった!'],['Seriously?!','まじか!'],['So fast!','はやい!'],['One more time!','もう一回!']];
+let tongue=Math.random()<.5?0:1,run=0;
+export function sayPassed(o){if(o.sayCd>0||!PASSED.length)return;if(run--<=0){tongue=1-tongue;run=Math.random()*3|0}const p=pick('gotpassed',PASSED);o.say={s:p[tongue],ja:tongue,t:0};o.sayCd=5}
 export function emotes(cars,dt,lead){
-  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>(c.emo.show||SHOW))c.emo=null;if(c!==lead)c.tauntT=FIRST;const tc=c.spec.id==='ant10',s2=c.spec.id==='ap1';if(!tc&&!s2)continue;const was=c.behind||(c.behind=new Map());
-    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>(s2?8:34)&&was.get(o)){was.delete(o);if(o.done||g>420)continue;if(s2){if(c.zone||c.done)throwIt(c,JUNIOR,{show:2.6,taunt:1})}else if(!c.done&&!c.emoCd)throwIt(c,pick('emote',EMOTES))}}}
+  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>(c.emo.show||SHOW))c.emo=null;if(c!==lead)c.tauntT=FIRST;c.sayCd=Math.max(0,(c.sayCd||0)-dt);if(c.say&&(c.say.t+=dt)>SAY)c.say=null;const tc=c.spec.id==='ant10',s2=c.spec.id==='ap1';const was=c.behind||(c.behind=new Map());
+    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>(s2?8:34)&&was.get(o)){was.delete(o);if(o.done||g>420)continue;if(!c.done)sayPassed(o);if(s2){if(c.zone||c.done)throwIt(c,JUNIOR,{show:2.6,taunt:1})}else if(tc&&!c.done&&!c.emoCd)throwIt(c,pick('emote',EMOTES))}}}
   if(lead&&cars.length>1&&!lead.done&&(lead.tauntT=(lead.tauntT??FIRST)-dt)<=0&&!lead.emoCd){const tc=lead.spec.id==='ant10';throwIt(lead,pick(tc?'tc':'all',tc?TAUNTS.tc:TAUNTS.all),{taunt:1});lead.tauntT=EVERY+Math.random()*MORE}}

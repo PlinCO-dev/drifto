@@ -129,7 +129,7 @@ const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').tex
 function toggles(el){el.innerHTML=(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+sw('data-k="music"','Music',save.music)+sw('data-k="sfx"','Sound',save.sfx)+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>Stability</span><b>${LEVEL[save.assist]}</b></button>`;
   const st=el.querySelector('.stab');st.onclick=()=>{save.assist=(save.assist+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.assist]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
-  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R){for(const p of R.humans)if(p.talk)p.talk.say=null;for(const c of R.cars)c.emo=null} // one switch for everybody's mouth
+  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R){for(const p of R.humans)if(p.talk)p.talk.say=null;for(const c of R.cars)c.emo=c.say=null} // one switch for everybody's mouth
     if(R)R.showGhost=save.ghost;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
 // Tilt steering takes the joystick's place while it is on. The choice is kept for each player name (save.tilts), and as the
 // default for this device (save.tilt). wantTilt is what the switches show; askTilt: a saved choice is waiting for a tap,
@@ -239,12 +239,14 @@ const TIPS=['Nitrous is the last upgrade. Fire it into the inside of a bend to h
 function rResults(){const D=R.mode==='drift';let rec_=R.newRec&&R.mode!=='time'?'New drift record':'';const L=[...R.cars].filter(c=>c.dev||R.mode==='race').sort(D?(a,b)=>b.score-a.score:(a,b)=>(a.done||1e6-a.prog)-(b.done||1e6-b.prog));R.winner=L[0];let rec=rec_;
   for(const p of R.humans){const c=p.car,b=save.best[R.recK]||{};if(R.mode==='time'&&c.done&&(!b.t||c.done<b.t)){save.best[R.recK]={t:c.done};rec='New course record';if(R.humans.length===1&&p.rec.length)try{localStorage.setItem(KEY+'-ghost-'+R.k,JSON.stringify({car:c.spec.id,f:p.rec}))}catch{}}}persist();rRuns();
   const w=L[0],me=R.humans.length===1?R.humans[0].car:null;$('#r-title').textContent=rec||(me?R.mode==='race'?w===me?'You win':`You finished ${L.indexOf(me)+1} of ${L.length}`:D?'Run complete':'Run complete':`${w.name} wins`);if(R.stage!==null){const pl=R.place<=PASS_PLACE;$('#r-title').textContent=pl?R.opened&&R.stage===COURSES.length-1?'Career complete':`Stage ${R.stage+1} clear, ${MEDAL[R.place]}`:'Top three needed to move on'}
-  {const nx=R.stage!==null&&R.stage+1<COURSES.length&&R.stage+1<=cleared();$('#r-next').hidden=!nx;$('#r-again').classList.toggle('big',!nx);$('#r-again').toggleAttribute('data-first',!nx);$('#r-next').toggleAttribute('data-first',nx);$('#r-menu').textContent=R.stage!==null?'Career':'Change course'}
+  {const nx=R.stage!==null&&R.stage+1<COURSES.length&&R.stage+1<=cleared();$('#r-next').hidden=!nx;$('#r-car2').hidden=R.stage!==null;$('#r-again').classList.toggle('big',!nx);$('#r-again').toggleAttribute('data-first',!nx);$('#r-next').toggleAttribute('data-first',nx);$('#r-menu').textContent=R.stage!==null?'Career':'Change course'}
   $('#r-jp').textContent=rec?'新記録':(me?w===me:w.dev)?(R.mode==='race'?'勝利':'完走'):'完走';
   $('#r-rows').innerHTML=L.map((c,i)=>`<tr class="${c.dev?'me':''}"><td>${i+1}</td><td><i style="background:${c.col}"></i>${esc(c.dev?c.name+' · '+c.spec.code:c.spec.code+' '+c.spec.name)}</td><td>${c.done?fmt(c.done):'–'}</td><td>${Math.round(c.score)}</td></tr>`).join('')}
 $('#r-again').onclick=$('#p-again').onclick=()=>{paused=false;start(R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint})))};
 $('#r-menu').onclick=$('#p-menu').onclick=()=>{paused=false;snd.engines([]);if(world)newRace(world,'race',[],4,true);show(fromRace())};
-$('#r-next').onclick=()=>{const h=R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint}));snd.engines([]);goStage(R.stage+1);slots=[null,null,null,null];for(const q of h)slots[q.slot]={...q,ready:false};rGarage()};
+const seats=()=>{const h=R.humans.map(h=>({dev:h.dev,slot:h.slot,car:h.carI,paint:h.paint}));snd.engines([]);slots=[null,null,null,null];return()=>{for(const q of h)slots[q.slot]={...q,ready:false}}}; // everybody back into the garage as they were
+$('#r-next').onclick=()=>{const sit=seats();goStage(R.stage+1);sit();rGarage()};
+$('#r-car2').onclick=()=>{seats()();show('garage')};
 // ---- drift points, names and records ----
 const pt=n=>Math.round(n).toLocaleString('en-US');
 function bank(){R.runs=[];R.newRec=false;R.earned=0;const send=[];

@@ -7,7 +7,7 @@ import {RAILD} from './const.js';
 const SLICK=1.4,SLIDE=.75,KICK=.36,HOOK=.72,RATE=1.9,HELP=.6; // KICK: extra slide angle while the handbrake is held, rad. HELP: share of the stability aids a player gets, rivals always have all of it. // RATE: fastest the nose may swing, rad/s
 const cl=(v,a=-1,b=1)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+Math.PI)%(Math.PI*2);return(a<0?a+Math.PI*2:a)-Math.PI};
 export {cl,wrap};
-export const GEARS=[0,115,190,265,335,405,490]; // px/s at which each gear runs out
+export const GEARS=[0,150,235,320,405,495,590]; // px/s at which each gear runs out. Sixth is only for a well-tuned car flat out
 export const DT=1/120;
 export function makeCar(spec,T,slot){
   const row=slot*52+36,i=T.I(T.s0-Math.round(row/T.d)),off=(slot&1?1:-1)*T.hw*.44;

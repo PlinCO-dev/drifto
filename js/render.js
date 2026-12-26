@@ -55,7 +55,7 @@ export const fmt=t=>{if(!(t<5999))return'-:--.--';t=Math.floor(t*100+1e-4)/100;c
 // ---- HUD ----
 export function hud(g,v,R,p,ins){
   const c=p.car,{T,W}=R,w=v.w,h=v.h,s=v.s,L=8+ins.l/s,Rr=w-8-ins.r/s,Tp=7+ins.t/s,pb=p.dev==='t'?162*(R.dpr||1)/s:0,B=h-8-ins.b/s,touchy=p.dev==='t',small=w<430;
-  bubble(g,v,p);const eb={w,h,l:L,r:Rr,t:Tp+(touchy?100:74),b:touchy&&h>w?B-200*(R.dpr||1)/s:B-60};for(const o of R.cars)emote(g,o,v.cx,v.cy,R.reduced,eb);
+  bubble(g,v,p);const eb={w,h,l:L,r:Rr,t:Tp+(touchy?100:74),b:touchy&&h>w?B-200*(R.dpr||1)/s:B-60};for(const o of R.cars){speech(g,o,v.cx,v.cy,R.reduced,w,h);emote(g,o,v.cx,v.cy,R.reduced,eb)}
   const la=R.showGhost&&R.leader&&R.leadAt;if(la)text(g,R.leader.name,la[0]-v.cx,la[1]-v.cy-52,{col:'#ffd21e',al:.5});
   for(const o of R.cars){if(!o.tag||o===c&&R.humans.length<2)continue;const x=o.x-v.cx,y=o.y-v.cy-52;if(x>-10&&y>-10&&x<w+10&&y<h+10){g.fillStyle='#0a0e1c';g.fillRect(x-5|0,y+13|0,9,2);g.fillStyle=o.col;g.fillRect(x-4|0,y+13|0,7,1);g.fillRect(x-3|0,y+14|0,5,1);g.fillRect(x-1|0,y+15|0,1,1);text(g,o.tag,x,y-4,{col:o.col,al:.5})}}
   const race=R.mode==='race';
@@ -96,6 +96,9 @@ const FACE=['....KKKKKK....','..KKYYYYYYKK..','.KYYYYYYYYYYK.','.KYYYYYYYYYYK.',
 const JOY=['....KKKKKK....','..KKYYYYYYKK..','.KYYYYYYYYYYK.','.KYKKYYYYKKYK.','KYKYYKYYKYYKYK','KBYYYYYYYYYYBK','BBBYYYYYYYYBBB','BBBKKKKKKKKBBB','BBBKWWWWWWKBBB','KBYKRRRRRRKYBK','.KYYKRPPRKYYK.','.KDDYKKKKYDDK.','..KKDDDDDDKK..','....KKKKKK....'],JC={...FC,B:'#4ab4ff'};let joy;
 function joySprite(){if(joy)return joy;joy=mk(28,28);const g=joy.getContext('2d');JOY.forEach((r,y)=>[...r].forEach((c,x)=>{if(JC[c]){g.fillStyle=JC[c];g.fillRect(x*2,y*2,2,2)}}));return joy}
 function faceSprite(){if(face)return face;face=mk(28,30);const g=face.getContext('2d');FACE.forEach((r,y)=>[...r].forEach((c,x)=>{if(FC[c]){g.fillStyle=FC[c];g.fillRect(x*2,y*2,2,2)}}));return face}
+// words from a car that has just been passed, under the car so they stay clear of the taunts above it
+function speech(g,c,cx,cy,still,W,H){const e=c.say;if(!e)return;const w=[...e.s].reduce((a,ch)=>a+(ch>'\u2e80'?16:8),0)+16,h=28,pop=still?1:Math.min(1,e.t*7),X=c.x-cx,Y=c.y-cy;if(X<-20||Y<-20||X>W+20||Y>H+20)return;
+  const x=Math.round(Math.max(4,Math.min(W-w-4,X-w/2))),y=Math.round(Y+34+h*(1-pop)),tx=Math.round(Math.max(x+4,Math.min(x+w-11,X-3)));g.globalAlpha=Math.min(1,pop,(2.6-e.t)*5);panel(g,x,y,w,h,tx,false);text(g,e.s,x+8,y+6,{col:'#12182c',out:''});g.globalAlpha=1}
 // box: where a taunt may sit when the leader is out of view. It then waits at that edge of the screen, pointing the way.
 export function emote(g,c,cx,cy,still,box){const e=c.emo;if(!e)return;const H=e.joy?joySprite():e.face?faceSprite():handSprite(),n=e.n||1,iw=e.face||e.joy?32:30,tw=e.s?[...e.s].reduce((a,ch)=>a+(ch>'\u2e80'?16:8),0)+6:0,w=n*iw+tw+8,h=40,pop=still?1:Math.min(1,e.t*7);let x=Math.round(c.x-cx-w/2),y=Math.round(c.y-cy-(c.h||0)-58-h*pop),tx=x+(w>>1)-3,down=true;
   if(e.taunt&&box){const X=c.x-cx,Y=c.y-cy,out=X<0||Y<0||X>box.w||Y>box.h;if(out&&Math.hypot(X-box.w/2,Y-box.h/2)>1800)return;const nx=Math.max(box.l,Math.min(box.r-w,x)),ny=Math.max(box.t,Math.min(box.b-h,y));if(out||nx!==x||ny!==y){x=Math.round(nx);y=Math.round(ny);tx=Math.round(Math.max(x+4,Math.min(x+w-11,X-3)));down=Y>y+h}}
