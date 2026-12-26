@@ -72,7 +72,7 @@ function ranking(){const f=c=>c.done?1e7-c.place:c.prog+((c.x-R.T.x[c.i])*R.T.tx
 // ---- viewports ----
 let ins={l:0,r:0,t:0,b:0},dpr=1;
 function layout(){dpr=Math.min(3,devicePixelRatio||1);const W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const cs=getComputedStyle($('#safe'));ins={l:parseFloat(cs.paddingLeft)*dpr,r:parseFloat(cs.paddingRight)*dpr,t:parseFloat(cs.paddingTop)*dpr,b:parseFloat(cs.paddingBottom)*dpr};
-  if(!R)return;R.dpr=dpr;R.barW=canFull&&W>H?214:162;const w=cv.width,h=cv.height,n=R.humans.length,g=n>1?Math.max(2,Math.round(3*dpr)):0,wide=w>h*1.05;
+  if(!R)return;R.dpr=dpr;R.barW=W>H&&!canFull?110:162;const w=cv.width,h=cv.height,n=R.humans.length,g=n>1?Math.max(2,Math.round(3*dpr)):0,wide=w>h*1.05;
   const X=(w-g)/2|0,Y=(h-g)/2|0;const B=n===1?[[0,0,w,h]]:n===2?(wide?[[0,0,X,h],[X+g,0,w-X-g,h]]:[[0,0,w,Y],[0,Y+g,w,h-Y-g]]):[[0,0,X,Y],[X+g,0,w-X-g,Y],[0,Y+g,X,h-Y-g],[X+g,Y+g,w-X-g,h-Y-g]];
   R.humans.forEach((p,i)=>{p.box=B[i];const[x,y,a,b]=B[i];p.ins={l:x?0:ins.l,t:y?0:ins.t,r:x+a>=w-2?ins.r:0,b:y+b>=h-2?ins.b:0};sizeView(p.view,a,b)});R.free=n===3?B[3]:null}
 addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));
@@ -208,9 +208,13 @@ const shutText=i=>`${LEVELS[levelOf(CARS[i])]} cars open at ${pt(UNLOCK[levelOf(
 // garage: each device owns one card
 function join(dev){if(slots.some(s=>s?.dev===dev))return;const i=slots.indexOf(null);if(i<0)return;slots[i]={dev,slot:i,car:shut(save.cars[i])?STREET[i]:save.cars[i],paint:save.paints[i],ready:false};snd.ui('ok');if(dev==='t')tiltFor();rGarage()}
 function garageNav(dev,a,rep){const s=slots.find(q=>q?.dev===dev);if(!s){if((a==='ok'||a==='start')&&!rep)join(dev);else if(a==='back'&&!slots.some(Boolean))show(fromRace());return}
-  if(a==='ok'||a==='start'){if(!rep)ready(s,true)}else if(a==='back'){if(rep)return;snd.ui('back');if(s.ready)ready(s,false);else leave(s)}
+  // up and down walk through the rows; left and right change the one marked. Only Drive (or Start on a controller) starts the race.
+  const row=s.row||'car',go=r=>{s.row=r;snd.ui('mv');rGarage();$(`.slot[data-i="${s.slot}"] .cur`)?.scrollIntoView({block:'nearest'})};
+  if(a==='start'||a==='ok'){if(rep||s.ready)return;if(a==='start'||row==='go')ready(s,true);else if(row==='lot')openCars(s);else if(row==='tune')openShop(s);else go('go')}else if(a==='back'){if(rep)return;snd.ui('back');if(s.ready)ready(s,false);else leave(s)}
   else if(a==='tune'||a==='cars'){if(!rep&&!s.ready)a==='tune'?openShop(s):openCars(s)}
-  else if(!s.ready){if(a==='left'||a==='right')pickCar(s,a==='left'?-1:1);else pickPaint(s,(s.paint+(a==='up'?-1:1)+PAINTS.length)%PAINTS.length)}}
+  else if(!s.ready){const d=a==='left'?-1:a==='right'?1:0;
+    if(!d){const L=['car','paint','lot','go'],i=L.indexOf(row==='tune'?'lot':row)+(a==='up'?-1:1);if(L[i])go(L[i])}
+    else if(row==='paint')pickPaint(s,(s.paint+d+PAINTS.length)%PAINTS.length);else if(row==='car')pickCar(s,d);else if(row!=='go')go(d<0?'lot':'tune')}}
 function leave(s){slots[s.slot]=null;if(!slots.some(Boolean))show(fromRace());else rGarage()}
 const order=()=>groups(save.group).flatMap(g=>g[1]);
 function pickCar(s,d){const o=order();s.car=o[(o.indexOf(s.car)+d+o.length)%o.length];save.cars[s.slot]=s.car;persist();snd.ui('mv');rGarage()}
@@ -222,10 +226,10 @@ const fitted=i=>total(save.parts[CARS[i].id]),mkLine=i=>`${CARS[i].make} <i clas
 const rivalled=()=>stage!==null||save.mode==='race'&&save.rivals>0;
 function rGarage(){const c=COURSES[courseK()],need=rivals(courseK()).parts;$('#g-title').textContent=c.name;$('#g-sub').textContent=stage===null?MODES[save.mode][0]:`Stage ${stage+1}: top three`;
   $('#slots').innerHTML=slots.map((s,i)=>{if(!s)return`<button class="slot empty" data-i="${i}"><b>P${i+1}</b><span>${isTouch?'Press a button on a controller to join':'Press Space, Enter or a controller button to join'}</span></button>`;const k=CARS[s.car],p=PAINTS[s.paint];
-    return`<section class="slot ${s.ready?'rdy':''} ${shut(s.car)?'shut':''}" style="--p:${PCOL[i]}" data-i="${i}"><header><b>P${i+1}</b><input maxlength="10" value="${esc(save.names[i])}" placeholder="Your name" aria-label="Player ${i+1} name" autocapitalize="characters" autocomplete="off" spellcheck="false"><span>${devName(s.dev).replace('Controller','Pad')}</span><button class="x" data-a="leave" aria-label="Remove player ${i+1}">×</button></header>
-    <div class="stage"><button data-a="prev" aria-label="Previous car">←</button><canvas width="204" height="216"></canvas><button data-a="next" aria-label="Next car">→</button></div>
+    const at=r=>s.dev!=='t'&&!s.ready&&(s.row||'car')===r?' cur':'';return`<section class="slot ${s.ready?'rdy':''} ${shut(s.car)?'shut':''}" style="--p:${PCOL[i]}" data-i="${i}"><header><b>P${i+1}</b><input maxlength="10" value="${esc(save.names[i])}" placeholder="Your name" aria-label="Player ${i+1} name" autocapitalize="characters" autocomplete="off" spellcheck="false"><span>${devName(s.dev).replace('Controller','Pad')}</span><button class="x" data-a="leave" aria-label="Remove player ${i+1}">×</button></header>
+    <div class="stage${at('car')}"><button data-a="prev" aria-label="Previous car">←</button><canvas width="204" height="216"></canvas><button data-a="next" aria-label="Next car">→</button></div>
     <h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(s.car)}</span>${shut(s.car)?`<span class="warn lock">${shutText(s.car)}. You have ${pt(save.earned)}</span>`:rivalled()&&need>total(save.parts[k.id])+2?`<span class="warn">Rivals are tuned ${need}/${ALL}. Upgrade to keep up</span>`:''}<p>${k.note}</p><p class="dim">${k.dim.len} × ${k.dim.wid} × ${k.dim.hgt} mm</p><div class="bars">${bars(tuned(k,save.parts[k.id]))}</div>
-    <div class="chips">${PAINTS.map((q,j)=>`<button data-p="${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===s.paint}"></button>`).join('')}</div><div class="two"><button data-a="lot">All cars</button><button data-a="tune">Tune</button></div><button class="go" data-a="ready">${s.ready?'Ready':shut(s.car)?'Locked':'Drive'}</button></section>`}).join('');
+    <div class="chips${at('paint')}">${PAINTS.map((q,j)=>`<button data-p="${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===s.paint}"></button>`).join('')}</div><div class="two"><button class="${at('lot')}" data-a="lot">All cars</button><button class="${at('tune')}" data-a="tune">Tune</button></div><button class="go${at('go')}" data-a="ready">${s.ready?'Ready':shut(s.car)?'Locked':'Drive'}</button></section>`}).join('');
   for(const el of $$('.slot')){const i=+el.dataset.i,s=slots[i];if(!s){el.onclick=()=>{const used=slots.filter(Boolean).map(q=>q.dev),d=[...(isTouch?['t']:[]),'k1','k2',...pads().map(p=>'g'+p.index)].find(q=>!used.includes(q));if(d)join(d)};continue}
     const nm=el.querySelector('input');nm.onchange=()=>setName(i,nm.value,nm);
     for(const b of $$('[data-a]',el))b.onclick=()=>({lot:()=>!s.ready&&openCars(s),tune:()=>!s.ready&&openShop(s),leave:()=>leave(s),prev:()=>!s.ready&&pickCar(s,-1),next:()=>!s.ready&&pickCar(s,1),ready:()=>ready(s,!s.ready)})[b.dataset.a]();for(const b of $$('[data-p]',el))b.onclick=()=>!s.ready&&pickPaint(s,+b.dataset.p)}

@@ -85,4 +85,7 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 @media(max-width:350px){.poster .logo b{font-size:48px}.poster .logo h1{font-size:34px}.home,.home nav{gap:8px}.home nav button{padding:6px 10px;min-height:40px}.home nav .big{font-size:26px}.home .set{padding:6px;gap:6px}.set button{padding-inline-start:8px;gap:4px;min-height:38px}.set b{min-width:42px;padding:2px 6px}}
 /* full screen button beside Tilt and Pause, landscape only */
 #tfull{display:none;position:absolute;top:calc(8px + var(--t));right:calc(60px + var(--r));width:44px;padding:0;background:#f4f4eebf;box-shadow:none}#tfull svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2;pointer-events:none}#tfull .i,#tfull[aria-checked=true] .o{display:none}#tfull[aria-checked=true] .i{display:inline}
-@media (orientation:landscape){.canfull #tfull{display:block}.canfull #ttilt{right:calc(112px + var(--r))}}
+#ttilt svg{display:none;width:30px;height:30px;margin:auto;fill:none;stroke:currentColor;pointer-events:none}
+@media (orientation:landscape){.canfull #tfull{display:block}.canfull #ttilt{right:calc(112px + var(--r))}#ttilt{width:44px;padding:0}#ttilt span{display:none}#ttilt svg{display:block}}
+/* which row a controller or keyboard player is on in the garage */
+.slot .cur{outline:4px solid var(--yel);outline-offset:2px;border-radius:4px}.slot .stage.cur{outline-offset:-4px}

@@ -22,8 +22,7 @@ export const LINES={
 };
 // Bubbles belong to spectators at corners and never move. The line is picked while the corner is still out of sight, so it
 // is already up when the player arrives and can be read all the way through the bend.
-const NEAR=300,FAR=680,PAST=420,GAP=2.2,KEEP=5; // px along the road: where a bubble may go up, and how far behind it comes down; seconds of quiet after one; how long a reaction waits for a corner
-const RANK={jump:5,crash:4,great:4,wrong:4,fumble:3,passed:3,pass:3,good:2,nitro:2,chain:2,shallow:1,start:5};
+const NEAR=300,FAR=680,PAST=420,GAP=9,KEEP=9; // px along the road: where a bubble may go up, and how far behind it comes down; seconds of quiet after one; how long a remark waits for a corner
 // Lines come out of a shuffled bag, so none repeats until its whole list has been heard. The bags are kept between races and
 // visits, and a new bag starts with the lines heard longest ago.
 const BAG='touge-crowd';let bags={};try{const o=JSON.parse(localStorage.getItem(BAG));if(o&&typeof o==='object')bags=o}catch{}
@@ -31,43 +30,45 @@ export function pick(k,L){let b=bags[k];if(!b||b.n!==L.length||!Array.isArray(b.
   if(!b.left.length){const late=b.used.slice(-(L.length>>1));b.left=[...late,...L.map((_,i)=>i).filter(i=>!late.includes(i)).sort(()=>Math.random()-.5)];b.used=[]}
   const i=b.left.pop();b.used.push(i);try{localStorage.setItem(BAG,JSON.stringify(bags))}catch{}return L[i]||L[0]}
 const draw=k=>pick(k,LINES[k]);
-export const newTalk=()=>({say:null,quiet:0,want:'start',wantT:12,idle:0,last:-1,was:{}});
-// t: this player's talk state; place 1 = leading; spots: the hecklers' corners along the road
+export const newTalk=()=>({say:null,quiet:0,want:null,wantT:0,mood:null,moodT:0,age:0,last:-1,was:{}});
+// t: this player's talk state; place 1 = leading; spots: the hecklers' corners along the road.
+// The crowd only speaks up when this player's place changes. Now and then the remark is about what led up to it (a crash, a big slide).
+// Driving alone there is nobody to pass, so there only a crash or a great slide sets them off.
 export function heckle(t,c,place,field,spots,T,dt){
-  const w=t.was,want=(k,keep=KEEP)=>{if(!t.want||t.wantT<=0||(RANK[k]||0)>=(RANK[t.want]||0)){t.want=k;t.wantT=keep}};
-  t.idle=c.drift||c.air?0:t.idle+dt;t.wantT-=dt;
-  if(c.hit>.25&&!(w.hit>.25))want('crash');
-  if(c.air&&!w.air)want('jump',7);else if(c.nt>0&&!(w.nt>0))want('nitro');
-  if(c.pop&&c.pop!==w.pop){if(c.pop.v>=3000)want('great');else if(c.pop.v>=700)want('good');else if(c.pop.v)want('shallow');else if(c.pop.bad)want('fumble')}
-  if(place>w.place)want('passed');else if(place<w.place)want('pass');
-  if(c.wrong>1.2&&!(w.wrong>1.2))want('wrong');
-  if(c.chain>2&&!(w.chain>2))want('chain');
+  const w=t.was,feel=k=>{t.mood=k;t.moodT=4;if(field<2&&(k==='crash'||k==='great'))want(k)},want=k=>{t.want=k;t.wantT=KEEP};
+  t.wantT-=dt;t.moodT-=dt;t.age+=dt;
+  if(c.hit>.25&&!(w.hit>.25))feel('crash');
+  if(c.air&&!w.air)feel('jump');else if(c.nt>0&&!(w.nt>0))feel('nitro');
+  if(c.pop&&c.pop!==w.pop){if(c.pop.v>=3000)feel('great');else if(c.pop.v>=700)feel('good');else if(c.pop.v)feel('shallow');else if(c.pop.bad)feel('fumble')}
+  if(c.wrong>1.2&&!(w.wrong>1.2))feel('wrong');
+  if(c.chain>2&&!(w.chain>2))feel('chain');
+  if(t.age>5&&place!==w.place){const up=place<w.place,sky=T.c?.wet?'rain':T.c?.snow?'snow':T.c?.night?'night':'',r=Math.random();want(place===1?'lead':t.moodT>0&&r<.35?t.mood:!up&&sky&&r>.85?sky:!up&&place===field&&r<.6?'last':up?'pass':'passed')}
   Object.assign(w,{hit:c.hit,air:!!c.air,nt:c.nt,pop:c.pop,place,wrong:c.wrong,chain:c.chain});
   const ahead=q=>{let d=q.i-c.i;if(T.loop){d=((d%T.n)+T.n)%T.n;if(d>T.n/2)d-=T.n}return d*T.d};
   if(t.say){const y=t.say,d=ahead(y.spot);y.t+=dt;if(d<-PAST||d>FAR+300||c.done)y.end=(y.end||0)+dt;if(y.end>.3){t.say=null;t.quiet=GAP}return}
-  if((t.quiet-=dt)>0||c.done)return;
+  if((t.quiet-=dt)>0||c.done||!t.want||t.wantT<=0)return;
   let spot=null;for(const q of spots){const d=ahead(q);if(d>NEAR&&d<FAR&&q.i!==t.last){spot=q;break}}if(!spot)return;
-  let k=t.want&&t.wantT>0?t.want:null;
-  const sky=T.c?.wet?'rain':T.c?.snow?'snow':T.c?.night?'night':'';if(!k&&sky&&Math.random()<.25)k=sky;
-  if(!k)k=t.idle>5?'idle':field>1&&place===field&&Math.random()<.6?'last':field>1&&place===1&&Math.random()<.5?'lead':Math.random()<.5?'idle':'shallow';
-  t.want=null;t.last=spot.i;t.say={s:draw(k),k,t:0,spot}}
+  const k=t.want;t.want=null;t.last=spot.i;t.say={s:draw(k),k,t:0,spot}}
 export function wrapText(s,n){const o=[''];for(const w of s.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]+=(o.at(-1)?' ':'')+w}return o}
 // ---- emotes over the cars ----
 // The tC throws its own at whoever it has just passed. n: how many fingers; face: which face.
 export const EMOTES=[{n:1,s:'LATER!'},{n:2,s:''},{n:1,s:'BYE BYE'},{n:1,s:'隼'},{n:2,s:'TASTE IT!'},{n:1,s:'TOO SLOW'}];
-// Whoever is in front taunts the rest every few seconds: the tC in its own way, all others with a face.
+// Whoever takes the lead, and keeps it for a moment, taunts the rest once: the tC in its own way, all others with a face.
 export const TAUNTS={tc:[{n:1,s:'CATCH ME'},{n:2,s:'KEEP UP!'},{n:1,s:'NICE VIEW?'},{n:1,s:'隼'},{n:2,s:'YAWN'},{n:1,s:'STILL HERE'},{n:1,s:'READ THE PLATE'},{n:2,s:'BOTH OF YOU'},{n:1,s:'NUMBER ONE'},{n:1,s:'MISS ME?'}],
  all:['CATCH ME!','KEEP UP!','TOO EASY','NICE VIEW?','YAWN...','HURRY UP!','SEE YA!','ANY DAY NOW','EAT MY DUST','IS THIS THING ON?','LOST BACK THERE?','SEND A POSTCARD','CUTE CAR!','NEED A TOW?','WAKE ME UP','BRING SNACKS'].map(s=>({face:1,s}))};
 // the S2000's, for a pass on the run to the finish
 export const JUNIOR={joy:1,s:'Too soon, junior'};
-const SAY=2.6,SHOW=1.9,FIRST=2.5,EVERY=6.5,MORE=2.5; // seconds: on screen, before a new leader's first taunt, then between taunts, plus up to this much
+const SAY=2.6,SHOW=1.9,HELD=1.5,HUSH=4; // seconds: on screen; how long a lead must last before the taunt; quiet after any remark between cars
 const throwIt=(c,e,o)=>{c.emo={...e,...o,t:0};c.emoCd=2.6};
 // What a driver says on being passed: [English, Japanese]. It stays in one language for one to three lines, then switches.
 export const PASSED=[['So frustrating!','くやしい!'],['Not done yet!','まだまだ!'],['Oh no!','やばい!'],['Look out!','あぶない!'],['Amazing!','すごい!'],
  ["I'll give it my all!",'がんばるぞ!'],['Dang it!','しまった!'],['Seriously?!','まじか!'],['So fast!','はやい!'],['One more time!','もう一回!']];
 let tongue=Math.random()<.5?0:1,run=0;
 export function sayPassed(o){if(o.sayCd>0||!PASSED.length)return;if(run--<=0){tongue=1-tongue;run=Math.random()*3|0}const p=pick('gotpassed',PASSED);o.say={s:p[tongue],ja:tongue,t:0};o.sayCd=5}
-export function emotes(cars,dt,lead){
-  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>(c.emo.show||SHOW))c.emo=null;if(c!==lead)c.tauntT=FIRST;c.sayCd=Math.max(0,(c.sayCd||0)-dt);if(c.say&&(c.say.t+=dt)>SAY)c.say=null;const tc=c.spec.id==='ant10',s2=c.spec.id==='ap1';const was=c.behind||(c.behind=new Map());
-    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>(s2?8:34)&&was.get(o)){was.delete(o);if(o.done||g>420)continue;if(!c.done)sayPassed(o);if(s2){if(c.zone||c.done)throwIt(c,JUNIOR,{show:2.6,taunt:1})}else if(tc&&!c.done&&!c.emoCd)throwIt(c,pick('emote',EMOTES))}}}
-  if(lead&&cars.length>1&&!lead.done&&(lead.tauntT=(lead.tauntT??FIRST)-dt)<=0&&!lead.emoCd){const tc=lead.spec.id==='ant10';throwIt(lead,pick(tc?'tc':'all',tc?TAUNTS.tc:TAUNTS.all),{taunt:1});lead.tauntT=EVERY+Math.random()*MORE}}
+// cars.hush: quiet time shared by the whole field. One pass brings one remark: the tC and S2000 have their own, otherwise the car just passed speaks.
+export function emotes(cars,dt,lead){cars.hush=Math.max(0,(cars.hush??5)-dt); // the scramble off the line passes without comment
+  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>(c.emo.show||SHOW))c.emo=null;c.sayCd=Math.max(0,(c.sayCd||0)-dt);if(c.say&&(c.say.t+=dt)>SAY)c.say=null;const tc=c.spec.id==='ant10',s2=c.spec.id==='ap1';const was=c.behind||(c.behind=new Map());
+    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>(s2?8:34)&&was.get(o)){was.delete(o);if(o.done||g>420)continue;if(s2&&(c.zone||c.done)){throwIt(c,JUNIOR,{show:2.6,taunt:1});cars.hush=HUSH}else if(!c.done&&!cars.hush){if(tc){if(c.emoCd)continue;throwIt(c,pick('emote',EMOTES))}else sayPassed(o);cars.hush=HUSH}}}}
+  // a change of leader, once it has settled
+  if(!lead||cars.length<2||cars.hush)return;if(!cars.boss)cars.boss=lead;if(lead!==cars.next){cars.next=lead;cars.held=0}cars.held+=dt;
+  if(lead!==cars.boss&&cars.held>HELD&&!lead.done&&!lead.emoCd){cars.boss=lead;const tc=lead.spec.id==='ant10';throwIt(lead,pick(tc?'tc':'all',tc?TAUNTS.tc:TAUNTS.all),{taunt:1});cars.hush=HUSH}}

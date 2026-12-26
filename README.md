@@ -38,7 +38,7 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - The gold ghost replays the best run on the board, by time or in drift attack by score, in every mode except career.
 - Within the last stretch before the finish the S2000 catches a draft from the car ahead (`DRAFT` in `js/physics.js`) and has its own taunt for a pass there (`JUNIOR`).
 - Tilt steering is remembered per player name.
-- Whoever leads a race taunts the others every few seconds (`TAUNTS` in `js/crowd.js`).
+- Remarks follow places changing hands: the crowd comments when the player's place changes, a pass brings one remark between the cars, and a new leader taunts once (`TAUNTS`, `HUSH`, `GAP` in `js/crowd.js`).
 
 ## Deploy to Cloudflare
 
