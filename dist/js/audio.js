@@ -1,6 +1,6 @@
-// Everything you hear is made live: simulated engines (Firing Order, see engine/), synthesised tyres and impacts, and a small
-// eurobeat sequencer.
-import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';
+// Everything you hear is made live: simulated engines (Firing Order, see engine/), synthesised tyres and impacts, and the
+// songs in music.js.
+import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';
 let ac,master,mus,sfx,noiseBuf,voices=[],tm=null;export const vol={music:true,sfx:true};
 export function unlock(){if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
   const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({latencyHint:'interactive'})}catch{try{ac=new AC()}catch{return}}
@@ -25,8 +25,8 @@ function tyres(n){const sq=ac.createBufferSource();sq.buffer=noiseBuf;sq.loop=tr
 // spinning rear wheels in a slide.
 export function revs(c){const g=GEARS[c.gear]||GEARS[1],free=c.spd<30?Math.max(0,(c.rpm-.2)/.8):0;
   return Math.min(1.03,Math.max(Math.abs(c.vf)/g*.985,free,c.gas>.3&&c.gear===1&&c.spd>1?.42:0)+(c.drift&&c.gas>.5?.17*Math.min(1,Math.abs(c.slip)/.8):0))}
-function motor(s,n,q){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),sfx),ty=tyres(n);w.connect(out);
-  w.port.onmessage=e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;engines(now)};let gear=1,t0=-9,up=0;
+function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),sfx),ty=tyres(n);w.connect(out);
+  w.port.onmessage=solo?null:e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;engines(now)};let gear=1,t0=-9,up=0;
   return{q,set(c,on){const t=ac.currentTime;if(c.gear!==gear){up=c.gear>gear;gear=c.gear;t0=t;w.port.postMessage('shift')}
     const d=t-t0,gas=d<.13?(up?0:.7):c.done?0:c.gas; // lift for an upshift, blip for a downshift
     w.port.postMessage([revs(c),gas,on]);ty.set(c,on,t)},stop(){w.port.postMessage('end');w.port.onmessage=null;w.onprocessorerror=null;out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>{w.disconnect();out.disconnect()},150);ty.stop()}}}
@@ -36,7 +36,7 @@ function plain(s,n){const out=G(0,sfx),f=ac.createBiquadFilter();f.type='lowpass
     return{q:'',set(c,on){const t=ac.currentTime,b=(s.cyl===9?64:s.cyl===6?50:s.cyl===5?40:s.cyl===8?34:s.cyl===10?38:44)*(1+c.rpm*3.3);o1.frequency.setTargetAtTime(b,t,.02);o2.frequency.setTargetAtTime(b*(s.cyl===5||s.cyl===8?.75:.5),t,.02);o3.frequency.setTargetAtTime(b*2.01,t,.02);f.frequency.setTargetAtTime(380+c.rpm*2100+c.gas*900,t,.04);
         out.gain.setTargetAtTime(on?(.07+.09*c.gas+.05*c.rpm)/Math.sqrt(n):0,t,.05);ty.set(c,on,t);
         ts.frequency.setTargetAtTime(1800+c.boost*4200,t,.08);tg.gain.setTargetAtTime(on?c.boost*c.gas*s.turbo*.012/Math.sqrt(n):0,t,.08)},stop(){[o1,o2,o3,ts].forEach(x=>{try{x.stop()}catch{}});[out,tg].forEach(x=>x.disconnect());ty.stop()}}}
-export function engines(specs){now=specs;for(const v of voices)v.stop();voices=[];if(!ac)return;const n=Math.max(1,specs.length),q=quality(n);
+export function engines(specs){if(specs.length)revStop();now=specs;for(const v of voices)v.stop();voices=[];if(!ac)return;const n=Math.max(1,specs.length),q=quality(n);
   voices=specs.map(s=>{if(q)try{return motor(s,n,q)}catch{}return plain(s,n)})}
 export const engineSet=(i,c,on)=>ac&&voices[i]?.set(c,on);
 function burst(dur,freq,q,v,type='bandpass',sweep=0){if(!ac)return;const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;if(sweep)f.frequency.exponentialRampToValueAtTime(sweep,ac.currentTime+dur);const g=G(v,sfx);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);s.connect(f);f.connect(g);s.start(0,Math.random());s.stop(ac.currentTime+dur)}
@@ -45,16 +45,23 @@ export const nos=()=>{burst(1.3,1400,1.2,.42,'bandpass',5200);burst(.18,300,1,.5
 export const blow=p=>voices[0]?.q||burst(.28,3200,2,.16*p,'bandpass',900);
 export function beep(f,d=.12,v=.22,type='square'){if(!ac)return;const o=ac.createOscillator();o.type=type;o.frequency.value=f;const g=G(v,sfx);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);o.start();o.stop(ac.currentTime+d)}
 export const ui=k=>k==='ok'?(beep(880,.07,.12),setTimeout(()=>beep(1320,.1,.12),60)):k==='back'?beep(440,.1,.1):beep(660,.04,.07);
-// ---- music: 152 bpm, Am-F-G-Em with an original lead ----
-const hz=n=>440*2**((n-69)/12);
-const CH=[[57,60,64],[53,57,60],[55,59,62],[52,55,59],[57,60,64],[53,57,60],[55,59,62],[56,59,64]],ROOT=[33,29,31,28,33,29,31,28];
-const LEAD=['a4..c5.b4.a4.g4a4..','c5..a4.f4.a4.c5d5..','b4..d5.b4.g4.b4d5..','e5..b4.g4.e4.g4b4..','a4..e5.d5.c5.b4a4..','f5..e5.c5.a4.c5f5..','g5..f5.d5.b4.d5g5..','e5..g#4.b4.e5.d5b4..'].map(s=>{const o=[];for(const m of s.match(/[a-g]#?\d|\./g))o.push(m==='.'?0:12*(+m.at(-1)+1)+{c:0,d:2,e:4,f:5,g:7,a:9,b:11}[m[0]]+(m[1]==='#'?1:0));while(o.length<16)o.push(0);return o.slice(0,16)});
-function startMusic(){let st=0,next=ac.currentTime+.1;const S=60/152/4;const note=(f,t,d,v,type,fc)=>{const o=ac.createOscillator(),g=ac.createGain(),l=ac.createBiquadFilter();o.type=type;o.frequency.value=f;l.type='lowpass';l.frequency.value=fc;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(l);l.connect(g);g.connect(mus);o.start(t);o.stop(t+d)};
-  const hit=(t,d,v,fc,type)=>{const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;f.type=type;f.frequency.value=fc;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(g);g.connect(mus);s.start(t,Math.random());s.stop(t+d)};
-  tm=setInterval(()=>{if(!vol.music||ac.state!=='running'||document.hidden){next=ac.currentTime+.1;return}while(next<ac.currentTime+.2){const b=(st>>4)%8,q=st%16,sec=(st>>7)%4,t=next;
-    if(q%4===0&&sec){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(.8,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(mus);o.start(t);o.stop(t+.17)}
-    if(q%4===2)hit(t,.05,.28,8000,'highpass');if(q%8===4&&sec)hit(t,.14,.4,1800,'bandpass');
-    note(hz(ROOT[b]+(q%4===2||q%4===3?12:0)),t,S*1.1,.34,'sawtooth',620);
-    if(q%4===2||q===7||q===15)for(const n of CH[b])note(hz(n+12),t,S*1.7,.075,'sawtooth',2600);
-    if(sec!==1){const l=LEAD[b][q];if(l){note(hz(l+12),t,S*2.6,.13,'square',3400);note(hz(l+12)*1.006,t,S*2.6,.09,'sawtooth',3000)}}else note(hz(CH[b][q%3]+24),t,S*1.2,.05,'square',4000);
-    st++;next+=S}},60)}
+// ---- music: the songs are in music.js, played in a shuffled order that only repeats once all have been heard ----
+let queue=[],on=null;
+function pick(){if(!queue.length){queue=SONGS.map((_,i)=>i);for(let i=queue.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]]}if(on&&SONGS[queue[0]]===on.song)queue.push(queue.shift())}return SONGS[queue.shift()]}
+let next=0,title=null;
+export function nextSong(){title=pick();if(ac){on?.stop();on=player(ac,mus,title);next=ac.currentTime+.15}return title}
+export const song=()=>on?.song||title;
+function startMusic(){if(!on){title??=pick();on=player(ac,mus,title);next=ac.currentTime+.1}
+  tm=setInterval(()=>{if(!vol.music||ac.state!=='running'||document.hidden){next=Math.max(next,ac.currentTime+.1);return}if(next<ac.currentTime)next=ac.currentTime+.05;
+    while(next<ac.currentTime+.2){if(!on.step(next)){nextSong();break}next+=on.len}},60)}
+// ---- a rev of the engine, to hear a car while choosing it ----
+// Two blips, the second to the redline, then it settles and fades. The music steps back meanwhile.
+const REV=[[0,.2],[.28,.2],[.55,.72],[.8,.62],[1.12,.3],[1.3,.32],[1.75,1],[2.05,.97],[2.75,.3],[3.3,.2]],revAt=t=>{for(let i=1;i<REV.length;i++)if(t<REV[i][0]){const[a,x]=REV[i-1],[b,y]=REV[i];return[x+(y-x)*(t-a)/(b-a),y>=x&&y>.4?1:0]}return[.2,0]};
+let show=null,wait=0,want=null;
+export function revStop(){want=null;clearTimeout(wait);if(show){clearInterval(show.tm);show.v.stop();show=null;if(ac)mus.gain.setTargetAtTime(vol.music?.26:0,ac.currentTime,.3)}}
+export function rev(spec){revStop();if(!ac||!vol.sfx)return;want=spec;
+  wait=setTimeout(()=>{if(ready&&ready!==true){ready.then(()=>{if(want===spec)rev(spec)});return}
+    const q=quality(1);let v=null;if(q)try{v=motor(spec,1.6,q,true)}catch{}v??=plain(spec,1.6);const t0=ac.currentTime,c={gear:1,vf:0,spd:0,slip:0,drift:false,done:0,rpm:.2,gas:0,boost:0};
+    mus.gain.setTargetAtTime(vol.music?.09:0,t0,.08);const me=show={v,tm:0};
+    me.tm=setInterval(()=>{const t=ac.currentTime-t0,[r,g]=revAt(t);c.rpm=r;c.gas=g;c.boost+=(g-c.boost)*.12;if(t>3.4){revStop();return}v.set(c,t<3.1&&!!vol.sfx)},25)},140)} // stepping quickly through the cars waits for the one you stop on
+export const revving=()=>show?show.v.q||'plain':'';

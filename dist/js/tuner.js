@@ -19,6 +19,11 @@ export const PARTS={
 // The last upgrade: only for a car with every other part at the top level.
 export const NITRO={name:'Nitrous',jp:'ニトロ',info:'A burst of boost on a button. Fire it into the inside of a bend to hop the rail and cut the corner. Sliding refills it.',cost:[30000,45000,60000]};
 export const UPGRADES={...PARTS,nitro:NITRO};
+// Faster cars cost more to tune, most of all at the top levels, and their best parts only go on sale as the career moves on.
+// Price factor for part levels 1, 2, 3, and the career stages that must be cleared first; one row per speed level.
+const DEAR=[[1,1,1],[1.1,1.3,1.5],[1.3,1.6,2.2],[1.5,2.2,3]],GATE=[[0,0,0],[0,0,6],[0,5,9],[0,7,11]],NOSX=[1,1.25,1.6,2];
+export const costOf=(c,id,n)=>{const l=levelOf(c);return n>=MAX?undefined:Math.round(UPGRADES[id].cost[n]*(id==='nitro'?NOSX[l]:DEAR[l][n])/500)*500};
+export const gateOf=(c,id,n)=>n>=MAX?0:GATE[levelOf(c)][id==='nitro'?2:n];
 const lv=(o,k)=>Math.max(0,Math.min(MAX,o?.[k]|0));
 // A car with its upgrades fitted. Returns the stock car itself when nothing is.
 export function tuned(c,o){const e=lv(o,'engine'),g=lv(o,'gear'),t=lv(o,'tyres'),a=lv(o,'angle'),w=lv(o,'weight');if(!(e+g+t+a+w))return c;
