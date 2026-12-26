@@ -54,7 +54,7 @@ export function heckle(t,c,place,field,spots,T,dt){
 export function wrapText(s,n){const o=[''];for(const w of s.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]+=(o.at(-1)?' ':'')+w}return o}
 // ---- emotes over the cars ----
 // The tC throws its own at whoever it has just passed. n: how many fingers; face: which face.
-export const EMOTES=[{n:1,s:'LATER!'},{n:2,s:''},{n:1,s:'BYE BYE'},{n:1,s:'隼'},{n:2,s:'EAT IT'},{n:1,s:'TOO SLOW'}];
+export const EMOTES=[{n:1,s:'LATER!'},{n:2,s:''},{n:1,s:'BYE BYE'},{n:1,s:'隼'},{n:2,s:'TASTE IT!'},{n:1,s:'TOO SLOW'}];
 // Whoever is in front taunts the rest every few seconds: the tC in its own way, all others with a face.
 export const TAUNTS={tc:[{n:1,s:'CATCH ME'},{n:2,s:'KEEP UP!'},{n:1,s:'NICE VIEW?'},{n:1,s:'隼'},{n:2,s:'YAWN'},{n:1,s:'STILL HERE'},{n:1,s:'READ THE PLATE'},{n:2,s:'BOTH OF YOU'},{n:1,s:'NUMBER ONE'},{n:1,s:'MISS ME?'}],
  all:['CATCH ME!','KEEP UP!','TOO EASY','NICE VIEW?','YAWN...','HURRY UP!','SEE YA!','ANY DAY NOW','EAT MY DUST','IS THIS THING ON?','LOST BACK THERE?','SEND A POSTCARD','CUTE CAR!','NEED A TOW?','WAKE ME UP','BRING SNACKS'].map(s=>({face:1,s}))};
