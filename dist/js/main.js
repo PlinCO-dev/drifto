@@ -180,10 +180,15 @@ $('#k-back').onclick=()=>{snd.ui('back');show('title')};
 function careerPay(){const k=R.stage,id=COURSES[k].id,was=save.career[id]||9,place=Math.min(9,...R.humans.filter(h=>h.car.done).map(h=>h.car.place));R.place=place;R.prize=0;R.opened=false;if(place>PASS_PLACE)return;
   const full=prize(k,place),had=was<=PASS_PLACE?prize(k,was):0;R.prize=place<was?full-had:Math.round(full/4);const n=cleared();if(place<was)save.career[id]=place;R.opened=cleared()>n;save.pts+=R.prize;if(R.opened)save.stage=Math.min(k+1,COURSES.length-1)}
 // ---- save data ----
-function rSave(){const cars=Object.keys(save.parts).length;$('#v-info').textContent=`Progress saves by itself in this browser after every race, purchase and change of settings. Now: ${cleared()} career stages, ${pt(save.pts)} drift points, ${cars} upgraded car${cars===1?'':'s'}.`}
-$('#v-copy').onclick=async()=>{const t=sv.pack(save,rec.dump());try{await navigator.clipboard.writeText(t);note('Save code copied')}catch{const e=$('#v-code');e.value=t;e.focus();e.select();note('Copy the code from the box')}};
-let sure=-1e9;$('#v-load').onclick=()=>{const o=sv.unpack($('#v-code').value);if(!o){note('That is not a complete save code');return}
-  if(performance.now()-sure>6000){sure=performance.now();note('This replaces the progress in this browser. Press again to load');return}
+function rSave(){const cars=Object.keys(save.parts).length;$('#v-info').textContent=`Progress saves by itself in this browser after every race, purchase and change of settings. Now: ${cleared()} career stages, ${pt(save.pts)} drift points, ${cars} upgraded car${cars===1?'':'s'}.`;makeCode()}
+// the code is made as the screen opens: browsers only allow copying straight from the tap
+let code='';const makeCode=()=>{code='';return sv.pack(save,rec.dump()).then(t=>code=t)};
+$('#v-copy').onclick=async()=>{const t=code||await makeCode();try{await navigator.clipboard.writeText(t);note(`Save code copied, ${pt(t.length)} characters`)}catch{const e=$('#v-code');e.value=t;e.focus();e.select();note('Copy the code from the box')}};
+$('#v-paste').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{note('This browser does not allow that. Hold a finger on the box and choose Paste');return}$('#v-code').value=t;sure=-1e9;loadCode()};
+const WHY={empty:()=>'Paste a save code first',none:()=>'That is not a save code. A code starts with DRIFTO',cut:o=>o.of?`The code was cut short: ${pt(o.got)} of ${pt(o.of)} characters arrived. Copy it again`:'The code was cut short. Copy it again',bad:()=>'Some of the code was changed on the way. Copy it again'};
+let sure=-1e9;$('#v-code').oninput=()=>sure=-1e9;$('#v-load').onclick=()=>loadCode();
+async function loadCode(){const o=await sv.unpack($('#v-code').value);if(o.why){sure=-1e9;note(WHY[o.why](o));return}
+  if(performance.now()-sure>6000){sure=performance.now();note('This replaces the progress in this browser. To confirm, press Load this code');return}
   sure=-1e9;for(const k of Object.keys(save))delete save[k];Object.assign(save,o.save);tiltFor();rec.merge(o.records);persist();wantFull=save.full;snd.vol.music=save.music;snd.vol.sfx=save.sfx;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();$('#v-code').value='';show('title');note('Save loaded')};
 $('#v-back').onclick=()=>{snd.ui('back');show('title')};
 // course + mode

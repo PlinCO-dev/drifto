@@ -14,7 +14,8 @@ const first=(by,...L)=>L.filter(Boolean).sort(better[by])[0]||null;
 export const top=course=>first('score',board.all?.[course]?.[0],mine[course]?.[0]);
 export const fastest=course=>first('ms',board.times?.[course]?.[0],fast[course]?.[0]);
 // for a save code
-export const dump=()=>({...mine,_fast:fast,_tot:tot});
+const lean=o=>Object.fromEntries(Object.entries(o).map(([k,L])=>[k,L.map(({at,...r})=>r)])); // dates are left out to keep the code short
+export const dump=()=>({...lean(mine),_fast:lean(fast),_tot:tot});
 // records that came with a save code: checked, then merged into this device's list
 export function merge(o){o=obj(o);const rows=L=>Array.isArray(L)?L.slice(0,TOP):[],base=r=>{const n=cleanName(r?.name);return n&&nameOk(n)?{name:n,car:CARS.some(k=>k.id===r.car)?r.car:'',at:+r.at||0}:null};
   for(const c of COURSES){for(const r of rows(o[c.id])){const b=base(r);if(b&&Number.isInteger(r.score)&&r.score>0&&r.score<1e8)put(mine[c.id]??=[],{...b,score:r.score},'score')}for(const r of rows(obj(o._fast)[c.id])){const b=base(r);if(b&&Number.isInteger(r.ms)&&timeOk(r.ms/1000))put(fast[c.id]??=[],{...b,ms:r.ms},'ms')}}

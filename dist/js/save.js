@@ -3,7 +3,7 @@
 import {CARS,COURSES,PAINTS} from './data.js';
 import {PARTS,NITRO,MAX,ALL,total} from './tuner.js';
 import {cleanName,nameOk} from './rules.js';
-export const KEY='touge-drift-1';const BAK=KEY+'-backup',CODE='DRIFTO1.';
+export const KEY='touge-drift-1';const BAK=KEY+'-backup';
 export const fresh=()=>({v:3,mode:'race',course:0,tier:1,rivals:3,stage:0,music:true,sfx:true,talk:true,ghost:true,autoGas:true,tilt:false,tilts:{},full:true,tcs:1,cars:[0,3,7,8],paints:[0,1,2,3],names:['','','',''],group:'make',best:{},pts:0,earned:0,parts:{},career:{},at:0});
 const int=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,Math.floor(v))):d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 export function clean(o){const f=fresh(),s=fresh();o=obj(o);
@@ -23,6 +23,21 @@ export const raw=get(KEY)||get(BAK);
 export function store(s){s.at=Date.now();const t=JSON.stringify(s);try{localStorage.setItem(KEY,t);localStorage.setItem(BAK,t);return true}catch{return false}}
 // ask the browser not to clear the save when it runs short of space
 export const keepSafe=()=>navigator.storage?.persist?.().catch(()=>{});
-// a save as text, to move it to another phone or browser
-export const pack=(s,records)=>CODE+btoa(JSON.stringify({save:s,records}));
-export function unpack(t){t=String(t).replace(/\s+/g,'');if(!t.startsWith(CODE))return null;try{const o=JSON.parse(atob(t.slice(CODE.length)));return o&&o.save?{save:clean(o.save),records:obj(o.records)}:null}catch{return null}}
+// A save as text, to move it to another phone or browser: DRIFTO2.<length>.<checksum>.<data>. It is squeezed small, because phone
+// clipboards and keyboards cut long text short, and uses only letters, digits, - and _, which chat apps leave alone.
+// The older DRIFTO1 codes still load.
+const pipe=async(b,S)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(S)).arrayBuffer());
+const sum=t=>{let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return(h>>>0).toString(36)};
+const bytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+export async function pack(s,records){const o={save:s,records};let b=new TextEncoder().encode(JSON.stringify(o)),z='p';try{b=await pipe(b,new CompressionStream('deflate'));z='z'}catch{} // old browsers: not squeezed
+  let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));t=z+btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');return`DRIFTO2.${t.length}.${sum(t)}.${t}`}
+// Finds a code anywhere in the text, whatever was pasted around it, and even if it was pasted twice.
+// Returns {save,records}, or {why:'empty'|'none'|'cut'|'bad',got,of}.
+export async function unpack(t){t=String(t).replace(/[^\w.+/=-]+/g,'');if(!t)return{why:'empty'};let fail={why:'none'};
+  for(const p of t.split(/(?=DRIFTO[12]\.)/i)){let o=null;const m=/^DRIFTO2\.(\d+)\.([a-z0-9]+)\.([\w-]*)/i.exec(p);
+    try{if(m){const n=+m[1],d=m[3].slice(0,n);if(d.length<n){fail={why:'cut',got:d.length,of:n};continue}if(sum(d)!==m[2].toLowerCase()){fail={why:'bad'};continue}
+        let b=bytes(d.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(d[0]==='z')b=await pipe(b,new DecompressionStream('deflate'));o=JSON.parse(new TextDecoder().decode(b))}
+      else if(/^DRIFTO2/i.test(p))fail={why:'cut'};
+      else if(/^DRIFTO1\./i.test(p)){fail={why:'cut'};o=JSON.parse(atob(/^[A-Za-z0-9+/]*={0,2}/.exec(p.slice(8))[0]))}}catch{fail={why:m?'bad':'cut'}}
+    if(o&&typeof o==='object'&&o.save)return{save:clean(o.save),records:obj(o.records)}}
+  return fail}
