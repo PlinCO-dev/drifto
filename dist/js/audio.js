@@ -46,6 +46,8 @@ export const thud=p=>{burst(.22,240,1,.9*p+.1,'lowpass');burst(.12,2600,3,.3*p)}
 export const nos=()=>{burst(1.3,1400,1.2,.42,'bandpass',5200);burst(.18,300,1,.5,'lowpass')};
 export const blow=p=>voices[0]?.q||burst(.28,3200,2,.16*p,'bandpass',900);
 export function beep(f,d=.12,v=.22,type='square'){if(!ac)return;const o=ac.createOscillator();o.type=type;o.frequency.value=f;const g=G(v,sfx);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);o.start();o.stop(ac.currentTime+d)}
+// prize-giving
+export function fanfare(){[[523,0,.16],[523,.18,.1],[523,.3,.1],[698,.42,.4],[880,.42,.4],[784,.86,.16],[880,1.04,.16],[1047,1.22,1.1],[1319,1.22,1.1],[698,1.22,1.1]].forEach(([f,t,d])=>setTimeout(()=>{beep(f,d,.12,'triangle');beep(f,d*.8,.035,'sawtooth')},t*1000))}
 export const ui=k=>k==='ok'?(beep(880,.07,.12),setTimeout(()=>beep(1320,.1,.12),60)):k==='back'?beep(440,.1,.1):beep(660,.04,.07);
 // ---- music: the songs are in music.js, played in a shuffled order that only repeats once all have been heard ----
 // Races draw from the songs for that course level, the menus from all of them.

@@ -66,3 +66,11 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - `js/tint.js` mixes the light-to-dark ramp for each paint colour.
 
 The font is DotGothic16 (SIL Open Font License, `assets/font/OFL.txt`). Cars are identified by chassis code; this project is not affiliated with any manufacturer. Several courses take their character from the roads of Initial D; the layouts are original and the project is not affiliated with it.
+
+## Liveries
+
+`js/liveries.js` holds every design as a small function from a point on the body to a colour. `js/assets.js` works out where on the
+car each painted pixel sits, using the body shapes in `js/shapes.js`, so no extra artwork is needed. After changing a car in
+`tools/cars.mjs`, run `node tools/genassets.mjs <car>` and then `node tools/shapes.mjs`.
+
+With TCS off the whole field drives in door-to-door mode (`c.door` in `js/physics.js`); `test/door.mjs` measures it.

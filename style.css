@@ -90,3 +90,15 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 @media (orientation:landscape){.canfull #tfull{display:block}.canfull #ttilt{right:calc(112px + var(--r))}#ttilt{width:44px;padding:0}#ttilt span{display:none}#ttilt svg{display:block}}
 /* which row a controller or keyboard player is on in the garage */
 .slot .cur{outline:4px solid var(--yel);outline-offset:2px;border-radius:4px}.slot .stage.cur{outline-offset:-4px}
+
+/* livery shop */
+#h-chips{margin-top:4px}#h-tabs button{min-height:40px;padding:4px 14px}.livs{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}#parts.livs .shutn{grid-column:1/-1;background:var(--deep);border-radius:8px;padding:10px 14px}
+.part.liv{grid-template-columns:104px minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:0 12px;padding:8px 12px 8px 8px;min-height:104px;align-items:start}.liv canvas{grid-column:1;grid-row:1/4;width:104px;height:88px;object-fit:cover;image-rendering:pixelated;background:#41434f;border-radius:4px;align-self:center}
+.part.liv b{grid-column:2;grid-row:1;font-size:20px}.part.liv em{grid-column:3;grid-row:1;font-size:20px;white-space:nowrap}.part.liv .inf{grid-column:2/4;grid-row:2;display:block}.part.liv .fx{grid-column:2/4;grid-row:3}.part.liv.me{background:var(--yel)}.part.liv.try{box-shadow:0 0 0 4px var(--red),0 4px 0 #0009}.part.liv.gold{background:linear-gradient(105deg,#e8b020,#fff0a8 38%,#e8b020 60%,#c8860e)}.part.liv.gold .fx{color:#7a1810}.part.liv.gold.far{filter:saturate(.45)}
+#k-gold{color:var(--yel)}#k-info,#k-gold{max-width:1240px;width:100%;margin-inline:auto}
+/* prize-giving */
+#trophy{display:flex;align-items:flex-end;justify-content:center;background:#0b1030}#y-cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}#trophy .sign{position:relative;width:min(620px,100%);gap:10px;padding:16px 22px}
+@media(orientation:landscape){#trophy{justify-content:flex-end;align-items:center}#trophy .sign{width:min(460px,42vw)}}
+@media(max-height:560px){#trophy .sign{width:min(330px,44vw);padding:14px 16px}#trophy .sign button{font-size:20px;padding:6px 14px}}
+@media(max-width:640px){.livs{grid-template-columns:minmax(0,1fr)}#shop .bar{flex-wrap:wrap}}
+@media(max-height:400px) and (min-width:600px){.poster .logo b{font-size:46px}.poster .logo h1{font-size:34px}.poster{gap:8px}.home{gap:8px}}

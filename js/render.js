@@ -1,6 +1,6 @@
-import {tandemBonus,nosMax} from './physics.js';
+import {tandemBonus,nosMax,beside} from './physics.js';
 import {wrapText} from './crowd.js';
-import {A,ATLAS,carSheet,drawCar,text,CELL} from './assets.js';
+import {A,ATLAS,carSheet,drawCar,glint,text,CELL} from './assets.js';
 import {N64,N16,N32,nz,hash} from './track.js';import {mk} from './canvas.js';
 export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870'];
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
@@ -27,7 +27,7 @@ export function drawWorld(v,R,alpha){
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
-  for(const k of order){if(!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.id,k.paint),k.a+k.w*alpha,x,y);
+  for(const k of order){if(!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.id,k.paint),k.a+k.w*alpha,x,y);if(k.paint.endsWith('|gold'))glint(g,x,y,R.reduced?.2:R.time);
     if(k.brake>.1||k.hb){const ca=Math.cos(k.a),sa=Math.sin(k.a);g.globalCompositeOperation='lighter';const re=k.spec.hl-3,tw=k.spec.hwid-4;for(const s of[-tw,tw]){const X=Math.round(x-ca*re-sa*s),Y=Math.round(y-sa*re+ca*s-7);g.fillStyle='#a01410';g.fillRect(X-2,Y-1,5,3);g.fillStyle='#ff5030';g.fillRect(X-1,Y,3,1)}g.globalCompositeOperation='source-over'}}
   parts(false);
   // start / finish gantries stand over the cars
@@ -73,7 +73,7 @@ export function hud(g,v,R,p,ins){
     if(c.spot&&!c.done&&!c.air&&R.state==='run')text(g,c.nt?'STEER IN!':'NITRO = JUMP',c.x-v.cx,c.y-v.cy+34,{al:.5,col:'#6cd8ff'})}
   if(c.draft&&!c.done)text(g,'DRAFT!',c.x-v.cx,c.y-v.cy+34,{al:.5,col:Math.floor(R.time*8)&1?'#6cf08a':'#fff'});
   // drift
-  const cxm=w/2,dy=Tp+(small&&!touchy?36:small?40:4);if(c.combo>40){text(g,Math.round(c.combo),cxm,dy,{s:2,al:.5,col:c.mult>=3?'#ff7a3a':c.mult>1.4?'#ffd21e':'#fff'});text(g,(c.tan?(c.chain>2?'CHAIN '+c.chain+' ':'TANDEM '):'')+'x'+(c.mult*tandemBonus(c)).toFixed(1),cxm,dy+32,{al:.5,col:c.tan?'#6cf08a':'#fff'});const a=Math.min(1,Math.abs(c.slip)/1.1);g.fillStyle='#0a0e1c';g.fillRect(cxm-31,dy+50,62,5);g.fillStyle='#ff5a30';g.fillRect(cxm-30,dy+51,Math.round(60*a),3)}
+  const cxm=w/2,dy=Tp+(small&&!touchy?36:small?40:4);if(c.combo>40){text(g,Math.round(c.combo),cxm,dy,{s:2,al:.5,col:c.mult>=3?'#ff7a3a':c.mult>1.4?'#ffd21e':'#fff'});text(g,(beside(c)?'DOOR TO DOOR ':c.tan?(c.chain>2?'CHAIN '+c.chain+' ':'TANDEM '):'')+'x'+(c.mult*tandemBonus(c)).toFixed(1),cxm,dy+32,{al:.5,col:c.tan?'#6cf08a':'#fff'});const a=Math.min(1,Math.abs(c.slip)/1.1);g.fillStyle='#0a0e1c';g.fillRect(cxm-31,dy+50,62,5);g.fillStyle='#ff5a30';g.fillRect(cxm-30,dy+51,Math.round(60*a),3)}
   else if(c.pop){const u=c.pop;if(u.jp&&!R.noJp)text(g,u.jp,cxm,dy,{s:2,al:.5,col:'#ffd21e'});if(u.txt)text(g,u.txt,cxm,dy+(u.jp?33:0),{al:.5,s:u.bad?2:1,col:u.bad?'#ff5040':'#fff'});if(u.v)text(g,'+'+u.v,cxm,dy+(u.jp?50:0),{al:.5})}
   if(c.score||R.mode==='drift')text(g,Math.round(c.score)+' pt',Rr-pb,Tp+(R.best&&!small?34:17),{al:1,col:'#ff9a5a'});
   if(R.mode==='time'){if(R.quick&&!small)text(g,`FASTEST ${fmt(R.quick.ms/1000)} ${R.quick.name}`,Rr-pb,Tp+(R.best?51:34),{al:1,col:'#a8c8ff'})}else if(R.top&&!small){const b=c.score>R.top.score;text(g,b?'NEW DRIFT RECORD':`RECORD ${R.top.score} ${R.top.name}`,Rr-pb,Tp+(R.best?51:34),{al:1,col:b?'#ffd21e':'#a8c8ff'})}
