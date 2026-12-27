@@ -2,6 +2,7 @@ import {tilt} from './tilt.js';
 // Devices: k1 (WASD), k2 (arrows), g0..g3 (gamepads), t (touch). Each one can be a player.
 const keys=new Set(),cl=(v,a=-1,b=1)=>v<a?a:v>b?b:v;
 export const touch={steer:0,gas:0,hb:false,nos:false,autoGas:true};
+export const isMobile=matchMedia('(pointer:coarse)').matches; // phones and tablets: one player
 export const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
 let onNav=()=>{};export const setNav=f=>onNav=f;
 export let padsBlocked=false;

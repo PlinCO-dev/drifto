@@ -17,7 +17,7 @@ Open the printed address. Phones on the same Wi-Fi can use the second one. Any s
 | Nitrous | Y | E | . | Bottle button |
 | Pause | Start | Esc | P | Ⅱ |
 
-Up to four players on one screen: in the garage, each controller or keyboard half that presses its confirm button gets a card.
+Up to four players on one screen on a computer (phones and tablets are single player for now): in the garage, each controller or keyboard half that presses its confirm button gets a card.
 
 **Full screen** is on by default and starts with the first tap, click or key, because browsers do not allow it sooner. iPhone browsers do not offer it to web pages; adding the game to the Home Screen does the same.
 
@@ -56,6 +56,7 @@ Up to four players on one screen: in the garage, each controller or keyboard hal
 - `js/physics.js` drift model, stability gyro and lane assist, scoring, computer drivers. Runs at a fixed 120 Hz, no DOM. `KICK` is the extra angle the handbrake gives. `SLICK`, `SLIDE`, `HOOK` and `RATE` at the top set how the slide feels and `HELP` how much the slide stability aids help a player with traction control off; `TRACK` is how much the car follows the road by itself in each mode, `CARVE` the extra turn it gives for the player's own steering and `GUARD` the help near the rails; `TCS` holds the rest of the Balanced and Aggressive modes (`node test/tcs.mjs` drives all three); `drive()` runs the rivals as a drift train, with `GAP` setting how closely they follow and `HOLD` how much pace a car gives up before it unhooks. `ai.tie` is the pull of the chain, near nothing on straights and full in sweepers and hairpins; Rivals never drive below their own pace for another car: they pick a free lane (`LOOK`, `CLEAR`), settle level with the car they follow (`SIDE`, `LEVEL`) and push to keep up with the leader (`CHASE`, `KEEP`) (`node test/side.mjs`); `AWAY` and `PUNCH` spread the field out at the start (`node test/start.mjs`) and `BUMP` is the speed a bump costs. `PASS` is the extra pace a rival needs before it pulls out to overtake, mid-slide included, and `CATCH` the most that a car far behind is helped.
 - `js/dims.js` holds each car's real size in mm; sprites, collisions, skid marks and lights all follow it. Sizes are measured against the AE86: `SPREAD` sets how much of the real difference shows (0 = all AE86-sized, 1 = strictly to scale) and `WIDE` the stance; rerun `node tools/genassets.mjs cars` after changing either.
 - `js/camera.js` look-ahead camera that leans slightly toward a sliding chain (`FOCUS`); `test/camera.mjs` checks it.
+- `test/pass.mjs` counts passes between rivals and how many happen mid-slide.
 - `test/partner.mjs` measures how well a rival stays linked to a human player.
 - `test/tandem.mjs` measures how much of the field drifts linked in one chain and fails if it drops.
 - `js/track.js`, `js/world.js` centreline to terrain fields, then painted per pixel into 512 px chunks.

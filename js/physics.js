@@ -160,7 +160,7 @@ export const beside=c=>!!(c.pair&&c.drift&&c.pair.drift&&c.slip*c.pair.slip>0&&M
 // it has more pace to give, pulling out to go by. Nobody waits. A player can be any link: leading, in the middle or last.
 // agg: 0 polite .. 1 rough. Rough drivers pass anyone sooner, close the door, run door to door and lean on you.
 export const makeAI=(skill,seed,agg=0)=>({skill,agg,lean:0,off:((seed*37)%11/5-1)*.35,t:seed*1.7,hb:0,stuck:0});
-const FOLLOW=2.4,PACE=.92,TIGHT=.18,REACH=560,GAP=104,TUCK=12,HOLD=.11,PASS=.05,REST=2.5,GOBY=42,WIDE=.6,SIDE=52,LEVEL=8,LOOK=230,CLEAR=56,CHASE=600,KEEP=.05,HOLDL=1.4,HOLDD=1.5; // GAP: centre to centre along the road, a little more in tight bends; TUCK: how far inside the car ahead; HOLD: extra pace a car gives up to stay in line; PASS: extra pace it needs before it pulls out, REST: seconds before it tries again; SIDE: how far off the middle each half of a side-by-side slide runs, LEVEL: how far back the following car settles, LOOK, CLEAR: how far ahead and how wide a lane has to be free, CHASE, KEEP: how hard a car that is behind pushes to keep up, HOLDL, HOLDD: how firmly a sliding car holds that lane
+const FOLLOW=2.4,PACE=.92,TIGHT=.18,REACH=560,GAP=104,TUCK=12,HOLD=.11,PASS=.05,REST=2.5,GOBY=42,WIDE=.6,SIDE=52,LEVEL=8,LOOK=230,CLEAR=56,CHASE=600,KEEP=.05,HOLDL=1.4,HOLDD=1.5; // GAP: centre to centre along the road, a little more in tight bends; TUCK: how far inside the car ahead; HOLD: extra pace a car gives up to stay in line; PASS: extra pace it needs before it pulls out (in a bend, mid-slide, a hair is enough), REST: seconds before it tries again; SIDE: how far off the middle each half of a side-by-side slide runs, LEVEL: how far back the following car settles, LOOK, CLEAR: how far ahead and how wide a lane has to be free, CHASE, KEEP: how hard a car that is behind pushes to keep up, HOLDL, HOLDD: how firmly a sliding car holds that lane
 const next=(c,cars,dir)=>{let b=null,bd=REACH;for(const o of cars){if(o===c||o.done)continue;const g=(o.s-c.s)*dir;if(g>0&&g<(b||o.ai?bd:1000)){bd=g;b=o}}return b};
 export function drive(ai,c,T,cars,lead,dt){
   ai.t+=dt;c.assist=1;const s=c.spec,G=T.c.grip||1,g=G+(1-G)*s.awd*.45,rg=Math.sqrt(g),d=T.d;
@@ -178,12 +178,12 @@ export function drive(ai,c,T,cars,lead,dt){
   const f=pal?null:m,gapF=f?f.s-c.s:0;if(ai.on&&(ai.on!==f||tie<.12))ai.on=null;if(pal)ai.go=null;
   if(f){const patient=(f.ai?HOLD:HOLD+.18*Math.max(0,1-ai.skill))*(1-.5*ai.agg),slow=own>f.sv*(1+patient)+8,lost=gapF>330||f.sv>c.sv+150;
     // quicker than the car ahead? pull out and pass, mid-slide or not, as long as the lane beside it is empty
-    ai.rest=Math.max(0,(ai.rest||0)-dt);const quick=(f.ai||ai.agg>.15)&&gapF<200&&own>f.sv*(1+PASS*(1-.6*ai.agg))+3;ai.q=quick?(ai.q||0)+dt:Math.max(0,(ai.q||0)-dt*.6);
-    if(!ai.go&&c.age>2.5&&(f.ai||ai.agg>.15)&&ai.q>.45-.25*ai.agg&&!ai.rest){const sd=f.lat>0?-1:1,clear=x=>cars.every(o=>o===c||o===f||o.done||Math.abs(o.s-c.s)>190||(o.lat-f.lat)*x<34+30*ai.agg);
+    ai.rest=Math.max(0,(ai.rest||0)-dt);const need1=bend?.012:PASS,may=f.ai||ai.agg>.15||bend,quick=may&&gapF<200&&own>f.sv*(1+need1*(1-.6*ai.agg))+(bend?1:3);ai.q=quick?(ai.q||0)+dt:Math.max(0,(ai.q||0)-dt*.6);
+    if(!ai.go&&c.age>2.5&&may&&ai.q>(bend?.2:.45)-(bend?.1:.25)*ai.agg&&!ai.rest){const sd=f.lat>0?-1:1,clear=x=>cars.every(o=>o===c||o===f||o.done||Math.abs(o.s-c.s)>190||(o.lat-f.lat)*x<34+30*ai.agg);
       const sB=bend?Math.sign(bend):sd,side=Math.abs(f.lat)>T.hw*.22?sd:sB;const x=clear(side)?side:clear(-side)&&-side*f.lat<T.hw*.2?-side:0;if(x){ai.go=f;ai.by=x;ai.goT=9;ai.on=null;ai.bad=ai.ok=0}}
     if(ai.on){ai.bad=slow||lost?(ai.bad||0)+dt:Math.max(0,(ai.bad||0)-dt*2);if(ai.bad>1.6){ai.on=null;ai.bad=0;ai.rest=.4}}
     else if(!ai.go){ai.ok=tie>.35&&gapF<300&&!slow&&Math.abs(f.sv-c.sv)<45?(ai.ok||0)+dt:0;if(ai.ok>.25){ai.on=f;ai.ok=0;ai.bad=0}}}
-  if(ai.go){const o=ai.go;if(o.done||c.s>o.s+GAP*.85||c.s<o.s-260||(ai.goT-=dt)<0||own<o.sv-40){ai.go=null;ai.q=0;ai.rest=REST*(1-.6*ai.agg);ai.by=0}}
+  if(ai.go){const o=ai.go;if(o.done||c.s>o.s+GAP*.85||c.s<o.s-260||(ai.goT-=dt)<0||own<o.sv-40){if(o.ai&&c.s>o.s)o.ai.rest=Math.max(o.ai.rest||0,1.5);ai.go=null;ai.q=0;ai.rest=REST*(1-.6*ai.agg);ai.by=0}}
   m=ai.on;const by=ai.go||(!m&&f&&gapF<240&&own>f.sv-10?f:null); // free and quicker: go by
   // which line to take
 
@@ -215,7 +215,7 @@ export function drive(ai,c,T,cars,lead,dt){
   if(pal){ // level with the partner; in a bend the inside car sits a touch back, so both can hang the tail out
     const e=tight?-70:bend?-STAG*Math.sign(bend)*c.half:0,off=pal.s+e-c.s;
     if(pal.ai&&c.boss){vs=Math.min(own+cl(off*2,0,60),bendy*(1.08+.14*ai.skill),Math.max(s.top,pal.spec.top)*1.08);push=1+cl(off/40,0,1)*.5}else{vs=Math.min(pal.sv+cl(off*FOLLOW,-80,80),bendy*(1.1+.14*ai.skill),Math.max(s.top,pal.spec.top)*1.08);push=1.15+cl(off/60,0,1)*.4}
-    const fed=own>pal.sv*(1.1-.05*ai.agg)+6;ai.fed=fed?(ai.fed||0)+dt:Math.max(0,(ai.fed||0)-dt);if(ai.fed>1.8&&c.pairT>4){split(c,3.5);ai.fed=0;ai.q=1}} // clearly quicker: leave and go
+    const fed=own>pal.sv*(1+.03*(1-.5*ai.agg))+2;ai.fed=fed?(ai.fed||0)+dt:Math.max(0,(ai.fed||0)-dt);if(ai.fed>.8&&c.pairT>2.5){split(c,3);ai.fed=0;ai.go=pal;ai.by=c.half;ai.goT=6}} // quicker: drive on past, slide or no slide
   else if(m){const gap=gapF,apart=cl((Math.abs(m.lat-c.lat)-40)/24,0,1),room=apart>.5?LEVEL:GAP;const want=m.sv+cl((gap-room)*FOLLOW,-90,60+40*ai.skill);
     vs=Math.min(want,bendy*(1.08+.14*ai.skill),Math.max(s.top,m.spec.top)*1.08);vs=own+(vs-own)*tie*shut;push=1+(.1+cl((gap-room)/60,0,1)*(.3+.2*ai.skill))*tie}
   else if(f&&!f.ai&&gapF>150&&gapF<900){vs=Math.max(vs,Math.min(f.sv+cl((gapF-120)*.8,0,30+60*ai.skill),bendy*(1.08+.14*ai.skill),Math.max(s.top,f.spec.top)*1.08));push=1.15+.35*ai.skill} // chase a player down

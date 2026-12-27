@@ -102,3 +102,14 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 @media(max-height:560px){#trophy .sign{width:min(330px,44vw);padding:14px 16px}#trophy .sign button{font-size:20px;padding:6px 14px}}
 @media(max-width:640px){.livs{grid-template-columns:minmax(0,1fr)}#shop .bar{flex-wrap:wrap}}
 @media(max-height:400px) and (min-width:600px){.poster .logo b{font-size:46px}.poster .logo h1{font-size:34px}.poster{gap:8px}.home{gap:8px}}
+#slots.solo:not([data-n="3"]):not([data-n="4"]){grid-template-columns:minmax(0,1fr);width:min(760px,100%);margin-inline:auto}
+/* end of a race on a phone held sideways: result, points and every button on one screen */
+@media(orientation:landscape) and (max-height:560px) and (min-width:560px){#results{padding-block:8px}
+#results .sign{width:min(900px,100%);height:min(400px,100%);padding:12px 14px;gap:6px 14px;grid-template:"w w b" auto "t r b" minmax(0,1fr)/minmax(0,1.3fr) minmax(0,1fr) minmax(150px,176px);font-size:15px;line-height:1.15}
+#results .win{grid-area:w;gap:10px;min-width:0}#results .win canvas{width:76px;height:80px;margin:-12px 0 -10px -4px}#results .win>div{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}#results .win h2{font-size:24px;line-height:1}#results .jp{font-size:22px}
+#results table{grid-area:t;align-self:start}#results th,#results td{padding:3px 6px 3px 0}#results td:nth-child(2){max-width:0;width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#r-runs{grid-area:r;align-content:start;gap:5px;overflow:auto;min-height:0}#r-runs p{margin:0}#r-runs .pts{font-size:18px;line-height:1.1}#r-runs small{display:block;font-size:14px}#r-runs input{width:100%;height:36px}
+#results .row{grid-area:b;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;min-height:0}#results .row button{flex:1 1 0;min-height:0;max-height:60px;padding:2px 10px;font-size:18px;line-height:1}#results .row .big{flex-grow:1.3;font-size:22px}}
+@media(orientation:landscape) and (max-height:560px) and (min-width:560px){#r-runs label{order:-1}}
+@media(orientation:landscape) and (max-height:560px) and (min-width:560px) and (max-width:700px){#results .sign{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 138px;padding:10px;gap:4px 10px;font-size:14px}#results .win canvas{width:57px;height:60px}#results .win h2{font-size:20px}#results .jp{font-size:18px}#results th,#results td{padding-right:4px}#results td i{margin-inline-end:4px}#r-runs .pts{font-size:15px}#r-runs small{display:none}#results .row button{font-size:16px;padding-inline:4px}#results .row .big{font-size:19px}}
+@media(orientation:landscape) and (min-height:561px) and (max-height:800px){#results .win canvas{width:136px;height:144px}#results .sign{gap:10px;padding-block:18px}}
