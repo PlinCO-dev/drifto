@@ -73,6 +73,7 @@ export function stepCar(c,inp,T,dt,events){
   if(tc&&!nb&&vf>120&&!inp.brake){ // look down the road for a bend this speed will not go round, and ease off in time
     const far=Math.min(520,spd*spd/tc.brk*.5+60),G=s.slide*SLIDE*grip;let over=0;for(let m=0;m*T.d<far;m+=2){const q=c.i+m;if(!T.loop&&q>=T.n)break;const k=Math.abs(T.k[T.I(q)]);if(k<1/520)continue;const v=Math.min(tc.turnIn/k,Math.sqrt(G*tc.push/k)),d=Math.max(0,m*T.d-spd*.08);over=Math.max(over,spd-Math.sqrt(v*v+2*tc.brk*d))}
     if(over>0){c.cut=cl(over/40,0,1);if(ax>0)ax*=1-c.cut;ax-=tc.brk*c.cut*(.4+.6*grip)}}
+  c.ease=c.ai?0:inp.ease||0;if(c.ease){if(ax>0)ax*=1-c.ease;ax-=340*c.ease*(.4+.6*grip);c.cut=Math.max(c.cut,c.ease)} // chasing in a 1v1: the gas backs off by itself (practice.js: chaseGas)
   // break traction: handbrake, brake + turn, or power on the rear wheels
   const turn=Math.abs(steer);
   c.lock=turn>.85?(c.lock||0)+dt:0; // how long the wheel has been held over

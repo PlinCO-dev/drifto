@@ -24,6 +24,10 @@ export const newDuel=(a,b)=>({run:0,cars:[a,b],pts:[],sum:[],over:false});
 const other=(d,c)=>d.cars[0]===c?d.cars[1]:d.cars[0];
 export const leads=(d,c)=>d.cars[d.run]===c; // the first driver leads the first run
 export function duelBot(T,q){const c=bot(T,q);const v=LEVEL[q];c.ai.crew={id:0,side:1,fast:.96+.04*v,hang:-.1+.13*v,gap:74+(2-v)*75,wait:130+v*50,foe:null};return c}
+// The chaser's gas looks after itself: it eases off so as never to reach the leader faster than it can slow down, and settles a
+// little behind, or closer when the two are on different halves of the road. Steering, and staying sideways, is up to the driver.
+export function chaseGas(c,o,inp){const g=o.s-c.s;if(g<-30||g>420||c.ai)return inp;const wide=lim((Math.abs(o.lat-c.lat)-66)/26,0,1),want=104-56*wide,d=g-want,v=o.sv+(d>0?Math.sqrt(2*90*d):d*2.4),over=c.sv-v;
+  return over>-14?{...inp,ease:lim((over+14)/44,0,1)}:inp}
 // both on the line, leader in front
 export function lineUp(d,T){d.cars.forEach((c,n)=>{const first=leads(d,c),f=makeCar(c.spec,T,first?0:1,6);
     Object.assign(c,f,{age:c.ai?20:0,wp:null,score:0,h:0,hop:0,cut:0});if(c.ai){const q=c.ai.crew;q.foe=other(d,c);q.chase=!first;c.ai.sd=0;c.ai.cl=undefined;c.ai.on=c.ai.go=null}});

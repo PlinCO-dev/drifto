@@ -1,7 +1,8 @@
-import {icon} from './icons.js';import {CARS,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals} from './practice.js';
+import {DIALS,SHOP,has,fitted as dialOf,spec as dialSpec} from './dials.js';import {sizeOf,drawGauge} from './gauges.js';
+import {icon} from './icons.js';import {CARS,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals,leads,chaseGas} from './practice.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';import {mk} from './canvas.js';
-import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive,DT} from './physics.js';
+import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive,DT,GEARS} from './physics.js';
 import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel,costOf,gateOf} from './tuner.js';
 import {newTalk,heckle,emotes} from './crowd.js';import {nosMax} from './physics.js';
 import {TEAMS,LIVERIES,forCar,owns,wearing,goldWins} from './liveries.js';import {ceremony} from './ceremony.js';
@@ -43,7 +44,7 @@ function newRace(w,mode,humans,field,attract,online){
   const vs=free&&foe>=0&&drill==='solo'&&!attract;if(eb){if(vs)humans=humans.slice(0,2);else addBots(T,cars,field);field=0}
   const grid=Array.from({length:field},(_,q)=>tuned(CARS[pool[q%pool.length]],attract?null:rivalParts(lv,q)));
   for(const[q,g]of gridOrder(grid).entries()){const c=makeCar(grid[g],T,q,n);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
-  const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q,n);c.help=lv.help;if(free)c.bestLap=0;c.paint=look(h.car,h.paint);c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk(),rec:[]}});
+  const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q,n);c.help=lv.help;if(free)c.bestLap=0;c.paint=look(h.car,h.paint);c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,dial:dialOf(save,CARS[h.car].id),carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk(),rec:[]}});
   if(online){cars.length=0;online.players.forEach((p,q)=>{const me=p.seat===online.you,k=CARS[p.car],c=me?pl[0].car:{};Object.assign(c,makeCar(tuned(k,online.tuned?p.parts:{}),T,q,online.players.length));c.paint=me?look(p.car,p.paint,p.liv):friendLook(p);c.name=c.tag=p.name;c.col=PCOL[p.seat];c.seat=p.seat;if(!me)c.net=newRemote();cars.push(c)});pl[0].col=PCOL[online.you]}
   R={T,W,k:w.k,online,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract||free?0:-3.6,time:0,state:attract||free?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,showGhost:save.ghost&&!online,best:mode==='time'?save.best[recK]?.t:0,recK,top:attract||free?null:rec.top(T.c.id),quick:attract||free?null:rec.fastest(T.c.id),stage:attract?null:stage};
   if(attract){R.humans=[{car:cars[0],col:'#fff',view:makeView(),attract:1}];for(let i=0;i<120*7;i++)simStep(DT)}
@@ -60,6 +61,7 @@ function simStep(dt){
   for(const c of R.cars){if(c.net){stepRemote(c,T,R.t,dt);if(go&&!c.lost)fx(c,dt);continue}let inp;const p=R.humans.find(h=>h.car===c&&!R.attract);
     if(c.done){const past=c.prog-(T.loop?0:T.raceLen);c.ai||=makeAI(.5,2);inp=drive(c.ai,c,T,R.cars,null,dt);if(!T.loop){inp.gas=0;inp.hb=false;inp.brake=past>4?1:.4;if(c.vf<8){inp.brake=0}}else if(c.spd>220)inp.gas=0}
     else if(p){c.assist=1;c.tcs=save.tcs;inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
+    if(p&&go&&R.duel&&!leads(R.duel,c))inp=chaseGas(c,R.duel.cars[R.duel.run],inp);
     if(!go)inp={...inp,brake:1,gas:0,hb:false,steer:inp.steer,rev:inp.gas};
     if(go||R.attract)stepCar(c,inp,T,dt,ev);else{c.rpm+=((inp.rev?.75:.2)-c.rpm)*dt*7;c.gas=inp.rev;c.steer=0}
     if(!c.done&&go)stepScore(c,dt);if(free&&p&&!R.duel){const s=lapClock(c,T,R.t);if(s){snd.beep(1320,.25,.12,'triangle');const b=save.best['ebisu:lap']?.t;if(s>15&&(!b||s<b)){save.best['ebisu:lap']={t:s};persist();c.pop={txt:b?'NEW BEST LAP':'LAP '+fmt(s),t:1.4}}}}
@@ -354,7 +356,7 @@ $('#c-back').onclick=()=>{snd.ui('back');show(lotBack)};
 // ---- tuner shop ----
 let shop={car:0,paint:0,back:'title',slot:null,tab:'tune',look:null}; // look: the livery being tried on
 function openShop(s,back='garage',tab='tune'){shop={...(s?{car:s.car,paint:s.paint,back,slot:s}:{car:save.cars[0],paint:save.paints[0],back,slot:null}),tab,look:null};show('shop')}
-function rShop(){const k=CARS[shop.car],own=save.parts[k.id]||{};$('#h-pts').textContent=pt(save.pts)+' points';$('#h-name').innerHTML=`${k.code} <small>${k.name}</small>`;$('#h-mk').innerHTML=mkLine(shop.car);$('#h-bars').innerHTML=bars(tuned(k,own));const liv=shop.tab==='liv';$('#h-title').textContent=liv?'Livery shop':'Tuner shop';for(const b of $$('#h-tabs button'))b.setAttribute('aria-checked',b.dataset.k===shop.tab);$('#h-bars').hidden=liv;$('#h-chips').hidden=!liv;$('#parts').classList.toggle('livs',liv);if(liv)return rLivs(k);
+function rShop(){const k=CARS[shop.car],own=save.parts[k.id]||{};$('#h-pts').textContent=pt(save.pts)+' points';$('#h-name').innerHTML=`${k.code} <small>${k.name}</small>`;$('#h-mk').innerHTML=mkLine(shop.car);$('#h-bars').innerHTML=bars(tuned(k,own));const liv=shop.tab==='liv',dl=shop.tab==='dial';$('#h-title').textContent=liv?'Livery shop':dl?'Gauge shop':'Tuner shop';$('#sh-dial').hidden=!dl;$('#parts').classList.toggle('dials',dl);for(const b of $$('#h-tabs button'))b.setAttribute('aria-checked',b.dataset.k===shop.tab);$('#h-bars').hidden=liv||dl;$('#h-chips').hidden=!liv;$('#parts').classList.toggle('livs',liv);if(liv)return rLivs(k);if(dl)return rDials(k);
   $('#parts').innerHTML=Object.entries(UPGRADES).map(([id,p],i)=>{const n=own[id]|0,cost=costOf(k,id,n),need=id==='nitro'&&total(own)<ALL,gate=gateOf(k,id,n)>cleared()?gateOf(k,id,n):0;if(need)return`<button data-n class="part far nitro" data-p="nitro"><b>${p.name} <small lang="ja">${p.jp}</small></b><span></span><span class="inf">${p.info}</span><span class="fx">Opens when every other part is at level ${MAX}: ${total(own)}/${ALL}</span><em>Locked</em></button>`;return`<button data-n class="part${gate||cost>save.pts?' far':''}" data-p="${id}" ${i?'':'data-first'} ${n>=MAX?'aria-disabled="true"':''}><b>${p.name} <small lang="ja">${p.jp}</small></b><span class="pips" aria-label="Level ${n} of ${MAX}">${[0,1,2].map(q=>`<i class="${q<n?'on':''}"></i>`).join('')}</span><span class="inf">${p.info}</span><span class="fx">${gate?`Level ${n+1} opens after career stage ${gate}. You have cleared ${cleared()}`:id==='nitro'?'2 shots at level 1, one more per level':p.fx(k)+' per level'}</span><em>${n>=MAX?'Maxed out':pt(cost)}</em></button>`}).join('');
   for(const b of $$('#parts .part'))b.onclick=()=>buy(b.dataset.p)}
 function buy(id){const k=CARS[shop.car],own=save.parts[k.id]??={},n=own[id]|0,cost=costOf(k,id,n);if(n>=MAX)return;if(id==='nitro'&&total(own)<ALL){snd.ui('back');note('Fit every other part to level 3 first');return}if(gateOf(k,id,n)>cleared()){snd.ui('back');note(`Clear career stage ${gateOf(k,id,n)} first`);return}if(cost>save.pts){snd.ui('back');note(`${pt(cost-save.pts)} more drift points needed`);return}
@@ -374,6 +376,19 @@ function pickLiv(k,id){const N=COURSES.length,v=LIVERIES[id],again=()=>{rShop();
   if(!done()){snd.ui('back');return note('Complete the career first')}
   if(v.cost>save.pts){snd.ui('back');return note(`${pt(v.cost-save.pts)} more drift points needed`)}
   save.pts-=v.cost;(save.livs[k.id]??=[]).push(id);save.wear[k.id]=id;shop.look=null;persist();snd.beep(660,.08,.12);setTimeout(()=>snd.ui('ok'),90);again()}
+// gauges: every car starts with its own. Others are bought once and fit any car. The first press tries one on, the second buys it.
+function rDials(k){const on=dialOf(save,k.id);$('#parts').innerHTML=SHOP.map(id=>{const v=DIALS[id],own=has(save,id),me=on===id,try_=shop.look===id;
+    return`<button data-n class="part liv dial${own||v.cost<=save.pts?'':' far'}${me?' me':''}${try_?' try':''}" data-l="${id}"><canvas width="140" height="80"></canvas><b>${v?v.name:'Factory'}</b><span class="inf">${v?v.info:`The ${k.code}'s own cluster.`}</span><em>${me?'Fitted':own?'Fit':try_?`Buy ${pt(v.cost)}`:pt(v.cost)}</em></button>`}).join('');
+  for(const b of $$('#parts .dial')){const id=b.dataset.l;dialPic(b.querySelector('canvas'),k.id,id,300,.62,3);b.onclick=()=>pickDial(k,id)}dialShow()}
+function dialPic(cv,car,id,spd,rpm,gear,keep){const g=cv.getContext('2d'),D=dialSpec(car,id),[w,h]=sizeOf(D);g.clearRect(0,0,cv.width,cv.height);drawGauge(g,D,(cv.width-w)/2,(cv.height-h)/2,{spd,rpm,gear,t:performance.now()/1000,keep})}
+// the big one in the shop runs up through the gears
+const dialKeep={};function dialShow(){if(screen!=='shop'||shop.tab!=='dial')return;const u=reduced?2.6:performance.now()/1300%5,gear=1+Math.floor(u),f=u%1;if(u<.1)dialKeep.peak=0;dialPic($('#sh-dial'),CARS[shop.car].id,shop.look??dialOf(save,CARS[shop.car].id),GEARS[gear-1]+(GEARS[gear]-GEARS[gear-1])*f,gear>1?.55+.45*f:.2+.8*f,gear,dialKeep)}
+setInterval(dialShow,50);
+function pickDial(k,id){const v=DIALS[id],again=()=>{rShop();$(`#parts [data-l="${id}"]`).focus({focusVisible:true})};
+  if(has(save,id)){if(id)save.dial[k.id]=id;else delete save.dial[k.id];shop.look=null;persist();snd.ui('ok');return again()}
+  if(shop.look!==id){shop.look=id;snd.ui('mv');return again()}
+  if(v.cost>save.pts){snd.ui('back');return note(`${pt(v.cost-save.pts)} more drift points needed`)}
+  save.pts-=v.cost;save.dials.push(id);save.dial[k.id]=id;shop.look=null;persist();snd.beep(660,.08,.12);setTimeout(()=>snd.ui('ok'),90);again()}
 for(const b of $$('#h-tabs button'))b.onclick=()=>{shop.tab=b.dataset.k;shop.look=null;rShop();b.focus()};
 const shopStep=d=>{shop.look=null;const o=order();shop.car=o[(o.indexOf(shop.car)+d+o.length)%o.length];if(shop.slot){shop.slot.car=shop.car;save.cars[shop.slot.slot]=shop.car;persist()}else if(shop.back==='title'){save.cars[0]=shop.car;persist()}snd.ui('mv');revCar(shop.car);rShop()};
 $('#h-prev').onclick=()=>shopStep(-1);$('#h-next').onclick=()=>shopStep(1);$('#h-back').onclick=()=>{snd.ui('back');show(shop.back)};

@@ -1,3 +1,4 @@
+import {spec} from './dials.js';import {sizeOf,drawGauge} from './gauges.js';
 import {mark} from './practice.js';import {tandemBonus,nosMax,beside} from './physics.js';
 import {wrapText} from './crowd.js';
 import {A,ATLAS,carSheet,drawCar,glint,text,CELL} from './assets.js';
@@ -66,11 +67,11 @@ export function hud(g,v,R,p,ins){
   // minimap
   const m=W.mini,mx=Math.round(touchy||h<230?L:L),my=Math.round(touchy?y2+22:B-m.cv.height);g.globalAlpha=.9;g.drawImage(m.cv,mx,my);g.globalAlpha=1;if(la){g.fillStyle='#ffcc33';g.fillRect(Math.round(la[0]*m.k+m.o)+mx-1,Math.round(la[1]*m.k+m.o)+my-1,3,3)}for(const o of R.cars){const x=Math.round(o.x*m.k+m.o)+mx,y=Math.round(o.y*m.k+m.o)+my,r=o===c?2:1;g.fillStyle='#0a0e1c';g.fillRect(x-r-1,y-r-1,r*2+3,r*2+3);g.fillStyle=o===c?'#fff':o.col;g.fillRect(x-r,y-r,r*2+1,r*2+1)}
   // speed + tacho
-  const kmh=Math.round(c.spd*.44),sx=touchy?w/2+40:Rr,sy=touchy&&h>w?B-172*(R.dpr||1)/s:B-34;text(g,kmh,sx-34,sy,{s:2,al:1});text(g,'km/h',sx,sy+16,{al:1,col:'#c8d4ec'});text(g,c.vf<-8?'R':c.gear,sx,sy-1,{al:1,col:'#ffd21e'});
-  for(let i=0;i<16;i++){const on=c.rpm*16>i;g.fillStyle='#0a0e1c';g.fillRect(sx-97+i*6,sy-8,6,7);g.fillStyle=on?(i>13?'#ff4030':i>10?'#ffd21e':'#eef4ff'):'#3a4666';g.fillRect(sx-96+i*6,sy-7,4,5)}
-  if(c.tcs&&c.cut>.15&&!c.done)text(g,'TCS',sx-100,sy-11,{al:1,col:Math.floor(R.time*9)&1?'#ffd21e':'#ff9a30'}); // traction control is slowing the car
+  const D8=p.dialD??=spec(c.spec.id,p.dial||''),tight=w<300||h<210,[dw,dh]=sizeOf(D8,tight),gx=Math.round(touchy?w/2-dw/2:Rr-dw),gy=Math.round(touchy&&h>w?B-148*(R.dpr||1)/s-dh:B-dh);
+  drawGauge(g,D8,gx,gy,{spd:c.spd,rpm:c.rpm,gear:c.vf<-8?'R':c.gear,t:R.time,small:tight,night:!!T.c.night,keep:p.keep??={}});
+  if(c.cut>.15&&(c.tcs||c.ease)&&!c.done)text(g,c.ease>.15?'GAP':'TCS',gx-5,gy+dh-18,{al:1,col:Math.floor(R.time*9)&1?'#ffd21e':'#ff9a30'}); // something is easing the gas: a bend that is too tight, or the car being chased
   // nitrous: shots left, and a nudge when a corner is there to be cut
-  const N=nosMax(c.spec);if(N){const x0=sx-97,y0=sy-19;text(g,'N2O',x0,y0-5,{col:c.nt?'#fff':'#6cd8ff'});for(let q=0;q<N;q++){const f=Math.max(0,Math.min(1,c.nos-q));g.fillStyle='#0a0e1c';g.fillRect(x0+28+q*15,y0,14,7);g.fillStyle='#3a4666';g.fillRect(x0+29+q*15,y0+1,12,5);g.fillStyle=f>=1?'#5cd0ff':'#3a7cb0';g.fillRect(x0+29+q*15,y0+1,Math.round(12*f),5)}
+  const N=nosMax(c.spec);if(N){const x0=gx+(dw>>1)-37,y0=gy-11;text(g,'N2O',x0,y0-5,{col:c.nt?'#fff':'#6cd8ff'});for(let q=0;q<N;q++){const f=Math.max(0,Math.min(1,c.nos-q));g.fillStyle='#0a0e1c';g.fillRect(x0+28+q*15,y0,14,7);g.fillStyle='#3a4666';g.fillRect(x0+29+q*15,y0+1,12,5);g.fillStyle=f>=1?'#5cd0ff':'#3a7cb0';g.fillRect(x0+29+q*15,y0+1,Math.round(12*f),5)}
     if(c.spot&&!c.done&&!c.air&&R.state==='run')text(g,c.nt?'STEER IN!':'NITRO = JUMP',c.x-v.cx,c.y-v.cy+34,{al:.5,col:'#6cd8ff'})}
   if(c.draft&&!c.done)text(g,'DRAFT!',c.x-v.cx,c.y-v.cy+34,{al:.5,col:Math.floor(R.time*8)&1?'#6cf08a':'#fff'});
   // drift

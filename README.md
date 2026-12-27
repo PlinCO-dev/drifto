@@ -50,6 +50,8 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - Team colours: `TEAMS` in `js/liveries.js`. They are never sold in the shop.
 - The regulars run as two trains of three (`crew` in `js/physics.js`): every car keeps to the other half of the road from the one ahead. `FAST` in `js/practice.js` is their pace.
 - 1v1: two runs of one lap, leading and then chasing, each marked out of 100 (`judge` in `js/practice.js`). `LEVEL` sets how tough each driver is. Online rooms have free laps only.
+- Chasing in a 1v1, the gas eases off by itself so the car does not run into the leader (`chaseGas` in `js/practice.js`). `test/chase.mjs` measures it.
+- Gauges: `js/dials.js` lists each car's factory cluster and the ones on sale, `js/gauges.js` draws them. `test/dials.mjs` checks them.
 - Practice pays no drift points: `bank` and `finish` both refuse it. Only the best free lap is saved.
 
 ## Deploy to Cloudflare
