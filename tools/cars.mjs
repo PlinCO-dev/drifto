@@ -239,6 +239,7 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
     return 0});
   const mm=(x0,y0,z0,x1,y1,z1,m)=>v.box(h2-x1*U,y0*U,z0*U,h2-x0*U,y1*U,z1*U,m);
   if(c.scoop){const[a,b,w]=c.scoop;v.fill((x,y,z)=>{const X=(h2-x)/U,Y=Math.abs(y)/U,Z=z/U,t=(X-a)/(b-a),h=prof(X)+95*(1-t)**.6;return X>a&&X<b&&Y<w*(1-.12*t)&&Z<h?(X<a+45&&Z<h-22&&Y<w-25?INK:P):0},[h2-b*U,-w*U,0,h2-a*U,w*U,HT*U])}
+  v.rim=ax.map(w=>Math.round(plan(w)+14+arch*.8)); // how far out the wheel faces are, for swapping wheels in the game
   for(const s of[-1,1]){ // door mirrors, wheels
     const mx=g0+270,my=s*(half(mx)+75),mz=prof(mx)+45;v.ball(h2-mx*U,my*U,mz*U,75*U,105*U,68*U,(x)=>x<h2-(mx+48)*U?BK:P);mm(mx-10,Math.min(s*(half(mx)-90),my),mz-40,mx+40,Math.max(s*(half(mx)-90),my),mz-5,P);
     for(const w of ax){const yo=plan(w)+14+arch*.8;v.fill((x,y,z)=>{const X=(h2-x)/U-w,Z=z/U-wr,Y=y*s/U,r=Math.hypot(X,Z);if(r>wr||Y<yo-245||Y>yo)return 0;if(r>wr*.76)return TY;if(Y<yo-26&&r<wr*.72)return Y>yo-60?(Math.atan2(Z,X)>.5&&Math.atan2(Z,X)<2?CAL:BK):TY;

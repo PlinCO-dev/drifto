@@ -14,13 +14,13 @@ export class Lobby{
   get all(){return[...this.on.values()].sort((a,b)=>a.at-b.at)}
   get host(){const L=this.all;return L.find(m=>m.id===this.s.host)||L[0]} // whoever made the room, or while they are away the one who has been here longest
   tell(o,but){const t=typeof o==='string'?o:JSON.stringify(o);for(const ws of this.on.keys())if(ws!==but)this.io.send(ws,t)}
-  news(){const s=this.s,h=this.host,P=this.all.map(m=>({seat:m.seat,name:m.name,car:m.car,paint:m.paint,liv:m.liv,ready:m.ready,racing:s.race.some(r=>r.id===m.id&&!r.done&&!r.out)}));
+  news(){const s=this.s,h=this.host,P=this.all.map(m=>({seat:m.seat,name:m.name,car:m.car,paint:m.paint,liv:m.liv,fit:m.fit,ready:m.ready,racing:s.race.some(r=>r.id===m.id&&!r.done&&!r.out)}));
     for(const[ws,m]of this.on)this.io.send(ws,JSON.stringify({t:'room',code:s.code,you:m.seat,host:h?.seat,course:s.course,mode:s.mode,tuned:s.tuned,phase:s.phase,n:s.n,in:s.race.some(r=>r.id===m.id&&!r.out),players:P}))}
   join(ws,id){for(const[o,m]of this.on)if(m.id===id){this.on.delete(o);this.io.close(o,4001,'replaced')} // the same person back again: the old line is dead
     const was=this.s.race.find(r=>r.id===id),used=new Set([...this.all.map(m=>m.seat),...this.s.race.filter(r=>r.id!==id&&this.s.phase!=='lobby').map(r=>r.seat)]);let seat=was&&!used.has(was.seat)?was.seat:-1;for(let i=0;i<SEATS&&seat<0;i++)if(!used.has(i))seat=i;
     if(this.on.size>=SEATS||seat<0){this.io.send(ws,'{"t":"full"}');this.io.close(ws,4002,'full');return null}
     if(was)was.gone=0;const missed=was&&this.s.phase==='race'?this.s.race.filter(r=>r.done):[];if(!this.s.host){this.s.host=id;this.io.keep(this.s)}
-    const m={id,seat,at:this.io.now(),name:'PLAYER '+(seat+1),car:0,paint:0,liv:'',parts:{},ready:false};this.on.set(ws,m);this.news();for(const r of missed)this.io.send(ws,JSON.stringify({t:'done',seat:r.seat,secs:r.done,score:r.score}));return m}
+    const m={id,seat,at:this.io.now(),name:'PLAYER '+(seat+1),car:0,paint:0,liv:'',fit:'',parts:{},ready:false};this.on.set(ws,m);this.news();for(const r of missed)this.io.send(ws,JSON.stringify({t:'done',seat:r.seat,secs:r.done,score:r.score}));return m}
   leave(ws){const m=this.on.get(ws);if(!m)return;this.on.delete(ws);const r=this.s.race.find(r=>r.id===m.id);if(r)r.gone=this.io.now();this.tick();this.news()}
   // deadlines are looked at whenever anything arrives; everybody pings every two seconds
   tick(){const s=this.s,now=this.io.now(),here=new Set(this.all.map(m=>m.id)),busy=s.race.filter(r=>!r.out&&!r.done&&(here.has(r.id)||now-r.gone<GONE));
@@ -31,12 +31,12 @@ export class Lobby{
   // returns true when what is known about the member has changed
   text(ws,t){const m=this.on.get(ws);if(!m||t.length>2000||this.flood(ws,m))return;let o;try{o=obj(JSON.parse(t))}catch{return}const s=this.s,me=s.race.find(r=>r.id===m.id&&!r.out),boss=this.host===m;let ch=false;
     if(o.t==='ping')this.io.send(ws,JSON.stringify({t:'pong',c:o.c,s:this.io.now()}));
-    else if(o.t==='me'){const n=cleanName(o.name);m.name=n&&nameOk(n)?n:'PLAYER '+(m.seat+1);m.car=int(o.car,0,CARS.length-1,0);m.paint=int(o.paint,0,PAINTS.length-1,0);m.liv=/^[a-z0-9_-]{0,24}$/i.test(o.liv)?o.liv:'';
+    else if(o.t==='me'){const n=cleanName(o.name);m.name=n&&nameOk(n)?n:'PLAYER '+(m.seat+1);m.car=int(o.car,0,CARS.length-1,0);m.paint=int(o.paint,0,PAINTS.length-1,0);m.liv=/^[a-z0-9_-]{0,24}$/i.test(o.liv)?o.liv:'';m.fit=/^[a-z]{0,12}\.[a-z]{0,12}\.[01]$/.test(o.fit)?o.fit:'';
       const p=obj(o.parts);m.parts={};for(const k in PARTS){const v=int(p[k],0,MAX,0);if(v)m.parts[k]=v}if(total(m.parts)>=ALL&&int(p.nitro,1,MAX,0))m.parts.nitro=p.nitro;m.ready=!!o.ready;ch=true;this.news()}
     else if(o.t==='set'&&boss&&s.phase==='lobby'){s.course=int(o.course,0,COURSES.length-1,s.course);if(o.mode==='race'||o.mode==='drift')s.mode=o.mode;if(typeof o.tuned==='boolean')s.tuned=o.tuned;this.io.keep(s);this.news()}
     else if(o.t==='go'&&boss&&s.phase==='lobby'){const L=this.all.filter(q=>q.ready||q===m);if(L.length>1){for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
         s.phase='load';s.n++;s.by=this.io.now()+LOAD;s.race=L.map(q=>({id:q.id,seat:q.seat,loaded:false,done:0,out:false,gone:0}));for(const q of this.all)q.ready=false;ch='all';this.io.keep(s);
-        this.tell({t:'load',n:s.n,course:s.course,mode:s.mode,tuned:s.tuned,players:L.map(({seat,name,car,paint,liv,parts})=>({seat,name,car,paint,liv,parts}))});this.news()}}
+        this.tell({t:'load',n:s.n,course:s.course,mode:s.mode,tuned:s.tuned,players:L.map(({seat,name,car,paint,liv,fit,parts})=>({seat,name,car,paint,liv,fit,parts}))});this.news()}}
     else if(o.t==='loaded'&&me){me.loaded=true;if(s.phase==='race')this.io.send(ws,JSON.stringify({t:'start',n:s.n,at:s.at}))}
     else if(o.t==='done'&&me&&!me.done&&s.phase==='race'&&o.secs>5&&o.secs<3600){me.done=o.secs;me.score=int(o.score,0,1e8,0);s.first||=this.io.now();this.tell({t:'done',seat:m.seat,secs:o.secs,score:me.score});this.io.keep(s);this.news()}
     else if(o.t==='out'&&me){me.out=true;this.io.keep(s);this.news()}

@@ -1,0 +1,12 @@
+// The wheel and tyre shop: a save cannot fit what it has not bought, old saves still load, other players' choices are checked.
+import {WHEELS,SMOKES,ITEMS,item,worn,wear,mine,smokeAt,harder} from '../js/wheels.js';import {fresh,clean} from '../js/save.js';import {CARS,COURSES} from '../js/data.js';import {SHAPES} from '../js/shapes.js';import {Lobby,freshRoom} from '../worker/room.js';
+let bad=0;const ck=(v,...a)=>{if(!v){bad++;console.log('FAIL',...a)}};
+for(const c of CARS)ck(SHAPES[c.id].rim?.length===2&&SHAPES[c.id].rim.every(v=>v>700&&v<1100),c.id,'wheel positions');
+const looks=new Set;for(const[k,w]of Object.entries(WHEELS)){let s='';for(let a=-3.1;a<3.1;a+=.05)for(let r=0;r<=1;r+=.05){const c=w.f(a,r);ck(c.length===3&&c.every(v=>v>=0&&v<=255),k,'colour',a,r,c);s+=c[0]>>5}looks.add(s)}ck(looks.size===Object.keys(WHEELS).length,'all different');
+ck(Object.keys(WHEELS).length===35&&Object.keys(WHEELS).every(k=>/^[a-z]{1,12}$/.test(k)),'wheel names');ck(ITEMS.every(k=>item(k).cost>=10000&&item(k).name),'priced');for(const k in SMOKES)ck(SMOKES[k].pal.length===3&&SMOKES[smokeAt(k,1.3)],k);
+const s=fresh();s.gear=['w:watanabe','s:pink'];wear(s,'ae86','w','watanabe');wear(s,'ae86','s','pink');wear(s,'ae86','big',true);const o=worn(s,'ae86');ck(o.w==='watanabe'&&o.s==='pink'&&!o.big,'only what is owned',o);
+const t=clean({...s,run:2,gear:['w:watanabe','w:nope','big'],fit:{ae86:{w:'watanabe',s:'pink',big:true},x:{w:'watanabe'},s15:{w:'constructor'}}});ck(t.gear.join()==='big,w:watanabe'&&worn(t,'ae86').big&&!worn(t,'ae86').s&&!t.fit.x&&!t.fit.s15&&t.fin,'cleaned',t.gear,t.fit);ck(JSON.stringify(clean(JSON.parse(JSON.stringify(t))))===JSON.stringify(t),'round trip');
+const old=clean({v:3,pts:5,career:{fuji:1}});ck(old.run===1&&!old.gear.length&&old.career.fuji===1,'older saves');wear(t,'ae86','w','');wear(t,'ae86','big',false);ck(!t.fit.ae86,'back to stock');
+ck(COURSES.every((_,k)=>harder(k,1)===k&&harder(k,2)>=k&&harder(k,2)<=13)&&harder(0,2)===4&&harder(13,2)===13,'second run');
+const out=[],L=new Lobby(freshRoom('ABCD',0),{now:()=>0,keep(){},send:(w,d)=>out.push(d),close(){}}),w={};L.join(w,'abcdefghijkl');for(const[f,x]of[['watanabe.pink.1','watanabe.pink.1'],['<b>.x.1',''],[7,'']]){L.text(w,JSON.stringify({t:'me',name:'A',car:0,paint:0,liv:'',fit:f,parts:{},ready:false}));ck(JSON.parse(out.filter(d=>typeof d==='string'&&d.includes('"room"')).at(-1)).players[0].fit===x,'room passes on',f)}
+console.log(bad?'':`ok wheels (${ITEMS.length} items)`);process.exit(bad?1:0);

@@ -23,7 +23,7 @@ export function ceremony(g,w,h,t,{id,look,kind,still}){if(still)t=5+Math.floor(t
   const rise=Math.round((1-ease((t-.3)/1))*26);g.save();g.globalAlpha=still?1:Math.max(0,Math.min(1,(t-.3)*1.8));
   {g.fillStyle='#17122c99';const c=Math.abs(Math.cos(spin)),s=Math.abs(Math.sin(spin));g.beginPath();g.ellipse(cx,top,32+c*50,(14+s*66)*Q,0,0,7);g.fill()}
   if(!drawFace(g,id,look,spin,cx,top-rise)&&t>3){g.translate(cx-88,top-114);drawBig(g,id,look,spin)}g.restore(); // no podium art, offline perhaps: the garage picture will do
-  if(kind==='gold'||look.endsWith('gold'))for(let i=0;i<2;i++)glint(g,cx,top-20,t+i*1.7,2);
+  if(kind==='gold'||look.split('|')[1]==='gold')for(let i=0;i<2;i++)glint(g,cx,top-20,t+i*1.7,2);
   // the cup
   const k=3,cy=Math.round(-60+ease((t-.8)/1.5)*(Math.max(4,fy-142)+60)+Math.sin(t*2.2)*2*(still?0:1));g.fillStyle='#ffe07a';if(t>2)for(let i=0;i<12;i++){const a=i/12*6.283+t*.4,r=34+(i%2)*7;g.globalAlpha=.55;g.fillRect(cx+Math.cos(a)*r|0,cy+26+Math.sin(a)*r|0,3,3)}g.globalAlpha=1;g.drawImage(cup(),cx-27,cy,18*k,18*k);glint(g,cx,cy+30,t*1.2+.3,1);
   // the crowd in front

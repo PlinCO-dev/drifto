@@ -146,3 +146,8 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 #title,#wake{transition:opacity .5s}.idle #title{opacity:0;pointer-events:none}.idle #title *{pointer-events:none}
 #wake{position:fixed;inset:auto 0 calc(14px + var(--b));margin:0;text-align:center;opacity:0;pointer-events:none;text-shadow:0 2px 0 #0b1024}.idle #wake{opacity:.7}
 @media(prefers-reduced-motion:reduce){#title,#wake{transition:none}}
+/* wheels and tyres */
+.gh{grid-column:1/-1;margin:10px 0 0;font-size:22px}.gh:first-child{margin-top:0}.gh small{opacity:.75;font-size:16px}.part.gear{min-height:96px}.part.gear canvas{background:#3a3d49;object-fit:contain}.part.gear .inf{grid-row:2/4}#k-run{margin-inline-start:auto}
+/* the car stays in view while trying things on */
+.shop>.slot{position:sticky;top:8px;align-self:start;z-index:2}
+@media(max-width:640px){.shop:not(:has(.gear))>.slot{position:static}.shop:has(.gear)>.slot{padding:6px;gap:2px}.shop:has(.gear)>.slot :is(#h-name,#h-mk){display:none}.shop:has(.gear) #sh-car{width:120px;height:auto}.part.gear{scroll-margin-top:170px}}

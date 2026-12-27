@@ -4,7 +4,7 @@ import {CARS} from './data.js';import {kit} from './dims.js';import {tuned} from
 export const BOTS=[['s15','aoi','#1a3fb0',.9],['rps13','kitsune','#f0701e',.75],['fd3s','momiji','#f4f4f0',.85],['ae86','raijin','#2c2e38',.65],['jza80','matcha','#58c8a8',.8],['r34','yoru','#5a3a94',.8]];
 export const LEVEL=[2,0,1,0,1,2],TOUGH=['Easy','Medium','Hard']; // how tough each one is in a 1v1
 export const FAST=1.12,CAP=450,TRAIN=6,LOOSE=.6; // pace in the bends, the leader's top speed (px/s), cars per train, and how loose the rear is: lower means bigger angles
-export const GAPS=[0,1.25,2.1,1.9,2.3,1.8]; // car lengths from the car ahead, centre to centre, as measured off a twelve-car train filmed from above
+export const GAPS=[0,1.46,1.42,1.33,1.37,1.42]; // car lengths to aim for behind the car ahead. They work out the same all the way down the train; the slower cars aim a little closer
 const bot=(T,q)=>{const[id,team,paint,skill]=BOTS[q],base=CARS.find(c=>c.id===id),full=tuned(base,{engine:3,gear:3,tyres:3,angle:3,weight:3}),c=makeCar({...full,art:kit(id)},T,0,1);
   c.paint=paint+'|'+team;c.ai=makeAI(skill,q+1,0);c.ai.t=20;c.age=20;c.name=base.code;c.col='#dfe6f4';c.bot=team;return c};
 // already out on the course, in one file on one line, the last of them just ahead of the start

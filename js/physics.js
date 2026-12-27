@@ -178,6 +178,7 @@ const WAITS=780; // px the leader may be ahead of a player before it starts to w
 function trail(T){if(T.trail)return T.trail;const n=T.n,k=i=>cl(T.k[T.I(i)]*330,-1,1),a=Math.round(120/T.d),b=Math.round(230/T.d);let L=new Float32Array(n);
   for(let i=0;i<n;i++)L[i]=(k(i+a)*.5-k(i-b)*.44)*T.hw;for(let r=0;r<3;r++){const M=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=-9;j<=9;j++)s+=L[T.I(i+j)];M[i]=s/19}L=M}return T.trail=L}
 // crew: file = one car behind the other on that line. front = the bot ahead in the train (none for its leader), fast = pace, foe = the other driver in a 1v1, chase = who follows
+const BAND=1.1,SOFT=60,FIRM=2.6,LOG=.1; // the train's rubber band: pull per px of gap, the most it ever pulls (px/s), and the push back when too close
 function crew(ai,c,T,cars,own,bendy,bend,dt){
   const q=ai.crew,L=T.len,W=T.hw*.56,to=o=>(((o.s-c.s)%L)+L*1.5)%L-L*.5,pace=Math.min(bendy*q.fast,c.spec.top*(1+(c.cu||0))*.97);let vs=pace,push=1.3,lane=(q.side||1)*T.hw*.44,m=null;
   q.slim=Math.max(0,(q.slim||0)-dt);
@@ -187,11 +188,14 @@ function crew(ai,c,T,cars,own,bendy,bend,dt){
     else if(g<-q.wait)vs=Math.max(pace*.62,Math.min(pace,o.sv+30-(-g-q.wait)*.3))} // wait for a partner who has dropped off
   else{
     if(q.file&&!q.front){let back=9e9;for(const o of cars)if(!o.ai&&!o.done){const d=((c.s-o.s)%L+L)%L;back=Math.min(back,d>L*.6?d-L*1.6:d)} // back: how far behind the leader the nearest player is, below 0 = ahead
-      const ease=back>9e8?1:back<0?1.05:1-cl((back-WAITS)/400,0,1)*.24;q.ease=ease;vs=Math.min(vs*ease,q.cap*ease)} // the leader holds back on the straights, so the train stays whole, and waits for a player behind it
+      const ease=back>9e8?1:back<0?1.05:1-cl((back-WAITS)/400,0,1)*.24;q.ease=(q.ease??1)+((ease)-(q.ease??1))*Math.min(1,dt*.9);vs=Math.min(vs*q.ease,q.cap*q.ease)} // the leader holds back on the straights, so the train stays whole, and waits for a player behind it
     if(q.file){if(q.front)q.ease=q.front.ai.crew.ease??1;q.loose??=c.loose;c.loose+=(q.loose*(1-1.9*(1-Math.min(1,q.ease)))-c.loose)*Math.min(1,dt*2)} // slower, with looser tyres, is just as sideways
-    if(q.file)lane=trail(T)[T.I(c.i+Math.round(c.spd*.3/T.d))];
-    if(q.front&&q.file){const o=q.front,len=c.spec.hl+o.spec.hl,open=1-cl((Math.min(Math.abs(c.slip),Math.abs(o.slip))-.25)*4,0,1),g=to(o);m=o; // close up once both are sideways, open out again on the straights
-      vs=Math.min(Math.max(o.sv,80)+cl((g-Math.max(q.gap*len,len*(1.05+.4*open)))*2.8,-130,170),pace*1.3);push=2}
+    if(q.file&&!q.front)(q.log??=new Float32Array(T.n))[c.i]=c.sv;if(q.file)lane=trail(T)[T.I(c.i+Math.round(c.spd*.3/T.d))];
+    if(q.front&&q.file){const o=q.front,len=c.spec.hl+o.spec.hl,g=to(o);let r=o,G=g,W0=q.gap*len;while(r.ai.crew.front){const f=r.ai.crew.front;W0+=r.ai.crew.gap*(r.spec.hl+f.spec.hl);G+=(((f.s-r.s)%L)+L*1.5)%L-L*.5;r=f}m=o;
+      // a rubber band. The whole train keeps the leader's rhythm (its speed now, and its speed when it was at this spot), so nothing
+      // builds up down the line; on top comes a gentle pull that grows with the gap, firm only when too close.
+      const was=r.ai.crew.log?.[c.i]||r.sv,near=G<W0*2+400,v=near?Math.max(80,r.sv*(1-LOG)+was*LOG):Math.max(o.sv,80),e=(g-q.gap*len)*.5+(near?G-W0:g-q.gap*len)*.5,h=g-q.gap*len*.86;
+      const pull=e>0?SOFT*(1-Math.exp(-e*BAND/SOFT)):Math.max(-70,e*BAND);q.pull=(q.pull||0)+(pull-(q.pull||0))*Math.min(1,dt*2.5);vs=Math.min(v+q.pull,pace*1.3);if(h<0)vs=Math.min(vs,o.sv+h*FIRM);push=1.6}
     else if(q.front){const o=q.front;lane=-Math.sign(o.ai?.crew?.now||o.lat||1)*T.hw*.44;const alone=Math.abs(o.lat-c.lat)<46;vs=follow(o,alone?118:84,1.14);push=1.6}
     else{let g=L;for(const o of cars)if(o.ai?.crew&&o!==c&&o.ai.crew.id!==q.id){const d=((o.s-c.s)%L+L)%L;g=Math.min(g,d)}vs*=1+cl((g/L-.42)*.4,-.12,.06)} // keep the trains apart
     for(const o of cars){if(o.ai||o.done)continue;const g=to(o);if(g<-150||g>620)continue;
@@ -270,6 +274,7 @@ export function drive(ai,c,T,cars,lead,dt){
   ai.lift=vs<own*.985; // for the tests: held below its own pace by another car
   const v=Math.max(60,vs*Math.max(.55,1-k0*c.lat)),over=c.spd-v;
   const inp={steer:0,gas:over<-6?push:over<10?.7:over<26?.4:0,brake:over>26?cl((over-16)/90,0,1):0,hb:false};
+  if(ai.crew?.file){inp.gas=cl(.62-over*.035,0,push);inp.brake=cl((over-14)/90,0,1)} // the train works its pedals smoothly
   const mateGo=m&&m.drift&&m.s-c.s<155&&bend;
   if(bend&&c.spd>125&&Math.abs(c.slip)<1.2&&(c.drift||Math.abs(k1)>1/1200||mateGo)){ // slide: choose an angle, let the gyro hold it
     const sd=Math.sign(bend),K=Math.max(k1*sd,k2*sd*.8,0),want=c.door?need(c,c.spd*K):Math.asin(Math.min(c.loose?.86:.9,c.spd*K/slick(c))),err=(c.lat-c.lane)*sd/T.hw,drift=(c.vx*-T.ty[c.i]+c.vy*T.tx[c.i])*sd/Math.max(120,c.spd); // err +: too far inside, drift +: heading further in

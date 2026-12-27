@@ -1,6 +1,6 @@
 import {ATLAS} from './atlas.js';
 import {CARS} from './data.js';
-import {tint} from './tint.js';
+import {tint} from './tint.js';import {WHEELS} from './wheels.js';
 import {LIVERIES,TEAMS} from './liveries.js';import {SHAPES} from './shapes.js';import {DIM,U,WIDE,spriteScale,KITTED,kit} from './dims.js';
 import {mk} from './canvas.js';import {loadSprite} from './sprite.js';import {GLYPHS} from './glyphs.js';
 const K=.62;export const A={cars:{}};export const CELL=132,GRID=12,FR=96,AX=56,AY=67;
@@ -11,14 +11,14 @@ export const loadKits=()=>Promise.all(KITTED.map(kit).map(async k=>{A.cars[k]??=
 // a phone short of memory can empty a canvas: fill it again
 function sheet(im){const c=mk(im.width,im.height),g=c.getContext('2d'),put=()=>g.putImageData(im,0,0);put();c.addEventListener('contextrestored',put);return c}
 const cache=new Map(),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-// sprites store paint as brightness steps; give them a colour. look = '#paint' or '#paint|livery'
+// sprites store paint as brightness steps; give them a colour. look = '#paint', '#paint|livery' or '#paint|livery|wheels'
 const lum=c=>c[0]*.3+c[1]*.59+c[2]*.11,ramps=new Map(),ramp=h=>{let r=ramps.get(h);if(!r)ramps.set(h,r=tint(rgb(h)));return r};
 // polished gold: far more contrast than paint, bronze to nearly white
 const GOLD=(()=>{const S=[[0,[58,30,8]],[34,[104,56,12]],[62,[158,92,16]],[92,[208,136,22]],[122,[242,184,40]],[166,[255,226,110]],[200,[255,246,190]],[222,[255,255,240]],[256,[255,255,248]]];return Array.from({length:256},(_,v)=>{let i=0;while(v>=S[i+1][0])i++;const[a,p]=S[i],[b,q]=S[i+1],t=(v-a)/(b-a);return p.map((c,n)=>Math.round(c+(q[n]-c)*t))})})();
 const shapes={},shape=id=>shapes[id]??=(()=>{const s=SHAPES[id];return{...s,h:Uint8Array.from(atob(s.s),c=>c.charCodeAt(0)),len:DIM[id].len,hw:DIM[id].wid/2,hgt:DIM[id].hgt}})();
 // kind of sprite: heading steps, grid, cell size, anchor, tilt of the view, scale
 const RACE={n:FR,g:GRID,w:CELL,h:CELL,ax:AX,ay:AY,t:K,z:1},SHOW={n:32,g:8,w:204,h:216,ax:88,ay:120,t:.86,z:2.5/1.6},PODIUM={n:64,g:8,w:200,h:112,ax:100,ay:78,t:.95,q:.31,wide:1.06,z:2,step:.1}; // q: how flat the ground looks, 1 from above
-function dye(id,src,look,V,only=-1){const[hex,liv]=look.split('|'),L=LIVERIES[liv]||TEAMS[liv],paint=rgb(hex),w=only<0?src.w:V.w,h=only<0?src.h:V.h,im=new ImageData(w,h),d=new Uint32Array(im.data.buffer),p=ramp(hex),under=L?.base?rgb(L.c[0]):paint,under2=tint(under[0]+under[1]+under[2]<220?[214,170,60]:[42,44,54]);
+function dye(id,src,look,V,only=-1){const[hex,liv,wh]=look.split('|'),rim=WHEELS[wh]&&shape(id),rs=rim&&spriteScale(id)*V.z,L=LIVERIES[liv]||TEAMS[liv],paint=rgb(hex),w=only<0?src.w:V.w,h=only<0?src.h:V.h,im=new ImageData(w,h),d=new Uint32Array(im.data.buffer),p=ramp(hex),under=L?.base?rgb(L.c[0]):paint,under2=tint(under[0]+under[1]+under[2]<220?[214,170,60]:[42,44,54]);
   const u32=c=>(255<<24|c[2]<<16|c[1]<<8|c[0])>>>0,pal=src.pal.map(v=>{const t=v[3]<255?null:v[1]===0?p[v[0]]:v[0]===0?under2[v[1]]:null;return t?u32(t):(v[3]<<24|v[2]<<16|v[1]<<8|v[0])>>>0});
   const step=src.pal.map(v=>v[3]===255&&v[1]===0?v[0]:v[3]===255&&v[0]===0&&v[1]!==96?-v[1]:0); // >0 paint, <0 second colour (not lettering)
   // the Viper's factory stripes are part of its art: a livery that covers the whole car goes over them too
@@ -34,8 +34,17 @@ function dye(id,src,look,V,only=-1){const[hex,liv]=look.split('|'),L=LIVERIES[li
         pt.X=s.len/2-px/U;pt.Y=py/U;pt.Z=z/U;pt.x=pt.X/s.len;pt.y=pt.Y/s.hw;pt.a=Math.abs(pt.y);pt.z=pt.Z/s.hgt;if(pt.side&&(pt.x<.06||pt.x>.94))pt.side=false,pt.top=false;else pt.top=!pt.side;if(pt.a>.93)pt.side=true;
         pt.hood=pt.top&&pt.X<s.hood;pt.roof=pt.top&&pt.z>.88&&!pt.hood;pt.deck=pt.top&&pt.x>.86;
         const k=!step[ix]&&(pt.a>.5||pt.x<.07||pt.side)?0:L.f(pt)|0;if(k){let v=Math.abs(b);if(L.metal){const e=(X*.8+Y*1.3+f*(V.n===96?1.7:5.1))/23;const t=e-Math.floor(e);if(v>50)v=Math.min(255,v+(t<.1?96:t<.2?44:t>.6&&t<.78?-26:0))}c=R[Math.min(R.length,k)-1][v]}}
-      d[(oy+y)*w+ox+x]=c}}
-  return sheet(im)}
+      d[(oy+y)*w+ox+x]=c}
+    if(rim)wheels(f)}
+  return sheet(im);
+  // Fits other wheels: works out where the line of sight through each pixel meets the wheel faces on the near side.
+  function wheels(f){const fx=(f%V.g)*V.w,fy=(f/V.g|0)*V.h,ox=only<0?fx:0,oy=only<0?fy:0,ang=f/V.n*Math.PI*2,ca=Math.cos(ang),sa=Math.sin(ang);if(Math.abs(ca)<.05)return;
+    const D=DIM[id],q=V.q||1,wd=V.wide||WIDE,side=Math.sign(ca),wr=D.tyre/2,F=WHEELS[wh].f;
+    for(const[n,ax]of[D.fo,D.fo+D.wb].entries()){const py=side*rim.rim[n]*U,cx=(D.len/2-ax)*U,wy0=(sa*cx+ca*py*wd),X0=(ca*cx-sa*py*wd)*rs+V.ax,Y0=(wy0*q-V.t*wr*U)*rs+V.ay,m=wr*U*rs+2;
+      for(let y=Math.max(0,Math.floor(Y0-m));y<Math.min(V.h,Y0+m);y++)for(let x=Math.max(0,Math.floor(X0-m));x<Math.min(V.w,X0+m);x++){const ix=src.ix[(fy+y)*src.w+fx+x];if(!src.pal[ix][3]||step[ix])continue;
+        let R=0,G=0,B=0,k=0;for(let i=0;i<9;i++){const X=(x+(i%3+.5)/3-V.ax)/rs,Y=(y+((i/3|0)+.5)/3-V.ay)/rs,wy=(py*wd+sa*X)/ca,z=(q*wy-Y)/V.t,px=ca*X+sa*wy,dx=(cx-px)/U,dz=z/U-wr,r=Math.hypot(dx,dz)/(wr*.76);if(r>1)continue;
+          const c=F(Math.atan2(dz,dx),r),l=.9+.14*dz/wr;R+=c[0]*l;G+=c[1]*l;B+=c[2]*l;k++}
+        if(k>4)d[(oy+y)*w+ox+x]=u32([R/k,G/k,B/k].map(v=>Math.min(255,Math.round(v))))}}}}
 export function carSheet(id,hex){const k=id+hex;if(cache.has(k))return cache.get(k);if(cache.size>13)cache.delete(cache.keys().next().value);const c=dye(id,A.cars[id],hex,RACE);cache.set(k,c);return c}
 // garage turntable: large sprites, fetched when first needed
 const big={},bigDye=new Map();const BW=204,BH=216;

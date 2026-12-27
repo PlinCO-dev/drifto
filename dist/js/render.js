@@ -1,12 +1,12 @@
 import {spec} from './dials.js';import {sizeOf,drawGauge} from './gauges.js';
 import {mark} from './practice.js';import {tandemBonus,nosMax,beside} from './physics.js';
-import {wrapText} from './crowd.js';
+import {SMOKES} from './wheels.js';import {wrapText} from './crowd.js';
 import {A,ATLAS,carSheet,drawCar,glint,text,CELL} from './assets.js';
 import {N64,N16,N32,nz,hash} from './track.js';import {mk} from './canvas.js';
 export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870'];
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 // ---- generated effect sprites ----
-const smoke={};function smokeSet(k){if(smoke[k])return smoke[k];const pal={dry:[[250,250,252],[218,222,232],[176,182,200]],wet:[[190,214,240],[140,168,206],[96,120,166]],snow:[[255,255,255],[226,238,252],[186,204,232]]}[k];
+const smoke={};export function smokeSet(k){if(smoke[k])return smoke[k];const pal={dry:[[250,250,252],[218,222,232],[176,182,200]],wet:[[190,214,240],[140,168,206],[96,120,166]],snow:[[255,255,255],[226,238,252],[186,204,232]]}[k]||SMOKES[k].pal;
   return smoke[k]=Array.from({length:30},(_,i)=>{const r=2+i*1.15,S=Math.ceil(r*2)+2,c=mk(S,S),g=c.getContext('2d');for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=x-S/2+.5,dy=y-S/2+.5,q=Math.hypot(dx,dy)/r+(hash(x>>1,y>>1,i)-.5)*.5;if(q>1||(q>.72&&BAY[(y&3)*4+(x&3)]<(q-.72)*3))continue;const t=pal[(dx+dy)/r<-.35?0:(dx+dy)/r<.5?1:2];g.fillStyle=`rgb(${t})`;g.fillRect(x,y,1,1)}return c})}
 let cone,glow={},mist;
 function beam(){if(cone)return cone;const W=150,H=110;cone=mk(W,H);const g=cone.getContext('2d'),im=g.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(const o of[-3.5,3.5]){const dx=x+4,dy=y-H/2-o,a=Math.abs(Math.atan2(dy,dx)),r=Math.hypot(dx,dy)/W;v+=Math.max(0,1-a/.42)**.8*Math.max(0,1-r)**.9*Math.min(1,x/6)*.85}
@@ -24,12 +24,12 @@ export function drawWorld(v,R,alpha){
   // ghost car
   const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;drawCar(g,carSheet(R.ghost.car,'#8ad8ff'),gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
   const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;drawCar(g,carSheet(R.leader.car,'#ffcc33'),la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
-  const smk=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||lo&&!p.big||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=smk[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a*(lo?.5:1);g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
-  parts(true); // the practice drivers' smoke lies on the road, under the cars
+  const plain=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||lo&&!p.big||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=(p.col?smokeSet(p.col):plain)[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a*(lo?.5:1);g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
+  parts(true); // big smoke lies on the road, under the cars
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
-  for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air||k.h>1){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.art||k.spec.id,k.paint),k.a+k.w*alpha,x,y);if(k.paint.endsWith('|gold'))glint(g,x,y,R.reduced?.2:R.time);
+  for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air||k.h>1){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.art||k.spec.id,k.paint),k.a+k.w*alpha,x,y);if(k.paint.split('|')[1]==='gold')glint(g,x,y,R.reduced?.2:R.time);
     if(k.brake>.1||k.hb){const ca=Math.cos(k.a),sa=Math.sin(k.a);g.globalCompositeOperation='lighter';const re=k.spec.hl-3,tw=k.spec.hwid-4;for(const s of[-tw,tw]){const X=Math.round(x-ca*re-sa*s),Y=Math.round(y-sa*re+ca*s-7);g.fillStyle='#a01410';g.fillRect(X-2,Y-1,5,3);g.fillStyle='#ff5030';g.fillRect(X-1,Y,3,1)}g.globalCompositeOperation='source-over'}}
   parts(false);
   // start / finish gantries stand over the cars

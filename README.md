@@ -52,6 +52,8 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - 1v1: two runs of one lap, leading and then chasing, each marked out of 100 (`judge` in `js/practice.js`). `LEVEL` sets how tough each driver is. Online rooms have free laps only.
 - Chasing in a 1v1, the gas eases off by itself so the car does not run into the leader (`chaseGas` in `js/practice.js`). `test/chase.mjs` measures it.
 - Gauges: `js/dials.js` lists each car's factory cluster and the ones on sale, `js/gauges.js` draws them. `test/dials.mjs` checks them.
+- Wheels and tyres: `js/wheels.js` lists the wheels, smoke colours and big smoke, sold once the second career run has started (`save.run`). Wheels are drawn over the finished car art in `js/assets.js`, from the wheel positions in `js/shapes.js`. `test/wheels.mjs` checks them.
+- The practice train is a rubber band (`crew` in `js/physics.js`): `BAND` and `SOFT` set how hard it pulls, `GAPS` in `js/practice.js` the spacing. `test/elastic.mjs` checks that the gaps are even and nobody lunges.
 - Practice pays no drift points: `bank` and `finish` both refuse it. Only the best free lap is saved.
 
 ## Deploy to Cloudflare
