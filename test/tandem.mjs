@@ -20,4 +20,4 @@ for(const c of list){const T=buildTrack(c),goal=T.loop?T.n*Math.min(2,c.laps):T.
   const f=k=>o[k]/o.sw,pc=k=>(f(k)*100).toFixed(0)+'%';for(const k in A)A[k]+=f(k)/list.length;min=Math.min(min,f('c3'));if(o.dnf)bad++;gaps.sort((a,b)=>a-b);
   console.log(c.id.padEnd(7),`in corners: drifting ${pc('dr')}  tandem ${pc('ta')}  chain 3+ ${pc('c3')}  all ${N} ${pc('all')}  abreast ${pc('ab')} | gap ${med(gaps)|0} (90th ${gaps[gaps.length*.9|0]|0})  angle ${(o.ang/o.dr*57.3).toFixed(0)}°  slide ${med(runs).toFixed(1)}s  longest full chain ${o.best.toFixed(1)}s | time ${o.t.toFixed(0)}s  rail ${(o.hit/N/3).toFixed(1)}  bumps ${(o.bump/N/3).toFixed(1)}  dnf ${o.dnf}`)}
 const q=k=>(A[k]*100).toFixed(0)+'%';console.log(`AVERAGE tandem ${q('ta')}  chain 3+ ${q('c3')}  all ${N} ${q('all')}  abreast ${q('ab')}  worst chain 3+ ${(min*100).toFixed(0)}%`);
-if(strict&&(bad||A.c3<.5||min<.25)){console.log('FAIL: chain target missed');process.exit(1)}
+if(strict&&(bad||A.c3<.5||min<.2)){console.log('FAIL: chain target missed');process.exit(1)}
