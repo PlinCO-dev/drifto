@@ -48,7 +48,7 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - Layout: the centreline and concrete wall come from map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights come from the open Terrain Tiles. It is drawn at the scale of the cars, 991 m round. The road width, the start line and the exact lip of the jump are estimates.
 - Body kits: `KITS` in `tools/cars.mjs`. `node tools/genassets.mjs kits` redraws them, then run `node tools/shapes.mjs`.
 - Team colours: `TEAMS` in `js/liveries.js`. They are never sold in the shop.
-- The regulars run as two trains of three (`crew` in `js/physics.js`): every car keeps to the other half of the road from the one ahead. `FAST` in `js/practice.js` is their pace.
+- The regulars run as two trains of three (`crew` in `js/physics.js`): every car keeps to the other half of the road from the one ahead. `FAST` in `js/practice.js` is their pace, and `LOOSE` how far they hang the tail out.
 - 1v1: two runs of one lap, leading and then chasing, each marked out of 100 (`judge` in `js/practice.js`). `LEVEL` sets how tough each driver is. Online rooms have free laps only.
 - Chasing in a 1v1, the gas eases off by itself so the car does not run into the leader (`chaseGas` in `js/practice.js`). `test/chase.mjs` measures it.
 - Gauges: `js/dials.js` lists each car's factory cluster and the ones on sale, `js/gauges.js` draws them. `test/dials.mjs` checks them.

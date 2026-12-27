@@ -7,7 +7,7 @@ export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870'];
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 // ---- generated effect sprites ----
 const smoke={};function smokeSet(k){if(smoke[k])return smoke[k];const pal={dry:[[250,250,252],[218,222,232],[176,182,200]],wet:[[190,214,240],[140,168,206],[96,120,166]],snow:[[255,255,255],[226,238,252],[186,204,232]]}[k];
-  return smoke[k]=Array.from({length:12},(_,i)=>{const r=2+i*1.15,S=Math.ceil(r*2)+2,c=mk(S,S),g=c.getContext('2d');for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=x-S/2+.5,dy=y-S/2+.5,q=Math.hypot(dx,dy)/r+(hash(x>>1,y>>1,i)-.5)*.5;if(q>1||(q>.72&&BAY[(y&3)*4+(x&3)]<(q-.72)*3))continue;const t=pal[(dx+dy)/r<-.35?0:(dx+dy)/r<.5?1:2];g.fillStyle=`rgb(${t})`;g.fillRect(x,y,1,1)}return c})}
+  return smoke[k]=Array.from({length:30},(_,i)=>{const r=2+i*1.15,S=Math.ceil(r*2)+2,c=mk(S,S),g=c.getContext('2d');for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=x-S/2+.5,dy=y-S/2+.5,q=Math.hypot(dx,dy)/r+(hash(x>>1,y>>1,i)-.5)*.5;if(q>1||(q>.72&&BAY[(y&3)*4+(x&3)]<(q-.72)*3))continue;const t=pal[(dx+dy)/r<-.35?0:(dx+dy)/r<.5?1:2];g.fillStyle=`rgb(${t})`;g.fillRect(x,y,1,1)}return c})}
 let cone,glow={},mist;
 function beam(){if(cone)return cone;const W=150,H=110;cone=mk(W,H);const g=cone.getContext('2d'),im=g.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(const o of[-3.5,3.5]){const dx=x+4,dy=y-H/2-o,a=Math.abs(Math.atan2(dy,dx)),r=Math.hypot(dx,dy)/W;v+=Math.max(0,1-a/.42)**.8*Math.max(0,1-r)**.9*Math.min(1,x/6)*.85}
     v=Math.min(1,v);v=Math.floor(v*9+BAY[(y&3)*4+(x&3)]*.9)/9;const o=(y*W+x)*4;im.data[o]=255*v;im.data[o+1]=242*v;im.data[o+2]=206*v;im.data[o+3]=255}g.putImageData(im,0,0);return cone}
@@ -24,7 +24,7 @@ export function drawWorld(v,R,alpha){
   // ghost car
   const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;drawCar(g,carSheet(R.ghost.car,'#8ad8ff'),gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
   const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;drawCar(g,carSheet(R.leader.car,'#ffcc33'),la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
-  const smk=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||!vis(p.x,p.y,24))continue;const q=p.t/p.l,s=smk[Math.min(11,(p.s+q*p.g)|0)];g.globalAlpha=(1-q)*p.a;g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
+  const smk=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=smk[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a;g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);

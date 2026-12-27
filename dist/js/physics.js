@@ -16,6 +16,7 @@ export const DT=1/120;
 // Door to door (c.door): what TCS Off means for the whole field. The slide needs more angle for the same bend, with the same bite
 // at full angle, and rivals pair up side by side instead of lining up nose to tail. The other modes never use any of it.
 const DS=globalThis.DUNE?.ds||1.27,DP=globalThis.DUNE?.dp||1.4,DCAP=globalThis.DUNE?.cap||1.06,STAG=globalThis.DUNE?.stag??12,SEP=globalThis.DUNE?.sep||100;
+const slick=c=>SLICK*(c.loose||1); // loose: rear tyres that let go further, so the same bend takes a bigger angle (the practice regulars)
 const need=(c,v)=>c.door?Math.asin(Math.min(.88,(Math.max(0,v)/DS)**(1/DP))):Math.asin(Math.min(.8,v/SLICK)); // slide angle that turns the car at v rad/s
 // Steering help on the road, per mode. TRACK: how much the car follows the road by itself. CARVE: extra turn in answer to the player's
 // own steering, which makes up for it. GUARD: help away from the rail, only from RIM (share of the half width) outward.
@@ -82,7 +83,7 @@ export function stepCar(c,inp,T,dt,events){
     if(kick){c.drift=true;c.dt=0;c.low=0;c.ang=as;c.w*=.4;c.side=turn>.1?Math.sign(steer):Math.sign(-slip)||1}}
   else{c.dt+=dt;const sweep=inp.gas>.3&&Kn*c.side>1/1100&&steer*c.side>-.5; // foot in, still in the bend: stay sideways
     c.low=as<(sweep?.05:turn<.3?.15:.07)&&!inp.hb?(c.low||0)+dt:0;if(c.low>(turn<.3?.16:.4)||spd<70)c.drift=false}
-  const lim=(c.drift?s.slide*SLIDE*(inp.hb?.9:1):s.grip*HOOK)*grip*(c.hop?.6:1);let al=cl(c.drift&&c.door?-Math.sign(vl)*DS*spd*Math.abs(vl/Math.max(1,spd))**DP:-vl*(c.drift?SLICK:8),-lim,lim);
+  const lim=(c.drift?s.slide*SLIDE*(inp.hb?.9:1):s.grip*HOOK)*grip*(c.hop?.6:1);let al=cl(c.drift&&c.door?-Math.sign(vl)*DS*spd*Math.abs(vl/Math.max(1,spd))**DP:-vl*(c.drift?slick(c):8),-lim,lim);
   // yaw
   const low=cl(spd/130,0,1),hi=1-.42*cl((spd-160)/340,0,1);let tw=steer*s.steer*1.14*low*hi*(vf<-5?-1:1)*(g<1?.95:1);
   const ci=T.I(c.i+2),road=Math.atan2(T.ty[ci],T.tx[ci]),fwd=vf>60&&Math.cos(road-c.a)>0,A=(c.assist??.5)*(c.ai?1:tc?tc.aid:HELP);
@@ -92,7 +93,7 @@ export function stepCar(c,inp,T,dt,events){
     // Steering in tightens it, easing off widens it. The angle builds and fades; it never snaps.
     const q=steer*c.side,kv=t=>T.k[T.I(c.i+Math.round(c.spd*t/T.d))]*c.side,kk=Math.max(kv(.1),kv(.4)*.75,0),on=inp.gas>.3||inp.hb;
     const hold=on?need(c,spd*kk)*(c.ai?.92:.34+.3*A):0,ask=inp.slip??(q>=0?hold+(.42-s.awd*.06+(s.angle||0)*.5)*q:hold+q*(turn>.6&&c.dt>.25?.7:.34));
-    const ang=c.ang+=(Math.min((tc?tc.cap:c.door?DCAP:.88)+c.pull*(.27+(s.angle||0)),ask+(inp.slip==null&&q>-.1?c.pull*(KICK+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8:5)),want=-c.side*ang;
+    const ang=c.ang+=(Math.min((tc?tc.cap:c.door?DCAP:c.loose?1.12:.88)+c.pull*(.27+(s.angle||0)),ask+(inp.slip==null&&q>-.1?c.pull*(KICK+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8:5)),want=-c.side*ang;
     const vr=al*Math.cos(slip)/Math.max(90,spd); // how fast the direction of travel is turning
     tw=vr+cl((slip-want)*(4+A*1.4),-RATE,RATE);c.w+=(tw-c.w)*Math.min(1,dt*(9+A*5))}
   else c.w+=(tw-c.w)*Math.min(1,dt*10);
@@ -259,8 +260,8 @@ export function drive(ai,c,T,cars,lead,dt){
   const inp={steer:0,gas:over<-6?push:over<10?.7:over<26?.4:0,brake:over>26?cl((over-16)/90,0,1):0,hb:false};
   const mateGo=m&&m.drift&&m.s-c.s<155&&bend;
   if(bend&&c.spd>125&&Math.abs(c.slip)<1.2&&(c.drift||Math.abs(k1)>1/1200||mateGo)){ // slide: choose an angle, let the gyro hold it
-    const sd=Math.sign(bend),K=Math.max(k1*sd,k2*sd*.8,0),want=c.door?need(c,c.spd*K):Math.asin(Math.min(.9,c.spd*K/SLICK)),err=(c.lat-c.lane)*sd/T.hw,drift=(c.vx*-T.ty[c.i]+c.vy*T.tx[c.i])*sd/Math.max(120,c.spd); // err +: too far inside, drift +: heading further in
-    let ang=cl(want+(c.door?.09:ai.crew?ai.crew.slim?0:ai.crew.hang??.14:.05)-err*(ai.sd||pal?HOLDL:.45)-drift*(ai.sd||pal?HOLDD:.9),c.door?.24:.17,c.door?1.02:.8);if(pal&&pal.drift&&pal.slip*sd<0)ang=ang*.75+cl(Math.abs(pal.slip),.24,1)*.25;if(m&&m.drift&&m.slip*sd<0&&m.s-c.s<160)ang=ang*.6+cl(Math.abs(m.slip),.17,.8)*.4; // copy the angle of the car ahead
+    const sd=Math.sign(bend),K=Math.max(k1*sd,k2*sd*.8,0),want=c.door?need(c,c.spd*K):Math.asin(Math.min(c.loose?.86:.9,c.spd*K/slick(c))),err=(c.lat-c.lane)*sd/T.hw,drift=(c.vx*-T.ty[c.i]+c.vy*T.tx[c.i])*sd/Math.max(120,c.spd); // err +: too far inside, drift +: heading further in
+    let ang=cl(want+(c.door?.09:ai.crew?ai.crew.slim?0:ai.crew.hang??.14:.05)-err*(ai.sd||pal?HOLDL:.45)-drift*(ai.sd||pal?HOLDD:.9),c.door?.24:.17,c.door?1.02:c.loose?1.08:.8);if(pal&&pal.drift&&pal.slip*sd<0)ang=ang*.75+cl(Math.abs(pal.slip),.24,1)*.25;if(m&&m.drift&&m.slip*sd<0&&m.s-c.s<160)ang=ang*.6+cl(Math.abs(m.slip),.17,c.loose?1.05:.8)*.4; // copy the angle of the car ahead
     inp.slip=ang;inp.steer=sd*.5;
     if(!c.drift||c.side!==sd){inp.steer=sd*(c.drift?1:.3);if(c.drift)inp.slip=undefined;else inp.hb=true}
     if(c.drift){inp.gas=Math.max(inp.gas,over<40?.45:.35);inp.brake*=.6}

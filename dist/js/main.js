@@ -80,6 +80,9 @@ function fx(c,dt){if(c.air){c.wp=null;return}if(c.nt>0&&Math.random()<dt*90){con
   const T=R.T,ca=Math.cos(c.a),sa=Math.sin(c.a),as=Math.abs(c.slip),sl=(c.drift&&as>.12)||(c.hb&&c.spd>60)||(c.gas>.8&&c.spd<70&&c.spd>4&&R.t<1.6);
   const ar=-c.spec.axR,tr=c.spec.hwid-3,w=[-tr,tr].map(s=>[c.x-ca*ar-sa*s,c.y-sa*ar+ca*s]);
   if(sl){if(c.wp)w.forEach((q,i)=>R.W.skid(c.wp[i][0],c.wp[i][1],q[0],q[1],.10+Math.min(.12,as*.14)));c.wp=w;c.sm=(c.sm||0)+dt*(14+34*Math.min(1,as*1.4))*(c.spd>40?1:.7);
+    if(c.bot){ // the practice regulars are on show: thick clouds that hang over the road behind them. Only drawn up near a player.
+      if(!R.humans.some(h=>Math.abs(h.car.x-c.x)+Math.abs(h.car.y-c.y)<1100)){c.sm=0;return}
+      while(c.sm>1){c.sm-=.62;if(R.smoke.length>1100)break;const q=w[Math.random()*2|0];R.smoke.push({x:q[0]+(Math.random()-.5)*6,y:q[1]-2,vx:c.vx*.16+(Math.random()-.5)*60,vy:c.vy*.16+(Math.random()-.5)*60,t:0,l:1.4+Math.random()*1.5,s:5+Math.random()*5,g:12+Math.random()*10,up:12+Math.random()*18,a:.56+Math.min(.24,as*.26),z:Math.random()<.2,big:1})}return}
     while(c.sm>1){c.sm--;if(R.smoke.length>520)break;const q=w[Math.random()*2|0];R.smoke.push({x:q[0],y:q[1]-2,vx:c.vx*.22+(Math.random()-.5)*34,vy:c.vy*.22+(Math.random()-.5)*34,t:0,l:.7+Math.random()*.7,s:2+Math.random()*3,g:6+Math.random()*4,up:8+Math.random()*10,a:.62,z:Math.random()<.45})}}
   else{c.wp=null;if((T.c.wet||T.c.snow)&&c.spd>150&&Math.random()<dt*22&&R.smoke.length<420){const q=w[Math.random()*2|0];R.smoke.push({x:q[0],y:q[1],vx:c.vx*.1,vy:c.vy*.1,t:0,l:.4,s:0,g:3,up:4,a:.4,z:true})}}}
 function ranking(){const f=c=>c.done?1e7-c.place:c.prog+((c.x-R.T.x[c.i])*R.T.tx[c.i]+(c.y-R.T.y[c.i])*R.T.ty[c.i])/R.T.d;R.rank=[...R.cars].sort((a,b)=>f(b)-f(a))}
@@ -129,7 +132,7 @@ function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))re
   for(const e of L){if(e===a)continue;const q=e.getBoundingClientRect(),dx=q.left+q.width/2-X,dy=q.top+q.height/2-Y,[p,o]=dir==='left'?[-dx,dy]:dir==='right'?[dx,dy]:dir==='up'?[-dy,dx]:[dy,dx];if(p<6||(dir==='left'||dir==='right')&&(q.bottom<=r.top||q.top>=r.bottom))continue;const s=p+Math.abs(o)*(dir==='up'||dir==='down'?.7:3);if(s<bs){bs=s;b=e}}
   if(!b&&a.type==='range'&&dir==='up')b=$('.screen:not([hidden]) [data-first]'); // left and right move the slider, so give it a way out
   if(b){b.focus({focusVisible:true});b.scrollIntoView({block:'nearest',inline:'nearest'});snd.ui('mv')}}
-setNav((dev,a,rep)=>{snd.unlock();if(loading)return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
+setNav((dev,a,rep)=>{snd.unlock();if(loading||stir())return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
   if(screen==='results'&&(rep||performance.now()-shownAt<900))return; // thumbs are still on the stick and gas
   if(screen==='race'){if((a==='start'||(a==='back'&&dev==='k1'))&&!rep)pause(true);return}
   if(screen==='pause'&&(a==='start'||a==='back'))return pause(false);
@@ -178,7 +181,14 @@ for(const b of $$('[data-ico]'))b.insertAdjacentHTML('afterbegin',icon(b.dataset
 // the settings stay folded away until the gear is pressed
 function setOpen(on){$('#t-tog').hidden=!on;$('#t-set').setAttribute('aria-expanded',on);$('#title').classList.toggle('open',on);if(on)$('#t-tog').scrollIntoView({block:'nearest'})}
 $('#t-set').onclick=()=>setOpen($('#t-tog').hidden);
-function rTitle(){setOpen(false);toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
+// Left alone for three seconds, the title menu fades out and the demo behind it has the screen to itself. The first touch, key,
+// button or move of the mouse only brings the menu back. It stays while the settings are open or a message is showing.
+const IDLE=3000;let stirred=performance.now(),wokeAt=-1e9;
+function stir(){const t=stirred=performance.now();if(document.body.classList.contains('idle')){document.body.classList.remove('idle');wokeAt=t}return screen==='title'&&t-wokeAt<120}
+for(const n of['pointerdown','pointermove','wheel','keydown','input','focusin'])addEventListener(n,stir,{capture:true,passive:true});
+addEventListener('click',e=>{if(screen==='title'&&performance.now()-wokeAt<700&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true);
+setInterval(()=>{if(screen!=='title'){document.body.classList.remove('idle');stirred=performance.now()}else if(!$('#t-tog').hidden||!$('#note').hidden||document.hidden)stirred=performance.now();else if(performance.now()-stirred>=IDLE)document.body.classList.add('idle')},200);
+function rTitle(){stirred=performance.now();setOpen(false);toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
 $('#t-go').onclick=()=>{stage=null;drill='';show('setup')};$('#t-prac').onclick=()=>{stage=null;drill='';show('practice')};$('#t-net').onclick=()=>show('online');$('#t-career').onclick=()=>{drill='';const P=due(save.cars[0],save.paints[0]);if(P.length)award(P,'career');else show('career')};$('#t-liv').onclick=()=>openShop(null,'title','liv');$('#t-save').onclick=()=>show('savedata');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');

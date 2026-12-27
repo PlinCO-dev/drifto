@@ -11,7 +11,7 @@ button:hover{background:#fff}button:active{transform:translateY(3px);box-shadow:
 button:focus-visible,.course:focus-visible{outline:4px solid var(--yel);outline-offset:2px}button.big{background:var(--red);color:#fff;font-size:32px;line-height:1.2;padding:10px 32px}button.big:hover{background:#f04c3e}
 [role=radio][aria-checked=true]{background:var(--yel)}.tog{display:contents}.tog b{font-weight:400;color:#a8281e}
 progress{appearance:none;width:min(420px,100%);height:20px;border:0;background:#0008;border-radius:2px;display:block}progress::-webkit-progress-bar{background:var(--ink)}progress::-webkit-progress-value{background:var(--yel)}progress::-moz-progress-bar{background:var(--yel)}
-.poster>:first-child{margin-top:auto}.poster>*{flex:none}.poster{overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:20px;background:linear-gradient(#0000 25%,#0b1024e0 88%)}
+.poster>:first-child{margin-top:auto}.poster>*{flex:none}.poster{overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:20px;background:linear-gradient(#0000 35%,#0b102480 92%)}
 .logo{display:flex;align-items:flex-end;gap:18px;text-shadow:0 4px 0 #0b1024,4px 0 0 #0b1024,-4px 0 0 #0b1024,0 -4px 0 #0b1024,0 9px 0 #0b1024}.logo b{font-size:min(160px,34vh,32vw);line-height:.9;font-weight:400;color:var(--red)}.logo h1{font-size:clamp(40px,min(9.5vw,20vh),96px);line-height:.95}
 .poster nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.poster p{text-shadow:0 2px 0 #0b1024}
 .sheet{background:#0d1c40d9;overflow:auto;display:flex;flex-direction:column;gap:14px}.mid,#how{align-items:center}.mid>*,#how>*{margin:auto}
@@ -140,3 +140,9 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 .dials{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.part.dial{grid-template-columns:140px minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:96px}.part.dial canvas{width:140px;height:80px;object-fit:contain}.part.dial .inf{grid-column:2;font-size:16px}.part.dial em{grid-column:2;grid-row:3;text-align:start}
 @media(max-width:640px){.dials{grid-template-columns:minmax(0,1fr)}}@media(max-height:560px) and (min-width:600px){.shop:has(.dials) .stage canvas{width:84px}.part.dial .inf{display:none}}
 @media(max-height:560px) and (min-width:600px){#sh-dial{max-width:190px}.shop:has(.dials) .slot{gap:4px;padding:8px 12px}}
+/* the title menu lets the demo show through, and fades away when nobody touches anything */
+.home button{background:#f4f4eea3;box-shadow:0 3px 0 #0006}.home button:hover,.home button:focus-visible{background:#f4f4eee6}.home nav .big{background:#e23a2eb3;text-shadow:0 2px 0 #0b102499}.home nav .big:hover,.home nav .big:focus-visible{background:#e23a2ee6}.home #t-set[aria-expanded=true]{background:#ffd21ed9}
+.home .set{background:#0b102466}.home .set button,.home .set .vol{background:#17489cb3}.home .set button:hover,.home .set button:focus-visible{background:#17489cf0}
+#title,#wake{transition:opacity .5s}.idle #title{opacity:0;pointer-events:none}.idle #title *{pointer-events:none}
+#wake{position:fixed;inset:auto 0 calc(14px + var(--b));margin:0;text-align:center;opacity:0;pointer-events:none;text-shadow:0 2px 0 #0b1024}.idle #wake{opacity:.7}
+@media(prefers-reduced-motion:reduce){#title,#wake{transition:none}}
