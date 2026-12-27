@@ -1,4 +1,4 @@
-import {CARS,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals} from './practice.js';
+import {icon} from './icons.js';import {CARS,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals} from './practice.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';import {mk} from './canvas.js';
 import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive,DT} from './physics.js';
@@ -135,7 +135,7 @@ setNav((dev,a,rep)=>{snd.unlock();if(loading)return;if(a==='typed')return screen
   if(a==='tune'||a==='cars')return;
   if(dev[0]==='g'&&document.activeElement.matches('input:not([type=range])')&&a!=='start'&&a!=='back'){if(!rep||a!=='ok')padType(document.activeElement,a);return}
   if(a==='ok'||a==='start'){if(!rep){const e=document.activeElement;if(items().includes(e)){snd.ui('ok');e.click()}else focusFirst()}}
-  else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
+  else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='title'){if(!$('#t-tog').hidden){snd.ui('back');setOpen(false);$('#t-set').focus({focusVisible:true})}}else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
 addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?'t':'k1'},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
 function pause(on){if(R?.online&&!R.over){if(screen==='race'||screen==='pause')show(on?'pause':'race');return} // nobody can stop an online race: this only opens the menu
@@ -172,7 +172,11 @@ function tiltFor(){if(!isTouch)return;const n=tiltName(),on=(n?save.tilts[n]:und
 $('#ttilt').onclick=tiltFlip;
 if(isTouch)addEventListener('click',e=>{if(askTilt&&!e.target.closest?.('[data-tilt],input')){tiltStart();heldTap=true;setTimeout(()=>heldTap=false)}},true);let heldTap=false;
 tiltFor();
-function rTitle(){toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
+for(const b of $$('[data-ico]'))b.insertAdjacentHTML('afterbegin',icon(b.dataset.ico));
+// the settings stay folded away until the gear is pressed
+function setOpen(on){$('#t-tog').hidden=!on;$('#t-set').setAttribute('aria-expanded',on);$('#title').classList.toggle('open',on);if(on)$('#t-tog').scrollIntoView({block:'nearest'})}
+$('#t-set').onclick=()=>setOpen($('#t-tog').hidden);
+function rTitle(){setOpen(false);toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
 $('#t-go').onclick=()=>{stage=null;drill='';show('setup')};$('#t-prac').onclick=()=>{stage=null;drill='';show('practice')};$('#t-net').onclick=()=>show('online');$('#t-career').onclick=()=>{drill='';const P=due(save.cars[0],save.paints[0]);if(P.length)award(P,'career');else show('career')};$('#t-liv').onclick=()=>openShop(null,'title','liv');$('#t-save').onclick=()=>show('savedata');$('#t-how').onclick=()=>show('how');$('#how-back').onclick=()=>show('title');
