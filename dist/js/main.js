@@ -80,9 +80,11 @@ function fx(c,dt){if(c.air){c.wp=null;return}if(c.nt>0&&Math.random()<dt*90){con
   const T=R.T,ca=Math.cos(c.a),sa=Math.sin(c.a),as=Math.abs(c.slip),sl=(c.drift&&as>.12)||(c.hb&&c.spd>60)||(c.gas>.8&&c.spd<70&&c.spd>4&&R.t<1.6);
   const ar=-c.spec.axR,tr=c.spec.hwid-3,w=[-tr,tr].map(s=>[c.x-ca*ar-sa*s,c.y-sa*ar+ca*s]);
   if(sl){if(c.wp)w.forEach((q,i)=>R.W.skid(c.wp[i][0],c.wp[i][1],q[0],q[1],.10+Math.min(.12,as*.14)));c.wp=w;c.sm=(c.sm||0)+dt*(14+34*Math.min(1,as*1.4))*(c.spd>40?1:.7);
-    if(c.bot){ // the practice regulars are on show: thick clouds that hang over the road behind them. Only drawn up near a player.
+    if(c.bot){ // the practice regulars are on show: an unbroken bank of smoke along the outside of the bend. Only drawn up near a player.
+      c.sm+=dt*Math.max(0,c.spd-230)*.2;
       if(!R.humans.some(h=>Math.abs(h.car.x-c.x)+Math.abs(h.car.y-c.y)<1100)){c.sm=0;return}
-      while(c.sm>1){c.sm-=.62;if(R.smoke.length>1100)break;const q=w[Math.random()*2|0];R.smoke.push({x:q[0]+(Math.random()-.5)*6,y:q[1]-2,vx:c.vx*.16+(Math.random()-.5)*60,vy:c.vy*.16+(Math.random()-.5)*60,t:0,l:1.4+Math.random()*1.5,s:5+Math.random()*5,g:12+Math.random()*10,up:12+Math.random()*18,a:.56+Math.min(.24,as*.26),z:Math.random()<.2,big:1})}return}
+      const ux=c.vx/c.spd,uy=c.vy/c.spd,on=ca*ux+sa*uy,out=Math.min(1,as*1.6)*70/(Math.hypot(ca-on*ux,sa-on*uy)||1),ox=-(ca-on*ux)*out,oy=-(sa-on*uy)*out; // it rolls off the outside of the bend, where the tail points, and leaves the cars behind in the clear
+      while(c.sm>1){c.sm-=.62;if(R.smoke.length>1100)break;const q=w[Math.random()*2|0];R.smoke.push({x:q[0]+(Math.random()-.5)*6,y:q[1]-2,vx:c.vx*.1+ox+(Math.random()-.5)*50,vy:c.vy*.1+oy+(Math.random()-.5)*50,t:0,l:.5+Math.random()*.6,s:5+Math.random()*5,g:9+Math.random()*7,up:12+Math.random()*18,a:.56+Math.min(.24,as*.26),z:Math.random()<.06,big:1})}return}
     while(c.sm>1){c.sm--;if(R.smoke.length>520)break;const q=w[Math.random()*2|0];R.smoke.push({x:q[0],y:q[1]-2,vx:c.vx*.22+(Math.random()-.5)*34,vy:c.vy*.22+(Math.random()-.5)*34,t:0,l:.7+Math.random()*.7,s:2+Math.random()*3,g:6+Math.random()*4,up:8+Math.random()*10,a:.62,z:Math.random()<.45})}}
   else{c.wp=null;if((T.c.wet||T.c.snow)&&c.spd>150&&Math.random()<dt*22&&R.smoke.length<420){const q=w[Math.random()*2|0];R.smoke.push({x:q[0],y:q[1],vx:c.vx*.1,vy:c.vy*.1,t:0,l:.4,s:0,g:3,up:4,a:.4,z:true})}}}
 function ranking(){const f=c=>c.done?1e7-c.place:c.prog+((c.x-R.T.x[c.i])*R.T.tx[c.i]+(c.y-R.T.y[c.i])*R.T.ty[c.i])/R.T.d;R.rank=[...R.cars].sort((a,b)=>f(b)-f(a))}

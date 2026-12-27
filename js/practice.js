@@ -1,16 +1,17 @@
 // Practice at Ebisu: free laps with a pack of computer drifters who never stop. No DOM.
 import {CARS} from './data.js';import {kit} from './dims.js';import {tuned} from './tuner.js';import {makeCar,makeAI} from './physics.js';
-// the regulars: car, team livery (liveries.js: TEAMS), paint, how good they are. The first three run as one train, the rest as another.
+// the regulars: car, team livery (liveries.js: TEAMS), paint, how good they are. They all run as one train, in this order.
 export const BOTS=[['s15','aoi','#1a3fb0',.9],['rps13','kitsune','#f0701e',.75],['fd3s','momiji','#f4f4f0',.85],['ae86','raijin','#2c2e38',.65],['jza80','matcha','#58c8a8',.8],['r34','yoru','#5a3a94',.8]];
 export const LEVEL=[2,0,1,0,1,2],TOUGH=['Easy','Medium','Hard']; // how tough each one is in a 1v1
-export const FAST=1.17,TRAIN=3,LOOSE=.45; // pace, cars per train, and how loose the rear is: lower means bigger angles
+export const FAST=1.12,CAP=450,TRAIN=6,LOOSE=.6; // pace in the bends, the leader's top speed (px/s), cars per train, and how loose the rear is: lower means bigger angles
+export const GAPS=[0,1.25,2.1,1.9,2.3,1.8]; // car lengths from the car ahead, centre to centre, as measured off a twelve-car train filmed from above
 const bot=(T,q)=>{const[id,team,paint,skill]=BOTS[q],base=CARS.find(c=>c.id===id),full=tuned(base,{engine:3,gear:3,tyres:3,angle:3,weight:3}),c=makeCar({...full,art:kit(id)},T,0,1);
   c.paint=paint+'|'+team;c.ai=makeAI(skill,q+1,0);c.ai.t=20;c.age=20;c.name=base.code;c.col='#dfe6f4';c.bot=team;return c};
-// already out on the course, sliding along nose to door, the two trains half a lap apart
-export function addBots(T,cars,n=BOTS.length){const out=[];for(let q=0;q<n;q++){const c=bot(T,q),id=q/TRAIN|0,k=q%TRAIN,side=k&1?-1:1;
+// already out on the course, in one file on one line, the last of them just ahead of the start
+export function addBots(T,cars,n=BOTS.length){const out=[];for(let q=0;q<n;q++){const c=bot(T,q),id=q/TRAIN|0,k=q%TRAIN,side=1;
   Object.assign(c.spec,{power:c.spec.power*1.25,top:Math.max(c.spec.top,560)}); // the slow cars have to keep up
-  const at=Math.round(T.n*(.22+.5*id)-k*88/T.d),i=T.I(at),off=side*T.hw*.44;Object.assign(c,{x:T.x[i]-T.ty[i]*off,y:T.y[i]+T.tx[i]*off,a:Math.atan2(T.ty[i],T.tx[i]),i,pi:i,prog:at,s:at*T.d,lat:off,vx:T.tx[i]*300,vy:T.ty[i]*300,spd:300,sv:300});
-  c.loose=LOOSE;c.ai.crew={id,side,fast:FAST,hang:.2,front:k?out[q-1]:null};out.push(c);cars.push(c)}}
+  const at=Math.round(T.n*.5*id+(1150-k*150)/T.d),i=T.I(at),off=0;Object.assign(c,{x:T.x[i]-T.ty[i]*off,y:T.y[i]+T.tx[i]*off,a:Math.atan2(T.ty[i],T.tx[i]),i,pi:i,prog:at,s:at*T.d,lat:off,vx:T.tx[i]*300,vy:T.ty[i]*300,spd:300,sv:300});
+  c.loose=LOOSE;c.ai.crew={id,side,fast:FAST,cap:CAP,hang:.2,file:true,gap:GAPS[k],front:k?out[q-1]:null};out.push(c);cars.push(c)}}
 // Everybody is on a different lap. Count the bots as less than half a lap from the player, so they see each other as neighbours.
 export function sameLap(cars,me,T){for(const c of cars){if(c===me||!c.bot)continue;const d=c.prog-me.prog,m=d>T.n/2?-T.n:d<-T.n/2?T.n:0;if(m){c.prog+=m;c.s+=m*T.d}}}
 // lap clock for a player. Answers the lap time when one is completed.

@@ -171,7 +171,13 @@ const next=(c,cars,dir)=>{let b=null,bd=REACH;for(const o of cars){if(o===c||o.d
 // They run in trains, quicker than any rival. Each car keeps to the other half of the road from the one ahead, most of a car
 // length back, and matches its speed, so a train slides through a bend as one and never touches. A player ahead who is quick
 // enough is joined for a while; anybody else is passed on the side with more room.
-// crew: front = the bot ahead in the train (none for its leader), fast = pace, foe = the other driver in a 1v1, chase = who follows
+// the line a drift train takes: in to the clipping point early in the bend, then out wide with the rear hanging over the far edge.
+// Bend just ahead pulls it in, bend already behind pushes it out. Every car takes it at the same place, so each slide and each
+// change of direction passes down the train from front to back.
+const WAITS=780; // px the leader may be ahead of a player before it starts to wait (the train itself is about 700 long)
+function trail(T){if(T.trail)return T.trail;const n=T.n,k=i=>cl(T.k[T.I(i)]*330,-1,1),a=Math.round(120/T.d),b=Math.round(230/T.d);let L=new Float32Array(n);
+  for(let i=0;i<n;i++)L[i]=(k(i+a)*.5-k(i-b)*.44)*T.hw;for(let r=0;r<3;r++){const M=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=-9;j<=9;j++)s+=L[T.I(i+j)];M[i]=s/19}L=M}return T.trail=L}
+// crew: file = one car behind the other on that line. front = the bot ahead in the train (none for its leader), fast = pace, foe = the other driver in a 1v1, chase = who follows
 function crew(ai,c,T,cars,own,bendy,bend,dt){
   const q=ai.crew,L=T.len,W=T.hw*.56,to=o=>(((o.s-c.s)%L)+L*1.5)%L-L*.5,pace=Math.min(bendy*q.fast,c.spec.top*(1+(c.cu||0))*.97);let vs=pace,push=1.3,lane=(q.side||1)*T.hw*.44,m=null;
   q.slim=Math.max(0,(q.slim||0)-dt);
@@ -180,15 +186,21 @@ function crew(ai,c,T,cars,own,bendy,bend,dt){
     if(q.chase){lane=cl(o.lat+ai.sd*66,-W,W);const near=Math.abs(lane-o.lat)<46;vs=follow(o,near?Math.max(112,q.gap):q.gap,1.16);if(g<20)vs=Math.min(vs,o.sv-30)}
     else if(g<-q.wait)vs=Math.max(pace*.62,Math.min(pace,o.sv+30-(-g-q.wait)*.3))} // wait for a partner who has dropped off
   else{
-    if(q.front){const o=q.front;lane=-Math.sign(o.ai?.crew?.now||o.lat||1)*T.hw*.44;const alone=Math.abs(o.lat-c.lat)<46;vs=follow(o,alone?118:84,1.14);push=1.6}
+    if(q.file&&!q.front){let back=9e9;for(const o of cars)if(!o.ai&&!o.done){const d=((c.s-o.s)%L+L)%L;back=Math.min(back,d>L*.6?d-L*1.6:d)} // back: how far behind the leader the nearest player is, below 0 = ahead
+      const ease=back>9e8?1:back<0?1.05:1-cl((back-WAITS)/400,0,1)*.24;q.ease=ease;vs=Math.min(vs*ease,q.cap*ease)} // the leader holds back on the straights, so the train stays whole, and waits for a player behind it
+    if(q.file){if(q.front)q.ease=q.front.ai.crew.ease??1;q.loose??=c.loose;c.loose+=(q.loose*(1-1.9*(1-Math.min(1,q.ease)))-c.loose)*Math.min(1,dt*2)} // slower, with looser tyres, is just as sideways
+    if(q.file)lane=trail(T)[T.I(c.i+Math.round(c.spd*.3/T.d))];
+    if(q.front&&q.file){const o=q.front,len=c.spec.hl+o.spec.hl,open=1-cl((Math.min(Math.abs(c.slip),Math.abs(o.slip))-.25)*4,0,1),g=to(o);m=o; // close up once both are sideways, open out again on the straights
+      vs=Math.min(Math.max(o.sv,80)+cl((g-Math.max(q.gap*len,len*(1.05+.4*open)))*2.8,-130,170),pace*1.3);push=2}
+    else if(q.front){const o=q.front;lane=-Math.sign(o.ai?.crew?.now||o.lat||1)*T.hw*.44;const alone=Math.abs(o.lat-c.lat)<46;vs=follow(o,alone?118:84,1.14);push=1.6}
     else{let g=L;for(const o of cars)if(o.ai?.crew&&o!==c&&o.ai.crew.id!==q.id){const d=((o.s-c.s)%L+L)%L;g=Math.min(g,d)}vs*=1+cl((g/L-.42)*.4,-.12,.06)} // keep the trains apart
     for(const o of cars){if(o.ai||o.done)continue;const g=to(o);if(g<-150||g>620)continue;
       if(!q.front){const quick=o.sv>pace*.78&&g>50&&g<300;q.with=quick?(q.with||0)+dt:Math.max(0,(q.with||0)-dt*.5);if(quick&&q.with<9)vs=Math.min(vs,follow(o,Math.abs(o.lat-c.lat)<46?118:88,1.1))} // tandem with the player for a bit
       if(!q.by||Math.abs(o.lat)>30&&Math.abs(g)>120)q.by=o.lat>0?-1:1;lane=o.lat+q.by*80;if(Math.abs(lane)>T.hw*.78)lane=q.by*T.hw*.78;if(Math.abs(g)<150)q.slim=.3;
       if(g>40&&g<150&&Math.abs(o.lat-c.lat)<50)vs=Math.min(vs,Math.max(60,o.sv+(g-100)*1.6))}} // no room yet: do not hit them
   // nobody hits the car in front, whoever it is
-  for(const o of cars){if(o===c||o.done)continue;const g=to(o);if(g>30&&g<120&&Math.abs(o.lat-c.lat)<44)vs=Math.min(vs,o.sv+(g-98)*1.8);
-    if(Math.abs(g)<80&&o.ai?.crew&&Math.abs(o.lat-c.lat)<46)lane=cl(lane+Math.sign(c.lat-o.lat||q.side||1)*14,-T.hw*.66,T.hw*.66)}
+  for(const o of cars){if(o===c||o.done||q.file&&o===q.front)continue;const g=to(o);if(g>30&&g<120&&Math.abs(o.lat-c.lat)<44)vs=Math.min(vs,o.sv+(g-98)*1.8);
+    if(Math.abs(g)<80&&!q.file&&o.ai?.crew&&Math.abs(o.lat-c.lat)<46)lane=cl(lane+Math.sign(c.lat-o.lat||q.side||1)*14,-T.hw*.66,T.hw*.66)}
   q.now=lane;return{lane,vs,push,m}}
 export function drive(ai,c,T,cars,lead,dt){
   ai.t+=dt;c.assist=1;const s=c.spec,G=T.c.grip||1,g=G+(1-G)*s.awd*.45,rg=Math.sqrt(g),d=T.d;
@@ -261,7 +273,7 @@ export function drive(ai,c,T,cars,lead,dt){
   const mateGo=m&&m.drift&&m.s-c.s<155&&bend;
   if(bend&&c.spd>125&&Math.abs(c.slip)<1.2&&(c.drift||Math.abs(k1)>1/1200||mateGo)){ // slide: choose an angle, let the gyro hold it
     const sd=Math.sign(bend),K=Math.max(k1*sd,k2*sd*.8,0),want=c.door?need(c,c.spd*K):Math.asin(Math.min(c.loose?.86:.9,c.spd*K/slick(c))),err=(c.lat-c.lane)*sd/T.hw,drift=(c.vx*-T.ty[c.i]+c.vy*T.tx[c.i])*sd/Math.max(120,c.spd); // err +: too far inside, drift +: heading further in
-    let ang=cl(want+(c.door?.09:ai.crew?ai.crew.slim?0:ai.crew.hang??.14:.05)-err*(ai.sd||pal?HOLDL:.45)-drift*(ai.sd||pal?HOLDD:.9),c.door?.24:.17,c.door?1.02:c.loose?1.08:.8);if(pal&&pal.drift&&pal.slip*sd<0)ang=ang*.75+cl(Math.abs(pal.slip),.24,1)*.25;if(m&&m.drift&&m.slip*sd<0&&m.s-c.s<160)ang=ang*.6+cl(Math.abs(m.slip),.17,c.loose?1.05:.8)*.4; // copy the angle of the car ahead
+    let ang=cl(want+(c.door?.09:ai.crew?ai.crew.slim?0:ai.crew.hang??.14:.05)-err*(ai.sd||pal?HOLDL:.45)-drift*(ai.sd||pal?HOLDD:.9),c.door?.24:.17,c.door?1.02:c.loose?1.08:.8);if(pal&&pal.drift&&pal.slip*sd<0)ang=ang*.75+cl(Math.abs(pal.slip),.24,1)*.25;if(m&&!ai.crew?.file&&m.drift&&m.slip*sd<0&&m.s-c.s<160)ang=ang*.6+cl(Math.abs(m.slip),.17,c.loose?1.05:.8)*.4; // copy the angle of the car ahead
     inp.slip=ang;inp.steer=sd*.5;
     if(!c.drift||c.side!==sd){inp.steer=sd*(c.drift?1:.3);if(c.drift)inp.slip=undefined;else inp.hb=true}
     if(c.drift){inp.gas=Math.max(inp.gas,over<40?.45:.35);inp.brake*=.6}

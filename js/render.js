@@ -24,7 +24,8 @@ export function drawWorld(v,R,alpha){
   // ghost car
   const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;drawCar(g,carSheet(R.ghost.car,'#8ad8ff'),gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
   const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;drawCar(g,carSheet(R.leader.car,'#ffcc33'),la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
-  const smk=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=smk[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a;g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
+  const smk=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||lo&&!p.big||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=smk[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a*(lo?.5:1);g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
+  parts(true); // the practice drivers' smoke lies on the road, under the cars
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
