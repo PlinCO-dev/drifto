@@ -4,7 +4,10 @@
 //   POST /api/records  {runs:[{id,course,name,car,score,secs,f}]}  up to four, one per player; each name keeps its best per course.
 //                      f is the path driven (js/trace.js). Without one that fits the course the time does not count.
 //   GET  /api/ghost?course=fuji&by=time|drift  -> {name,car,ms,score,f}  the best run that came with a path
+//   POST /api/room  -> {code}      GET /api/room/CODE?id=... (WebSocket)  an online room, see room.js
 import {DurableObject} from 'cloudflare:workers';
+import {Lobby,freshRoom} from './room.js';
+import {CODE,LEN,codeOk} from '../js/netcode.js';
 import {CARS,COURSES} from '../js/data.js';
 import {nameOk,scoreOk,timeOk,msOf,TOP} from '../js/rules.js';
 import {unpack,drove} from '../js/trace.js';
@@ -37,8 +40,29 @@ export class Board extends DurableObject{
       x(put+'excluded.ms<ghost.ms','time',...row);if(pts)x(put+'excluded.score>ghost.score','drift',...row)}
     return this.top()}
 }
+// One object per room code. Sockets may outlive the object in memory (hibernation), so members travel with their socket.
+const EMPTY=20*60e3; // an empty room is kept this long, so people can switch to a chat app to send the link
+export class Room extends DurableObject{
+  constructor(ctx,env){super(ctx,env);ctx.blockConcurrencyWhile(async()=>{const s=await ctx.storage.get('room');this.io={now:()=>Date.now(),keep:s=>{ctx.storage.put('room',s)},send:(ws,d)=>{try{ws.send(d)}catch{}},close:(ws,c,w)=>{try{ws.close(c,w)}catch{}}};
+    this.lobby=s?new Lobby(s,this.io):null;if(this.lobby)for(const ws of ctx.getWebSockets()){const m=ws.deserializeAttachment();if(m&&ws.readyState===1)this.lobby.on.set(ws,m)}})}
+  async open(code){if(this.lobby)return false;const s=freshRoom(code,Date.now());await this.ctx.storage.put('room',s);await this.ctx.storage.setAlarm(Date.now()+EMPTY);this.lobby=new Lobby(s,this.io);return true}
+  async fetch(q){const id=new URL(q.url).searchParams.get('id');const[a,b]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(b);
+    if(!this.lobby){b.send('{"t":"none"}');b.close(4004,'no such room')}else{const m=this.lobby.join(b,id);if(m)b.serializeAttachment(m)}return new Response(null,{status:101,webSocket:a})}
+  webSocketMessage(ws,d){const L=this.lobby;if(!L)return;if(typeof d!=='string')return L.data(ws,d);const ch=L.text(ws,d);if(ch)for(const[w,m]of ch==='all'?L.on:[[ws,L.on.get(ws)]])if(m)w.serializeAttachment(m)}
+  webSocketClose(ws){this.gone(ws)}
+  webSocketError(ws){this.gone(ws)}
+  gone(ws){this.lobby?.leave(ws);if(this.lobby&&!this.lobby.on.size)this.ctx.storage.setAlarm(Date.now()+EMPTY)}
+  async alarm(){if(this.lobby?.on.size){await this.ctx.storage.setAlarm(Date.now()+EMPTY);return}this.lobby=null;await this.ctx.storage.deleteAll()}
+}
+const made=new Map(); // rooms opened lately from one address, in memory only
+async function room(q,env,u){if(q.headers.get('origin')!==u.origin)return json({error:'origin'},403);
+  if(u.pathname==='/api/room'){if(q.method!=='POST')return json({error:'method'},405);const who=q.headers.get('cf-connecting-ip')||'?',now=Date.now(),t=(made.get(who)||[]).filter(x=>now-x<60000);if(t.length>=6)return json({error:'slow down'},429);t.push(now);if(made.size>5000)made.clear();made.set(who,t);
+    for(let k=0;k<8;k++){const r=crypto.getRandomValues(new Uint32Array(LEN)),code=[...r].map(v=>CODE[v%CODE.length]).join('');if(await env.ROOM.get(env.ROOM.idFromName(code)).open(code))return json({code})}return json({error:'busy'},503)}
+  const code=u.pathname.slice(10),id=u.searchParams.get('id')||'';if(!codeOk(code)||!/^[a-z0-9]{12,32}$/.test(id))return json({error:'not found'},404);if(q.headers.get('upgrade')!=='websocket')return json({error:'websocket only'},426);
+  return env.ROOM.get(env.ROOM.idFromName(code)).fetch(q)}
 const valid=r=>r&&courses.has(r.course)&&cars.has(r.car)&&typeof r.name==='string'&&nameOk(r.name)&&Number.isInteger(r.score)&&r.score>=0&&(scoreOk(r.score,r.secs)||r.f&&timeOk(r.secs))&&(r.id===undefined||/^[a-z0-9]{8,24}$/.test(r.id))&&(r.f===undefined||typeof r.f==='string'&&r.f.length<62000);
 export default{async fetch(q,env){const u=new URL(q.url),api=u.pathname;if(!api.startsWith('/api/'))return env.ASSETS.fetch(q);
+  if(api==='/api/room'||api.startsWith('/api/room/'))return room(q,env,u);
   const board=env.BOARD.get(env.BOARD.idFromName('main'));
   if(api==='/api/ghost'){const by=u.searchParams.get('by'),c=u.searchParams.get('course');if(q.method!=='GET')return json({error:'method'},405);if(!courses.has(c)||by!=='time'&&by!=='drift')return json({error:'not found'},404);const g=await board.ghost(by,c);return g?json(g):json({error:'not found'},404)}
   if(api!=='/api/records')return json({error:'not found'},404);

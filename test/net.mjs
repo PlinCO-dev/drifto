@@ -1,0 +1,17 @@
+// How well one device knows where another's car is: a driven car is sent over a line with delay, jitter and stalls, and
+// compared with where it really was at that moment. Then two devices drive door to door and must agree about the contact.
+import {CARS,COURSES} from '../js/data.js';import {buildTrack} from '../js/track.js';import * as P from '../js/physics.js';
+import {packCar,unpackCar,newRemote,heard,stepRemote,bump,RATE} from '../js/netcode.js';
+const {DT}=P;let bad=0;const line=(ms,jit,stall)=>{const q=[];let free=0;return{put(t,m){let at=t+(ms+Math.random()*jit)/1000;if(Math.random()<stall)at+=.25;free=at=Math.max(at,free);q.push([at,m])},get(t){const o=[];while(q.length&&q[0][0]<=t)o.push(q.shift()[1]);return o}}};
+const mk=(T,q,id)=>P.makeCar(CARS.find(c=>c.id===id),T,q,2),human=(c,T,off)=>{const k=T.k[T.I(c.i+Math.round(c.spd*.25/T.d))],w=(Math.abs(k)>1/900?Math.sign(k)*.38:0)-(c.lat-off)/T.hw*.6;c.st=(c.st||0)+(w-(c.st||0))*.06;return{steer:c.st,gas:1,brake:0,hb:false}};
+for(const[name,ms,jit,stall]of[['Wi-Fi',25,10,0],['mobile data',70,40,.01],['poor signal',140,90,.03]]){const e=[],jump=[];let wrong=0,n=0;
+  for(const id of['fuji','haruna','iroha']){const T=buildTrack(COURSES.find(c=>c.id===id)),a=mk(T,0,'ae86'),g=mk(T,0,'ae86'),L=line(ms,jit,stall);a.assist=1;a.tcs=1;g.net=newRemote();let next=0;
+    for(let t=0;t<60;t+=DT){P.stepCar(a,human(a,T,0),T,DT,[]);if(t>=next){next+=1/RATE;L.put(t,packCar(a,t))}for(const b of L.get(t))heard(g,unpackCar(b),t);const x=g.x,y=g.y;stepRemote(g,T,t,DT);
+      if(t>3){e.push(Math.hypot(g.x-a.x,g.y-a.y));jump.push(Math.hypot(g.x-x,g.y-y)-a.spd*DT);n++;if(Math.abs(g.prog-a.prog)>14)wrong++}}}
+  e.sort((x,y)=>x-y);jump.sort((x,y)=>x-y);const m=e[e.length>>1],w=e[e.length*.95|0],j=jump[jump.length*.99|0],ok=m<(ms>100?14:7)&&w<(ms>100?60:28)&&j<5&&wrong/n<.02;if(!ok)bad++;console.log(ok?'ok  ':'FAIL',`${name}: off by ${m.toFixed(1)} px, 95% within ${w.toFixed(0)} px (a car is about 30 wide), smoothness ${j.toFixed(1)} px, wrong place on the road ${(wrong/n*100).toFixed(1)}%`)}
+{ // two devices, each with its own car and a copy of the other
+  const T=buildTrack(COURSES.find(c=>c.id==='fuji')),D=[0,1].map(q=>{const me=mk(T,q,'ae86'),it=mk(T,1-q,'ae86');it.net=newRemote();me.assist=1;me.tcs=1;return{me,it,L:line(70,40,.01),hits:0}});for(const d of D)for(const c of[d.me,d.it])if(c.lat*D[0].me.lat<0){const o=D[0].me,k=(o.x-c.x)*T.tx[o.i]+(o.y-c.y)*T.ty[o.i];c.x+=T.tx[o.i]*k;c.y+=T.ty[o.i]*k;c.i=c.pi=o.i;c.prog=o.prog;c.s=o.s}let near=0,over=0,dis=0,n=0;
+  for(let t=0,next=0;t<60;t+=DT){const snd=t>=next;if(snd)next+=1/RATE;D.forEach((d,q)=>{P.stepCar(d.me,{...human(d.me,T,q?13:-13),gas:d.me.s-d.it.s>4?.55:1},T,DT,[]);if(snd)D[1-q].L.put(t,packCar(d.me,t))});for(const d of D){for(const b of d.L.get(t))heard(d.it,unpackCar(b),t);stepRemote(d.it,T,t,DT);const ev=[];bump(d.me,d.it,ev);d.hits+=ev.length}
+    const[a,b]=D,g=Math.hypot(a.me.x-b.me.x,a.me.y-b.me.y);if(g<60)near++;if(g<16)over++;n++;if(Math.abs(Math.hypot(a.it.x-a.me.x,a.it.y-a.me.y)-Math.hypot(b.it.x-b.me.x,b.it.y-b.me.y))>25)dis++}
+  const ok=near/n>.1&&over/n<.03&&dis/n<.08&&D.every(d=>Number.isFinite(d.me.x)&&d.me.prog>T.n);if(!ok)bad++;console.log(ok?'ok  ':'FAIL',`door to door on mobile data: close ${(near/n*100).toFixed(0)}% of the time, inside each other ${(over/n*100).toFixed(1)}%, the two screens disagree ${(dis/n*100).toFixed(1)}%, bumps ${D.map(d=>d.hits)}`)}
+process.exit(bad?1:0);
