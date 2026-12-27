@@ -87,7 +87,7 @@ function draw(dt,alpha){
   R.time+=dt;ranking();cx.imageSmoothingEnabled=false;if(R.humans.length>1){cx.fillStyle='#f4f4ee';cx.fillRect(0,0,cv.width,cv.height)}
   if(R.ghost){const q=R.t*15,i=Math.floor(q),f=R.ghost.f,n=f.length/3;R.ghostAt=q>=0&&i<n-1?[0,1].map(k=>f[i*3+k]+(f[i*3+3+k]-f[i*3+k])*(q-i)).concat(f[i*3+2]/100):null}
   R.leadAt=R.leader?at(R.leader.tr,R.t):null;
-  if(!R.attract&&!paused&&R.state==='run')if(save.talk){emotes(R.cars,dt,R.rank[0]);for(const p of R.humans)heckle(p.talk,p.car,R.rank.indexOf(p.car)+1,R.cars.length,R.W.spots,R.T,dt)}
+  if(!R.attract&&!paused&&R.state==='run')if(save.talk){emotes(R.cars,dt,R.rank[0],save.talk>1);for(const p of R.humans)heckle(p.talk,p.car,R.rank.indexOf(p.car)+1,R.cars.length,R.W.spots,R.T,dt,save.talk>1)}
   for(const p of R.humans){const v=p.view;track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
     if(R.humans.length>1){cx.fillStyle='#f4f4ee';}}
   if(R.humans.length>1){const g=Math.max(2,Math.round(3*dpr));cx.fillStyle='#f4f4ee';const[,,a,b]=R.humans[0].box;if(a<cv.width)cx.fillRect(a,0,g,cv.height);if(b<cv.height)cx.fillRect(0,b,cv.width,g)}
@@ -129,17 +129,19 @@ addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='race')pause(true)});
 function pause(on){if(on===paused||!R||R.attract||R.over)return;paused=on;if(on){R.humans.forEach((p,i)=>snd.engineSet(i,p.car,false));show('pause')}else show('race')}
 $('#tpause').onclick=()=>pause(true);
-const LEVEL=['off','balanced','aggressive'];
+const LEVEL=['off','balanced','aggressive'],TALK=['off','on','aggressive'];
 // settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
 const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
 const slide=(k,l,v)=>`<label class="vol"><span>${l}</span><input data-n data-v="${k}" type="range" min="0" max="10" step="1" value="${v}" aria-label="${l} volume"><b>${v||'off'}</b></label>`;
 const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
-function toggles(el){el.innerHTML=slide('mvol','Music',save.mvol)+slide('svol','Sound',save.svol)+(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+`<button data-n class="tune"><span>Next song</span><b>${snd.song()?.name||'mix'}</b></button>`+sw('data-k="talk"','Crowd talk',save.talk)+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab"><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
+function toggles(el){el.innerHTML=slide('mvol','Music',save.mvol)+slide('svol','Sound',save.svol)+(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+`<button data-n class="tune"><span>Next song</span><b>${snd.song()?.name||'mix'}</b></button>`+`<button data-n class="stab" data-talk><span>Crowd talk</span><b>${TALK[save.talk]}</b></button>`+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab" data-tcs><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
   el.querySelector('.tune').onclick=()=>{snd.nextSong();for(const b of $$('.tune b'))b.textContent=snd.song().name};
   for(const e of $$('[data-v]',el))e.oninput=()=>{const v=+e.value,k=e.dataset.v;save[k]=v;persist();e.nextElementSibling.textContent=v||'off';snd.vol[k==='mvol'?'music':'sfx']=v;snd.setVol();if(k==='svol')snd.ui('mv')};
-  const st=el.querySelector('.stab');st.onclick=()=>{save.tcs=(save.tcs+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.tcs]};
+  const tk=el.querySelector('[data-talk]'),st=el.querySelector('[data-tcs]');tk.onclick=()=>{save.talk=(save.talk+1)%3;persist();tk.lastElementChild.textContent=TALK[save.talk];
+    if(R){for(const p of R.humans)if(p.talk&&!save.talk)p.talk.say=null;for(const c of R.cars){if(!save.talk)c.say=null;if(save.talk<2)c.emo=null}}}; // off: nobody says a word
+  st.onclick=()=>{save.tcs=(save.tcs+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.tcs]};
   const f=el.querySelector('[data-full]'),t=el.querySelector('[data-tilt]');if(f)f.onclick=fullFlip;if(t)t.onclick=tiltFlip;
-  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();if(k==='talk'&&!save.talk&&R){for(const p of R.humans)if(p.talk)p.talk.say=null;for(const c of R.cars)c.emo=c.say=null} // one switch for everybody's mouth
+  for(const b of $$('[data-k]',el))b.onclick=()=>{const k=b.dataset.k;save[k]=!save[k];persist();
     if(R)R.showGhost=save.ghost;snd.vol.music=save.mvol;snd.vol.sfx=save.svol;touch.autoGas=save.autoGas;$('#tgas').hidden=save.autoGas;snd.setVol();flip(b,save[k])}}
 // Tilt steering takes the joystick's place while it is on. The choice is kept for each player name (save.tilts), and as the
 // default for this device (save.tilt). wantTilt is what the switches show; askTilt: a saved choice is waiting for a tap,

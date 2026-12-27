@@ -15,6 +15,7 @@ export const LINES={
  chain:['It is like a conga line at a wedding!','Get a room, you two!','Closer! Like the last parking spot!','Black Friday line, but with tires!','All aboard! Next stop, the guardrail!','That\'s a five-car carpool lane!','Bumper to bumper, like the 405!','Closer than Thanksgiving at my aunt\'s!','Synchronized swimming, with smoke!'],
  jump:['The Duke boys want their stunt back!','That was NOT on the GPS!','Evel would be proud. The cops, less so.','Shortcut! Like a true American!','Somebody alert the FAA!','Air Jordan just called his lawyer!','No refunds on the suspension!','Tray tables up, seat backs forward!','That\'s not a shortcut, that\'s a flight!'],
  nitro:['Smells like freedom and bad decisions!','There goes the gas money!','There goes the college fund!','Blast off! Cape Canaveral is jealous!','That\'s not a car, that\'s a bottle rocket!','Hold on to your trucker hat!','Fourth of July came early!'],
+ heat:['Are you driving or filling out a form?','I\'ve seen better control on a mechanical bull!','Trade it in for a riding mower!','Who taught you this, a crash report?','Boo! And I paid for front row!','My dog drives better, and he\'s in jail!','Get off the road and onto a bus!','Is the pedal broken or is it you?','That car deserves a better owner!','Hey! The slow lane is in Nebraska!','You drift like you\'re texting your ex!','Give the keys back to your mother!','I want my gas money refunded!','You make minivans look dangerous!'],
  wrong:['Other way, Columbus!','Recalculating... recalculating...','The finish line did not move, buddy!','You\'re driving to Canada!','U-turn! This is not a Taco Bell run!','Even my ex had better direction.'],
  rain:['Free car wash, and you still look dirty!','Nice weather. If you\'re a catfish.','Wipers on, pride off!','Slipperier than a county fair pig!','Somebody build this one an ark!'],
  snow:['Colder than a Buffalo tailgate!','Snow day! School\'s out, talent too!','Slide it like a sled in Vermont!','My beer froze. Drive faster!','Is that a car or a Zamboni?'],
@@ -30,12 +31,13 @@ export function pick(k,L){let b=bags[k];if(!b||b.n!==L.length||!Array.isArray(b.
   if(!b.left.length){const late=b.used.slice(-(L.length>>1));b.left=[...late,...L.map((_,i)=>i).filter(i=>!late.includes(i)).sort(()=>Math.random()-.5)];b.used=[]}
   const i=b.left.pop();b.used.push(i);try{localStorage.setItem(BAG,JSON.stringify(bags))}catch{}return L[i]||L[0]}
 const draw=k=>pick(k,LINES[k]);
-export const newTalk=()=>({say:null,quiet:0,want:null,wantT:0,mood:null,moodT:0,age:0,last:-1,was:{}});
+export const newTalk=()=>({say:null,quiet:0,dull:0,want:null,wantT:0,mood:null,moodT:0,age:0,last:-1,was:{}});
 // t: this player's talk state; place 1 = leading; spots: the hecklers' corners along the road.
 // The crowd only speaks up when this player's place changes. Now and then the remark is about what led up to it (a crash, a big slide).
 // Driving alone there is nobody to pass, so there only a crash or a great slide sets them off.
-export function heckle(t,c,place,field,spots,T,dt){
-  const w=t.was,feel=k=>{t.mood=k;t.moodT=4;if(field<2&&(k==='crash'||k==='great'))want(k)},want=k=>{t.want=k;t.wantT=KEEP};
+// loud (Crowd talk: aggressive): they also react to everything the player does, needle them when nothing happens, and hardly pause.
+export function heckle(t,c,place,field,spots,T,dt,loud=false){
+  const w=t.was,feel=k=>{t.mood=k;t.moodT=4;if(loud||field<2&&(k==='crash'||k==='great'))want(k)},want=k=>{t.want=k;t.wantT=KEEP};
   t.wantT-=dt;t.moodT-=dt;t.age+=dt;
   if(c.hit>.25&&!(w.hit>.25))feel('crash');
   if(c.air&&!w.air)feel('jump');else if(c.nt>0&&!(w.nt>0))feel('nitro');
@@ -43,32 +45,34 @@ export function heckle(t,c,place,field,spots,T,dt){
   if(c.wrong>1.2&&!(w.wrong>1.2))feel('wrong');
   if(c.chain>2&&!(w.chain>2))feel('chain');
   if(t.age>5&&place!==w.place){const up=place<w.place,sky=T.c?.wet?'rain':T.c?.snow?'snow':T.c?.night?'night':'',r=Math.random();want(place===1?'lead':t.moodT>0&&r<.35?t.mood:!up&&sky&&r>.85?sky:!up&&place===field&&r<.6?'last':up?'pass':'passed')}
+  if(loud&&t.age>1&&!t.say&&(!t.want||t.wantT<=0)&&(t.dull+=dt)>2.5){t.dull=0;const r=Math.random();want(t.last<0?'start':r<.4?'heat':r<.7?'idle':place===1?'lead':field>1&&place===field?'last':'shallow')}
   Object.assign(w,{hit:c.hit,air:!!c.air,nt:c.nt,pop:c.pop,place,wrong:c.wrong,chain:c.chain});
   const ahead=q=>{let d=q.i-c.i;if(T.loop){d=((d%T.n)+T.n)%T.n;if(d>T.n/2)d-=T.n}return d*T.d};
-  if(t.say){const y=t.say,d=ahead(y.spot);y.t+=dt;if(d<-PAST||d>FAR+300||c.done)y.end=(y.end||0)+dt;if(y.end>.3){t.say=null;t.quiet=GAP}return}
+  if(t.say){const y=t.say,d=ahead(y.spot);y.t+=dt;if(d<-PAST||d>FAR+300||c.done)y.end=(y.end||0)+dt;if(y.end>.3){t.say=null;t.quiet=loud?GAP*.12:GAP}return}
   if((t.quiet-=dt)>0||c.done||!t.want||t.wantT<=0)return;
   let spot=null;for(const q of spots){const d=ahead(q);if(d>NEAR&&d<FAR&&q.i!==t.last){spot=q;break}}if(!spot)return;
   const k=t.want;t.want=null;t.last=spot.i;t.say={s:draw(k),k,t:0,spot}}
 export function wrapText(s,n){const o=[''];for(const w of s.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]+=(o.at(-1)?' ':'')+w}return o}
 // ---- emotes over the cars ----
-// The tC throws its own at whoever it has just passed. n: how many fingers; face: which face.
+// Only with Crowd talk on aggressive: the tC throws its own at whoever it has just passed. Otherwise it behaves like any other car. n: how many fingers; face: which face.
 export const EMOTES=[{n:1,s:'LATER!'},{n:2,s:''},{n:1,s:'BYE BYE'},{n:1,s:'隼'},{n:2,s:'TASTE IT!'},{n:1,s:'TOO SLOW'}];
-// Whoever takes the lead, and keeps it for a moment, taunts the rest once: the tC in its own way, all others with a face.
+// Whoever takes the lead, and keeps it for a moment, taunts the rest once: all with a face, and the tC in its own way when aggressive.
 export const TAUNTS={tc:[{n:1,s:'CATCH ME'},{n:2,s:'KEEP UP!'},{n:1,s:'NICE VIEW?'},{n:1,s:'隼'},{n:2,s:'YAWN'},{n:1,s:'STILL HERE'},{n:1,s:'READ THE PLATE'},{n:2,s:'BOTH OF YOU'},{n:1,s:'NUMBER ONE'},{n:1,s:'MISS ME?'}],
  all:['CATCH ME!','KEEP UP!','TOO EASY','NICE VIEW?','YAWN...','HURRY UP!','SEE YA!','ANY DAY NOW','EAT MY DUST','IS THIS THING ON?','LOST BACK THERE?','SEND A POSTCARD','CUTE CAR!','NEED A TOW?','WAKE ME UP','BRING SNACKS'].map(s=>({face:1,s}))};
 // the S2000's, for a pass on the run to the finish
 export const JUNIOR={joy:1,s:'Too soon, junior'};
-const SAY=2.6,SHOW=1.9,HELD=1.5,HUSH=4; // seconds: on screen; how long a lead must last before the taunt; quiet after any remark between cars
+const SAY=2.6,SHOW=1.9,HELD=1.5,HUSH=4,BRAG=8; // seconds: on screen; how long a lead must last before the taunt; quiet after any remark between cars; between the leader's taunts when aggressive
 const throwIt=(c,e,o)=>{c.emo={...e,...o,t:0};c.emoCd=2.6};
 // What a driver says on being passed: [English, Japanese]. It stays in one language for one to three lines, then switches.
 export const PASSED=[['So frustrating!','くやしい!'],['Not done yet!','まだまだ!'],['Oh no!','やばい!'],['Look out!','あぶない!'],['Amazing!','すごい!'],
  ["I'll give it my all!",'がんばるぞ!'],['Dang it!','しまった!'],['Seriously?!','まじか!'],['So fast!','はやい!'],['One more time!','もう一回!']];
 let tongue=Math.random()<.5?0:1,run=0;
-export function sayPassed(o){if(o.sayCd>0||!PASSED.length)return;if(run--<=0){tongue=1-tongue;run=Math.random()*3|0}const p=pick('gotpassed',PASSED);o.say={s:p[tongue],ja:tongue,t:0};o.sayCd=5}
-// cars.hush: quiet time shared by the whole field. One pass brings one remark: the tC and S2000 have their own, otherwise the car just passed speaks.
-export function emotes(cars,dt,lead){cars.hush=Math.max(0,(cars.hush??5)-dt); // the scramble off the line passes without comment
-  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>(c.emo.show||SHOW))c.emo=null;c.sayCd=Math.max(0,(c.sayCd||0)-dt);if(c.say&&(c.say.t+=dt)>SAY)c.say=null;const tc=c.spec.id==='ant10',s2=c.spec.id==='ap1';const was=c.behind||(c.behind=new Map());
-    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>(s2?8:34)&&was.get(o)){was.delete(o);if(o.done||g>420)continue;if(s2&&(c.zone||c.done)){throwIt(c,JUNIOR,{show:2.6,taunt:1});cars.hush=HUSH}else if(!c.done&&!cars.hush){if(tc){if(c.emoCd)continue;throwIt(c,pick('emote',EMOTES))}else sayPassed(o);cars.hush=HUSH}}}}
+export function sayPassed(o,rest=5){if(o.sayCd>0||!PASSED.length)return;if(run--<=0){tongue=1-tongue;run=Math.random()*3|0}const p=pick('gotpassed',PASSED);o.say={s:p[tongue],ja:tongue,t:0};o.sayCd=rest}
+// cars.hush: quiet time shared by the whole field. One pass brings one remark: the S2000 has its own, otherwise the car just passed speaks.
+// loud: half the quiet time, the tC lets its fingers talk, the passed car answers back as well, and the leader keeps on taunting.
+export function emotes(cars,dt,lead,loud=false){const hush=loud?HUSH*.45:HUSH;cars.hush=Math.max(0,(cars.hush??5)-dt); // the scramble off the line passes without comment
+  for(const c of cars){c.emoCd=Math.max(0,(c.emoCd||0)-dt);if(c.emo&&(c.emo.t+=dt)>(c.emo.show||SHOW))c.emo=null;c.sayCd=Math.max(0,(c.sayCd||0)-dt);if(c.say&&(c.say.t+=dt)>SAY)c.say=null;const tc=loud&&c.spec.id==='ant10',s2=c.spec.id==='ap1';const was=c.behind||(c.behind=new Map());
+    for(const o of cars){if(o===c)continue;const g=c.s-o.s;if(g<-20)was.set(o,1);else if(g>(s2?8:34)&&was.get(o)){was.delete(o);if(o.done||g>420)continue;if(s2&&(c.zone||c.done)){throwIt(c,JUNIOR,{show:2.6,taunt:1});cars.hush=hush}else if(!c.done&&(!cars.hush||tc&&!c.emoCd)){if(tc&&!c.emoCd)throwIt(c,pick('emote',EMOTES));sayPassed(o,loud?3:5);cars.hush=hush}}}}
   // a change of leader, once it has settled
-  if(!lead||cars.length<2||cars.hush)return;if(!cars.boss)cars.boss=lead;if(lead!==cars.next){cars.next=lead;cars.held=0}cars.held+=dt;
-  if(lead!==cars.boss&&cars.held>HELD&&!lead.done&&!lead.emoCd){cars.boss=lead;const tc=lead.spec.id==='ant10';throwIt(lead,pick(tc?'tc':'all',tc?TAUNTS.tc:TAUNTS.all),{taunt:1});cars.hush=HUSH}}
+  if(!lead||cars.length<2||cars.hush)return;if(!cars.boss)cars.boss=lead;if(lead!==cars.next){cars.next=lead;cars.held=0;cars.brag=0}cars.held+=dt;cars.brag=(cars.brag||0)+dt;
+  if((lead!==cars.boss&&cars.held>HELD||loud&&cars.brag>BRAG)&&!lead.done&&!lead.emoCd){cars.boss=lead;cars.brag=0;const tc=loud&&lead.spec.id==='ant10';throwIt(lead,pick(tc?'tc':'all',tc?TAUNTS.tc:TAUNTS.all),{taunt:1});cars.hush=hush}}
