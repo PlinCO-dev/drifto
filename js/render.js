@@ -27,7 +27,7 @@ export function drawWorld(v,R,alpha){
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
-  for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.id,k.paint),k.a+k.w*alpha,x,y);if(k.paint.endsWith('|gold'))glint(g,x,y,R.reduced?.2:R.time);
+  for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air||k.h>1){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.art||k.spec.id,k.paint),k.a+k.w*alpha,x,y);if(k.paint.endsWith('|gold'))glint(g,x,y,R.reduced?.2:R.time);
     if(k.brake>.1||k.hb){const ca=Math.cos(k.a),sa=Math.sin(k.a);g.globalCompositeOperation='lighter';const re=k.spec.hl-3,tw=k.spec.hwid-4;for(const s of[-tw,tw]){const X=Math.round(x-ca*re-sa*s),Y=Math.round(y-sa*re+ca*s-7);g.fillStyle='#a01410';g.fillRect(X-2,Y-1,5,3);g.fillStyle='#ff5030';g.fillRect(X-1,Y,3,1)}g.globalCompositeOperation='source-over'}}
   parts(false);
   // start / finish gantries stand over the cars
@@ -58,10 +58,11 @@ export function hud(g,v,R,p,ins){
   const la=R.showGhost&&R.leader&&R.leadAt;if(la)text(g,R.leader.name,la[0]-v.cx,la[1]-v.cy-52,{col:'#ffd21e',al:.5});
   for(const o of R.cars){if(!o.tag||o.lost||o===c&&R.humans.length<2)continue;const x=o.x-v.cx,y=o.y-v.cy-52;if(x>-10&&y>-10&&x<w+10&&y<h+10){g.fillStyle='#0a0e1c';g.fillRect(x-5|0,y+13|0,9,2);g.fillStyle=o.col;g.fillRect(x-4|0,y+13|0,7,1);g.fillRect(x-3|0,y+14|0,5,1);g.fillRect(x-1|0,y+15|0,1,1);text(g,o.tag,x,y-4,{col:o.col,al:.5})}}
   const race=R.mode==='race';
-  if(race){const n=R.rank.indexOf(c)+1,W1=text(g,n,L,Tp,{s:2,col:n===1?'#ffd21e':'#fff'});text(g,'/'+R.cars.length,L+W1+2,Tp+15)}else text(g,R.mode==='drift'?'DRIFT ATTACK':'TIME ATTACK',L,Tp+2,{col:'#ffd21e'});
+  if(race){const n=R.rank.indexOf(c)+1,W1=text(g,n,L,Tp,{s:2,col:n===1?'#ffd21e':'#fff'});text(g,'/'+R.cars.length,L+W1+2,Tp+15)}else text(g,R.mode==='practice'?'PRACTICE':R.mode==='drift'?'DRIFT ATTACK':'TIME ATTACK',L,Tp+2,{col:'#ffd21e'});
   const y2=Tp+(race?34:20);
-  if(T.loop)text(g,`LAP ${Math.max(1,Math.min(R.laps,Math.floor(c.prog/T.n)+1))}/${R.laps}`,L,y2);else{const q=Math.max(0,Math.min(1,c.prog/T.raceLen));g.fillStyle='#0a0e1c';g.fillRect(L-1,y2+4,66,8);g.fillStyle='#dfe6f4';g.fillRect(L,y2+5,64,6);g.fillStyle=p.col;g.fillRect(L,y2+5,Math.round(64*q),6)}
-  text(g,fmt(c.done||Math.max(0,R.t)),Rr-pb,Tp,{al:1});if(R.best&&!small)text(g,'BEST '+fmt(R.best),Rr-pb,Tp+17,{al:1,col:'#a8c8ff'});
+  const drill=R.mode==='practice';if(drill)text(g,c.lap0==null?'OUT LAP':`LAP ${c.laps+1}`,L,y2);else if(T.loop)text(g,`LAP ${Math.max(1,Math.min(R.laps,Math.floor(c.prog/T.n)+1))}/${R.laps}`,L,y2);else{const q=Math.max(0,Math.min(1,c.prog/T.raceLen));g.fillStyle='#0a0e1c';g.fillRect(L-1,y2+4,66,8);g.fillStyle='#dfe6f4';g.fillRect(L,y2+5,64,6);g.fillStyle=p.col;g.fillRect(L,y2+5,Math.round(64*q),6)}
+  text(g,fmt(c.done||Math.max(0,drill?c.lap0==null?0:R.t-c.lap0:R.t)),Rr-pb,Tp,{al:1});if(R.best&&!small)text(g,'BEST '+fmt(R.best),Rr-pb,Tp+17,{al:1,col:'#a8c8ff'});
+  if(drill){let y=Tp+34;const row=(t,col)=>{text(g,t,Rr-pb,y,{al:1,col});y+=17};if(c.lastLap)row('LAST '+fmt(c.lastLap),c.lastLap<=c.bestLap?'#6cf08a':'#dfe6f4');if(c.bestLap)row('BEST '+fmt(c.bestLap),'#a8c8ff');if(c.topCombo>200)row('SLIDE '+Math.round(c.topCombo),'#ffd21e');if(R.room)row(R.room,'#6cd8ff')}
   // minimap
   const m=W.mini,mx=Math.round(touchy||h<230?L:L),my=Math.round(touchy?y2+22:B-m.cv.height);g.globalAlpha=.9;g.drawImage(m.cv,mx,my);g.globalAlpha=1;if(la){g.fillStyle='#ffcc33';g.fillRect(Math.round(la[0]*m.k+m.o)+mx-1,Math.round(la[1]*m.k+m.o)+my-1,3,3)}for(const o of R.cars){const x=Math.round(o.x*m.k+m.o)+mx,y=Math.round(o.y*m.k+m.o)+my,r=o===c?2:1;g.fillStyle='#0a0e1c';g.fillRect(x-r-1,y-r-1,r*2+3,r*2+3);g.fillStyle=o===c?'#fff':o.col;g.fillRect(x-r,y-r,r*2+1,r*2+1)}
   // speed + tacho

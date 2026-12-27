@@ -16,7 +16,10 @@ export function buildTrack(c){
   for(let i=0;i<n;i++){const a=I(i-1),b=I(i+1),dx=T.x[b]-T.x[a],dy=T.y[b]-T.y[a],l=Math.hypot(dx,dy)||1;T.tx[i]=dx/l;T.ty[i]=dy/l}
   const blur=(a,r,it=1)=>{for(;it--;){const o=a.slice();for(let i=0;i<n;i++){let s=0;for(let j=-r;j<=r;j++)s+=o[I(i+j)];a[i]=s/(2*r+1)}}};
   for(let i=0;i<n;i++){const a=I(i-1),b=I(i+1);T.k[i]=(T.tx[a]*T.ty[b]-T.ty[a]*T.tx[b])/(b===a?1:(c.loop||(i&&i<n-1)?2:1)*sp.d)}blur(T.k,2,2);
-  const A=c.rise;for(let i=0;i<n;i++){const t=i/n;T.e[i]=c.loop?A*(.5-.5*Math.cos(t*6.2832))+A*.12*Math.sin(t*25.13):c.climb?A*t:A*(1-t)}
+  const A=c.rise;for(let i=0;i<n;i++){const t=i/n;T.e[i]=c.elev?0:c.loop?A*(.5-.5*Math.cos(t*6.2832))+A*.12*Math.sin(t*25.13):c.climb?A*t:A*(1-t)}
+  const near=([x,y])=>{let b=0,m=1e12;for(let i=0;i<n;i++){const d=(T.x[i]-x)**2+(T.y[i]-y)**2;if(d<m){m=d;b=i}}return b};
+  if(c.elev){const K=c.pts.map(near);K.forEach((a,q)=>{const z=(q+1)%K.length,m=((K[z]-a)%n+n)%n;if(m<n/2)for(let j=0;j<=m;j++)T.e[I(a+j)]=c.elev[q]+(c.elev[z]-c.elev[q])*(m?j/m:0)});blur(T.e,6,2)}
+  if(c.lip)T.lip=near(c.lip); // where the road drops away and the cars leave the ground
   // terrain grid: nearest road sample, distance, height
   const gw=T.gw=Math.ceil(c.w/G)+1,gh=T.gh=Math.ceil(c.h/G)+1,ni=T.ni=new Int32Array(gw*gh).fill(-1),nd=T.nd=new Float32Array(gw*gh).fill(1e9);
   const put=(q,i)=>{if(i<0)return;const dx=(q%gw)*G-T.x[i],dy=((q/gw)|0)*G-T.y[i],d=dx*dx+dy*dy;if(d<nd[q]){nd[q]=d;ni[q]=i}};
@@ -44,6 +47,7 @@ export function buildTrack(c){
   for(const[b,w]of[[T.bl,T.wl],[T.br,T.wr]]){const on=new Uint8Array(n);for(let i=0;i<n;i++)on[i]=b[i]>16&&!T.bridge[i]?1:0;
     for(let i=0;i<n;){let j=i;while(j<n&&on[j]===on[i])j++;if(on[i]&&j-i<16)on.fill(0,i,j);i=j}
     for(let i=0;i<n;i++)w[i]=on[i]?cl(b[i]*.75,16,52):0;const o=w.slice();for(let i=0;i<n;i++){let m=0;for(let q=-5;q<=5;q++)m+=o[I(i+q)];w[i]=o[i]?Math.min(o[i],m/11*1.1):0}}
+  if(c.walls){T.wl.fill(0);T.wr.fill(0);for(const[a,b]of c.walls){const i=near(a),m=((near(b)-i)%n+n)%n;for(let j=0;j<=m;j++)T.wl[I(i+j)]=26*cl(Math.min(j,m-j)/3+.4)}}
   // start / finish
   T.s0=c.loop?Math.round(260/sp.d):Math.round(420/sp.d);T.s1=c.loop?0:n-1-Math.round(300/sp.d);T.raceLen=c.loop?n:T.s1-T.s0;
   // AI line + speed profile (relative units; scaled per car)

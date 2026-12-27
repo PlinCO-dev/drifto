@@ -40,6 +40,16 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - Tilt steering is remembered per player name.
 - Remarks follow places changing hands: the crowd comments when the player's place changes, a pass brings one remark between the cars, and a new leader taunts once (`TAUNTS`, `HUSH`, `GAP` in `js/crowd.js`).
 
+
+## Practice at Ebisu
+
+**Practice** on the title screen, or **Practice while you wait** in an online room, opens free laps of Ebisu Minami (the South course, the "Drift Stadium") with six computer drifters. It is `EBISU` in `js/courses.js`, kept out of `COURSES` so the career, records and online courses are unaffected. The mode itself is in `js/practice.js`.
+
+- Layout: the centreline and concrete wall come from map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights come from the open Terrain Tiles. It is drawn at the scale of the cars, 991 m round. The road width, the start line and the exact lip of the jump are estimates.
+- Body kits: `KITS` in `tools/cars.mjs`. `node tools/genassets.mjs kits` redraws them, then run `node tools/shapes.mjs`.
+- Team colours: `TEAMS` in `js/liveries.js`. They are never sold in the shop.
+- Practice pays no drift points. Only the best lap is saved.
+
 ## Deploy to Cloudflare
 
 `npm run build` writes the finished site to `dist/` (static files only). A built copy is committed, so the folder can be uploaded as it is. Edit the source, not `dist/`, and rebuild before committing.

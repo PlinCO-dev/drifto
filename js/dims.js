@@ -22,6 +22,8 @@ export const DIM={
  s550: {len:4784,wid:1916,hgt:1381,wb:2720,fo:900,tyre:690,g:[1530,2280,3120,4200]},
  hcat: {len:5021,wid:1923,hgt:1450,wb:2946,fo:960,tyre:700,g:[1700,2420,3280,4100]},
 };
+// Cars with a body kit (tools/cars.mjs: KITS) share the size of the car under it.
+export const KITTED=['ae86','rps13','s15','fd3s','jza80','r34'],kit=id=>id+'_k';for(const id of KITTED)DIM[kit(id)]=DIM[id];
 export const U=.0115,SCALE=1.63; // model units per mm, screen pixels per model unit
 // The view looks down at an angle, which makes cars read long and thin; widening the bodies puts the stance back.
 export const WIDE=1.235;

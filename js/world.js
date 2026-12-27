@@ -29,11 +29,11 @@ export function makeWorld(T,atlas,masks){
   const step=T.d;let lastC=-99;
   for(let i=T.loop?0:12;i<T.n-(T.loop?0:12);i++){const k=T.k[i];const j0=T.I(i-1),j1=T.I(i+1);
     if(Math.abs(k)>1/230&&Math.abs(k)>=Math.abs(T.k[j0])&&Math.abs(k)>=Math.abs(T.k[j1])&&i-lastC>34){lastC=i;const out=k>0?-1:1,tight=Math.abs(k)>1/165;
-      for(const o of[-14,-7,0,7,14]){const[x,y]=at(i+o,out,hw+RAIL+14);if(T.dist(x,y)>hw+RAIL+9&&T.wAt(x,y)>4&&free(x,y,8)&&!wallAt(i+o,out))put(k>0?'chev':'chevL',x,y,9)}
-      if(tight){const[x,y]=at(i,out,hw+RAIL+46);if(clear(x,y,6)&&free(x,y,6))put('mirror',x,y,6);
+      for(const o of[-14,-7,0,7,14]){const[x,y]=at(i+o,out,hw+RAIL+14);if(T.dist(x,y)>hw+RAIL+9&&T.wAt(x,y)>4&&free(x,y,8)&&!wallAt(i+o,out))put(c.circuit?'tyres':k>0?'chev':'chevL',x,y,9)}
+      if(tight){const[x,y]=at(i,out,hw+RAIL+46);if(!c.circuit&&clear(x,y,6)&&free(x,y,6))put('mirror',x,y,6);
         for(let q=0;q<9;q++){const[a,b]=at(i-22+q*5+(hash(i,q)*3|0),out,hw+RAIL+26+hash(q,i)*34);if(clear(a,b,4)&&free(a,b,5)&&hash(i,q,3)<.75)person(a,b,i*9+q)}
         const[tx,ty]=at(i,-out,hw+RAIL+18);if(clear(tx,ty,-2)&&free(tx,ty,10))put('tyres',tx,ty,10)}
-      for(const s of[out,-out]){const[x,y]=at(i-46,s,hw+RAIL+22);if(clear(x,y,2)&&free(x,y,8)){put(hash(i,2)>.45?'warn':'board',x,y,12);break}}}}
+      if(!c.circuit)for(const s of[out,-out]){const[x,y]=at(i-46,s,hw+RAIL+22);if(clear(x,y,2)&&free(x,y,8)){put(hash(i,2)>.45?'warn':'board',x,y,12);break}}}}
   function wallAt(i,s){return(s>0?T.wr:T.wl)[T.I(i)]>0}
   for(let i=20,f=1;i<T.n;i+=c.lamps?46:95){f=-f;for(const s of[f,-f]){const[x,y]=at(i,s,hw+RAIL+12);if(T.dist(x,y)>hw+RAIL+6&&T.wAt(x,y)>8&&free(x,y,6)){const lamp=c.lamps||i%3===0;put(lamp?'lamp':'pole',x,y,6);if(lamp)light(x+16,y+6,c.lamps?105:80,'255,196,110',c.lamps?.95:.6);break}}}
   // little groups all along the road, on whichever side has room
@@ -42,7 +42,10 @@ export function makeWorld(T,atlas,masks){
   for(let i=T.s0+24,last=-99;i<(T.loop?T.n+T.s0-24:T.s1-10);i++){const k=T.k[T.I(i)],a=Math.abs(k);if(a<1/480||a<Math.abs(T.k[T.I(i-1)])||a<Math.abs(T.k[T.I(i+1)])||i-last<44)continue;const out=k>0?-1:1;let f=null;
     for(const s of[-out,out]){for(const o of[0,-4,4,-9,9,-14,14]){for(const r of[24,34,46]){const[x,y]=at(i+o,s,hw+RAIL+r);if(clear(x,y,2)&&free(x,y,5)&&(!wallAt(i+o,s)||r>40)){person(x,y,i*7+r);const[nx,ny]=nor(T.I(i+o));f={i:T.I(i),x:Math.round(x),y:Math.round(y),nx:nx*s,ny:ny*s};break}}if(f)break}if(f)break}
     if(f){W.spots.push(f);last=i;if(c.night||c.lamps)light(f.x,f.y,48,'255,214,150',.8)}}
-  let nsh=0;for(let q=0;q<900&&nsh<3;q++){const x=hash(q,7)*c.w,y=hash(q,8)*c.h,d=T.dist(x,y);if(d>hw+95&&d<hw+210&&clear(x,y,46)&&clear(x,y+58,30)&&clear(x,y-40,10)&&free(x,y,64)){nsh++;put('shrine',x,y,40);put('torii',x,y+58,30);put('lantern',x-26,y+34,6);put('lantern',x+26,y+34,6);put('jizo',x-40,y+30,6);W.pads.push({x,y:y+26,r:50,stone:1});light(x,y+20,90,'255,190,110');light(x-26,y+34,34,'255,210,130');light(x+26,y+34,34,'255,210,130')}}
+  let nsh=c.circuit?3:0;for(let q=0;q<900&&nsh<3;q++){const x=hash(q,7)*c.w,y=hash(q,8)*c.h,d=T.dist(x,y);if(d>hw+95&&d<hw+210&&clear(x,y,46)&&clear(x,y+58,30)&&clear(x,y-40,10)&&free(x,y,64)){nsh++;put('shrine',x,y,40);put('torii',x,y+58,30);put('lantern',x-26,y+34,6);put('lantern',x+26,y+34,6);put('jizo',x-40,y+30,6);W.pads.push({x,y:y+26,r:50,stone:1});light(x,y+20,90,'255,190,110');light(x-26,y+34,34,'255,210,130');light(x+26,y+34,34,'255,210,130')}}
+  // circuit: more crowd along the wall and round the fast corners, cones at the paddock
+  if(c.circuit){for(let i=0,g=0;i<T.n;i+=7,g++)for(const s of[-1,1])if(wallAt(i,s)||Math.abs(T.k[i])>1/900&&s*T.k[i]<0)for(let q=0;q<3;q++){const[x,y]=at(i+q*2,s,hw+RAIL+(wallAt(i,s)?40:24)+hash(g,q,s+3)*26);if(hash(q,g,s+7)<.72&&clear(x,y,2)&&free(x,y,5))person(x,y,g*13+q)}
+    for(const p of W.pads.slice())for(let q=0;q<6;q++){const x=p.x-70+q*28,y=p.y+58;if(clear(x,y,4)&&free(x,y,4))put('cone',x,y,4)}}
   // forest
   const pick=(a,h)=>a[Math.min(a.length-1,h*a.length|0)],S=27,big=[];
   for(let gy=1;gy<c.h/S+1;gy++)for(let gx=0;gx<c.w/S;gx++){const h1=hash(gx,gy,11),x=(gx+.1+h1*.8)*S,y=(gy+.1+hash(gx,gy,12)*.8)*S,h=hash(gx,gy,13);const d=T.dist(x,y),dens=nz(N16,x/14|0,y/14|0)*.7+nz(N8,x/9|0,y/9|0)*.4;
@@ -51,10 +54,10 @@ export function makeWorld(T,atlas,masks){
     else if(d>hw+RAIL+16&&T.wAt(x,y)>6&&h<.3&&free(x,y,8))props.push({id:h<.07?pick(c.rocks,h1):pick(c.bushes,h1),x:x|0,y:y|0})}
   props.sort((a,b)=>a.y-b.y);W.fans.sort((a,b)=>a.y-b.y);
   // ---- per pixel ----
-  const texts=[];const kan=['減速','急カーブ','徐行'];let li=-200;for(let i=0;i<T.n-60;i++)if(i-li>150&&Math.abs(T.k[i])<1/900&&Math.abs(T.k[T.I(i+30)])<1/500&&Math.abs(T.k[T.I(i+62)])>1/260){texts.push({i,g:masks?masks[texts.length]:glyphs(kan[texts.length%3])});li=i}
+  const texts=[];const kan=['減速','急カーブ','徐行'];let li=-200;for(let i=0;i<T.n-60;i++)if(!c.circuit&&i-li>150&&Math.abs(T.k[i])<1/900&&Math.abs(T.k[T.I(i+30)])<1/500&&Math.abs(T.k[T.I(i+62)])>1/260){texts.push({i,g:masks?masks[texts.length]:glyphs(kan[texts.length%3])});li=i}
   const textAt=new Map();for(const t of texts)for(let j=0;j<Math.ceil(t.g.h*2.4/step)+1;j++)textAt.set(T.I(t.i+j),{t,j});
   const field=(F,x,y)=>{const fx=x/G,fy=y/G,X=fx|0,Y=fy|0,a=fx-X,b=fy-Y,q=Y*T.gw+X;return(F[q]*(1-a)+F[q+1]*a)*(1-b)+(F[q+T.gw]*(1-a)+F[q+T.gw+1]*a)*b};
-  const snow=c.snow,wet=c.wet,[r0,g0,b0]=th.road;
+  const snow=c.snow,wet=c.wet,ct=c.circuit,[r0,g0,b0]=th.road;
   function pixels(cx,cy){
     const D=new Uint8ClampedArray(CS*CS*4),ox=cx*CS,oy=cy*CS;
     for(let py=0;py<CS;py++)for(let px=0;px<CS;px++){const x=ox+px,y=oy+py,o=(py*CS+px)*4;D[o+3]=255;if(x>=c.w-G||y>=c.h-G)continue;
@@ -67,17 +70,17 @@ export function makeWorld(T,atlas,masks){
       if(near&&a<hw){ // ---- asphalt
         let v=(nz(N16,x>>1,y>>1)-.5)*10+(fine-.5)*7+(h1>.93?9:h1<.06?-9:0);const lane=Math.abs(a-hw*.46),k=Math.abs(T.k[i]);
         v-=9*Math.max(0,1-Math.abs(lane-15)/9);const cell=hash(Math.floor(s/90),side,3);
-        if(cell<.2&&a>8&&a<hw-12){const ps=s%90;if(ps>8&&ps<78){v-=10;if(ps<10||ps>76||a<10||a>hw-14)v-=14}}
+        if(ct)v-=13*Math.max(0,1-Math.abs(d-T.line[i]*1.1)/(hw*.5))*(.5+nz(N16,x>>1,y>>1)*.7);else if(cell<.2&&a>8&&a<hw-12){const ps=s%90;if(ps>8&&ps<78){v-=10;if(ps<10||ps>76||a<10||a>hw-14)v-=14}}
         const cr=Math.abs(nz(N32,x,y)-.5)+Math.abs(nz(N16,x+90,y+31)-.5)*.35;if(cr<.012&&mid>.5)v-=26;
         R=r0+v;Gc=g0+v;B=b0+v;
-        if(!snow&&k>1/150&&a<hw-9){R+=26;Gc+=4;B-=2} // red anti-skid paving in the tightest bends
+        if(!snow&&!ct&&k>1/150&&a<hw-9){R+=26;Gc+=4;B-=2} // red anti-skid paving in the tightest bends
         const worn=fine*.5+mid*.5+h1*.25;let ln=0;
         if(a>hw-8&&a<hw-4&&worn>.36)ln=1;
-        if(a<1.8){if(k>1/420){if(worn>.34)ln=2}else if((s%56)<30&&worn>.34)ln=1}
-        if(k>1/200&&a>hw-22&&a<hw-12&&(s%16)<5&&worn>.45)ln=1;
+        if(ct){if(a>hw-13&&k>1/420&&(k>1/230||side*T.k[i]>0))ln=(s%34)<17?3:1}else if(a<1.8){if(k>1/420){if(worn>.34)ln=2}else if((s%56)<30&&worn>.34)ln=1}
+        if(!ct&&k>1/200&&a>hw-22&&a<hw-12&&(s%16)<5&&worn>.45)ln=1;
         const tx=textAt.get(i);if(tx&&d<-6){const u=Math.floor((d+hw*.5+16)/2),vv=tx.t.g.h-1-Math.floor((s-tx.t.i*step)/2.4);if(u>=0&&u<16&&vv>=0&&vv<tx.t.g.h&&tx.t.g.m[vv*16+u]&&worn>.33)ln=1}
         if(T.bridge[i]){R+=12;Gc+=10;B+=8;if((s%40)<1.6){R-=30;Gc-=30;B-=30}}
-        if(ln===1){R=214;Gc=212;B=204}else if(ln===2){R=238;Gc=164;B=44}
+        if(ln===1){R=214;Gc=212;B=204}else if(ln===2){R=238;Gc=164;B=44}else if(ln===3){R=206+v;Gc=46;B=40}
         const gs=T.s0,ds=(i-gs)*step+((x-T.x[i])*T.tx[i]+(y-T.y[i])*T.ty[i]);if(a<hw-8){const fl=T.loop?ds:(i-T.s1)*step;if(ds>=0&&ds<18||(!T.loop&&fl>=0&&fl<20)){const w=(Math.floor((T.loop||ds<30?ds:fl)/6)+Math.floor((d+300)/6))&1;R=Gc=B=w?232:34}
           if(ds<0&&ds>-GRID*6){const row=Math.floor(-ds/GRID),u=-ds%GRID,lx=row&1?1:-1;if(u>8&&u<11&&d*lx>14&&d*lx<hw-16||(u>8&&u<22&&(Math.abs(d*lx-14)<1.5||Math.abs(d*lx-hw+16)<1.5)))R=Gc=B=216}}
         if(snow){const tr=Math.abs(lane-15),sn=(fine+mid)*.5+(tr<11?-.34:.02)+(a>hw-16?.3:0)+(a<8?.16:0);if(sn>.42){const w=sn>.6?0:-16;R=196+w+v*.8;Gc=210+w+v*.8;B=232+w*.6+v*.5}}
@@ -95,7 +98,8 @@ export function makeWorld(T,atlas,masks){
           else if(!wh&&sh>0){const ds=-wa-6*sh;if(ds>-1.5&&ds<2.5){R*=.62;Gc*=.64;B*=.74}}
         }else if(near&&wh&&wa<wallW){ // retaining wall face
           const f=1-wa/wallW;let v=(.86-.26*(nxs*LX+nys*LY))*(1.06-.24*f);const u=s,w=wa/wallW*wh;
-          if(c.wall==='lattice'){const fr=(u%20)<3.4||(w%18)<3.4;if(fr){R=172;Gc=170;B=160;if((u%20)<1||(w%18)<1)v*=.82}else{const p=ramps.g[cl(1.4+fine*3+dith,0,5)|0];R=p[0];Gc=p[1];B=p[2];if((w%18)>14.6||(u%20)>18)v*=.6}}
+          if(c.wall==='concrete'){const slab=Math.floor(u/64),e=u%64;R=Gc=172+(fine-.5)*22;B=164+(fine-.5)*18;if(e<1.6)v*=.6;else if(w>wh-8&&w<wh-3){const q=slab%3;R=q?q>1?36:226:206;Gc=q?q>1?84:222:44;B=q?q>1?170:214:42}if(w<11&&nz(N16,x,y*2)>.52){R*=.62;Gc*=.62;B*=.64}} // black where the bumpers have been
+          else if(c.wall==='lattice'){const fr=(u%20)<3.4||(w%18)<3.4;if(fr){R=172;Gc=170;B=160;if((u%20)<1||(w%18)<1)v*=.82}else{const p=ramps.g[cl(1.4+fine*3+dith,0,5)|0];R=p[0];Gc=p[1];B=p[2];if((w%18)>14.6||(u%20)>18)v*=.6}}
           else{const row=Math.floor(w/7),off=row*7.3%14,bk=Math.floor((u+off)/13),j=(u+off)%13<1.3||w%7<1.3,t=hash(bk,row,7);const p=ramps.r[cl(1.8+t*2.6+(fine-.5)*2,0,5)|0];R=p[0];Gc=p[1];B=p[2];if(j)v*=.55;else if(w%7>5.6)v*=1.14;if(!snow&&mid+t*.3>.86){const m=ramps.g[2];R=m[0];Gc=m[1];B=m[2]}}
           if(wa>wallW-2.4){R=200;Gc=200;B=194;if(snow){R=240;Gc=246;B=255}}R*=v;Gc*=v;B*=v*1.03;
         }else{

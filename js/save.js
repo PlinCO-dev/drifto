@@ -19,6 +19,7 @@ export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   for(const c of COURSES){const n=int(obj(o.career)[c.id],1,3,0);if(n)s.career[c.id]=n} // best place, top three only
   for(const c of CARS){const w=int(obj(o.wins)[c.id],0,(1<<COURSES.length)-1,0);if(w)s.wins[c.id]=w; // stages won in each car, one bit per stage
     const h=obj(o.livs)[c.id],q=Array.isArray(h)?forCar(c.id).filter(k=>h.includes(k)):[];if(q.length)s.livs[c.id]=q;const k=obj(o.wear)[c.id];if(k==='gold'||q.includes(k))s.wear[c.id]=k;if(obj(o.golds)[c.id]===true)s.golds[c.id]=true} // golds: cars whose golden ceremony has been shown
+  {const t=obj(obj(o.best)['ebisu:lap']).t;if(t>15&&t<6000)s.best['ebisu:lap']={t}} // best practice lap
   if(o.v===3)COURSES.forEach((_,i)=>{const t=obj(obj(o.best)[i+':time']).t;if(t>5&&t<6000)s.best[i+':time']={t}});
   return s}
 const get=k=>{try{const o=JSON.parse(localStorage.getItem(k));return o&&typeof o==='object'?o:null}catch{return null}};

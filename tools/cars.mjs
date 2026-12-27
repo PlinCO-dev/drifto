@@ -161,8 +161,18 @@ export const CARS={
   front:(Y,Z)=>box(Y,Z,-1,860,590,750)?(Z<604||Z>736||Y>846?INK:ell(Y,Z,720,670,70)?(ell(Y,Z,720,670,30)?LW:LC):ell(Y,Z,545,670,62)?(ell(Y,Z,545,670,28)?INK:LG):MESH):box(Y,Z,-1,620,260,440)?(Z<276||Z>424||Y>604?INK:Z>360?MESH:IC):ell(Y,Z,750,350,56)?(ell(Y,Z,750,350,34)?LW:INK):plate(Y,Z,470),
   rear:(Y,Z)=>box(Y,Z,-1,870,780,930)?(Z<794||Z>916||Y>856?INK:Y>140?(Math.abs(Z-855)<34&&Y>250&&Y<780?RP:RD):INK):plate(Y,Z,560)||(Z<300&&BK)},
 };
-export function buildCar(id){
-  const c=CARS[id],D=DIM[id],len=D.len,W2=D.wid/2,HT=D.hgt,[g0,g1,g2,g3]=D.g,h2=len*U/2,wr=D.tyre/2,ar=wr+34,ax=[D.fo,D.fo+D.wb],v=new Vox(len*U+5,D.wid*U+6,HT*U+10,6);
+// Body kits for the cars that practise at Ebisu: bolt-on arches, deep lips and skirts, bigger wings, bonnet vents, a diffuser.
+// arch: how far the wheels and arches stand out, mm. wh: wing height. ww: how much wider than usual the wing is.
+export const KITS={
+ ae86:{arch:62,lip:120,skirt:1,diff:1,duct:[520,1000,120,330],wing:['gt',CF,260],ww:20,rim:[WHR,4]},
+ rps13:{arch:70,lip:125,skirt:1,diff:1,duct:[760,1160,120,360],wing:['gt',CF,330],ww:60,rim:[SV,5]},
+ s15:{arch:74,lip:130,skirt:1,diff:1,duct:[640,1120,150,400],wing:['gt',CF,380],ww:80,rim:[GD,6]},
+ fd3s:{arch:78,lip:135,skirt:1,diff:1,wing:['gt',CF,430],ww:90,rim:[WHR,5]},
+ jza80:{arch:72,lip:130,skirt:1,diff:1,duct:[760,1260,130,420],wing:['gt',CF,440],ww:70,rim:[GD,5]},
+ r34:{arch:64,lip:125,skirt:1,diff:1,duct:[560,1080,160,430],wing:['gt',CF,420],ww:60,rim:[GM,6]},
+};
+export function buildCar(id,kit){
+  const c=kit?{...CARS[id],...kit}:CARS[id],arch=c.arch||0,D=DIM[id],len=D.len,W2=D.wid/2,HT=D.hgt,[g0,g1,g2,g3]=D.g,h2=len*U/2,wr=D.tyre/2,ar=wr+34,ax=[D.fo,D.fo+D.wb],v=new Vox(len*U+5,D.wid*U+6,HT*U+10,6);
   const prof=curve(c.prof),plan=curve(c.plan),half=X=>X<0||X>len?-900:plan(X),nr=[],nrr=[];
   for(let Y=0;Y<=W2+60;Y+=5){let X=0;while(X<900&&plan(X)<Y)X+=5;nr.push(X);X=len;while(X>len-900&&plan(X)<Y)X-=5;nrr.push(X)}
   const H0=c.hood[0],at=(t,Y)=>t[Math.min(t.length-1,Y/5|0)];
@@ -179,7 +189,7 @@ export function buildCar(id){
   const glass=(X,Y,y,X0)=>{const d=y+(X-X0)*.35;return d<-330&&d>-470?G3:d<-190&&d>-540?G2:G1};
   const H=c.hood,hoodLine=(X,Y)=>ln(X,Y,[H[0]-25,0,H[0],H[1]*.7,H[0]+40,H[1],H[2],H[3]],14);
   const body=(X,Y,y,Z)=>{ // colour of a point on the shell
-    const df=topZ(X,Y)-Z,ff=X-at(nr,Y),rf=at(nrr,Y)-X;let m=0;
+    const df=topZ(X,Y)-Z,ff=X-at(nr,Y),rf=at(nrr,Y)-X;let m=0;if(c.duct&&df<46&&box(X,Y,...c.duct))return edge(X,Y,[c.duct[0],c.duct[2],c.duct[1],c.duct[2],c.duct[1],c.duct[3],c.duct[0],c.duct[3]],18)?BK:louvre(X,96);
     if(ff<150&&df>14&&(m=c.front(Y,Z,y)))return m;
     if(rf<130&&df>14&&(m=c.rear(Y,Z,y)))return m;
     if(Z<215)return c.two?Q:TRIM;
@@ -217,6 +227,8 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
     return P};
   v.fill((x,y,z)=>{const X=(h2-x)/U,Y=Math.abs(y)/U,Z=z/U,ym=y/U;if(Z<95)return 0;
     let wd=9e3;for(const w of ax)wd=Math.min(wd,Math.hypot(X-w,Z-wr));if(wd<ar&&Y>half(X)-300)return 0;
+    // bolt-on arches
+    if(arch&&wd<ar+78&&Z>wr-120&&Y>half(X)-120&&Y<half(X)+arch*Math.min(1,(ar+96-wd)/60))return wd>ar+46&&wd<ar+60?LN:wd<ar+16?PD:P;
     // splitter and skirts
     if(Z<150){const ff=X-at(nr,Math.min(Y,W2-20));if(c.lip&&ff>-c.lip&&X<D.fo-ar&&Y<half(Math.max(X,60))+22)return CF;if(c.skirt&&X>D.fo+ar&&X<ax[1]-ar&&Y<half(X)+26)return CF}
     const f=fB(X,Y,Z);
@@ -229,7 +241,7 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
   if(c.scoop){const[a,b,w]=c.scoop;v.fill((x,y,z)=>{const X=(h2-x)/U,Y=Math.abs(y)/U,Z=z/U,t=(X-a)/(b-a),h=prof(X)+95*(1-t)**.6;return X>a&&X<b&&Y<w*(1-.12*t)&&Z<h?(X<a+45&&Z<h-22&&Y<w-25?INK:P):0},[h2-b*U,-w*U,0,h2-a*U,w*U,HT*U])}
   for(const s of[-1,1]){ // door mirrors, wheels
     const mx=g0+270,my=s*(half(mx)+75),mz=prof(mx)+45;v.ball(h2-mx*U,my*U,mz*U,75*U,105*U,68*U,(x)=>x<h2-(mx+48)*U?BK:P);mm(mx-10,Math.min(s*(half(mx)-90),my),mz-40,mx+40,Math.max(s*(half(mx)-90),my),mz-5,P);
-    for(const w of ax){const yo=plan(w)+14;v.fill((x,y,z)=>{const X=(h2-x)/U-w,Z=z/U-wr,Y=y*s/U,r=Math.hypot(X,Z);if(r>wr||Y<yo-245||Y>yo)return 0;if(r>wr*.76)return TY;if(Y<yo-26&&r<wr*.72)return Y>yo-60?(Math.atan2(Z,X)>.5&&Math.atan2(Z,X)<2?CAL:BK):TY;
+    for(const w of ax){const yo=plan(w)+14+arch*.8;v.fill((x,y,z)=>{const X=(h2-x)/U-w,Z=z/U-wr,Y=y*s/U,r=Math.hypot(X,Z);if(r>wr||Y<yo-245||Y>yo)return 0;if(r>wr*.76)return TY;if(Y<yo-26&&r<wr*.72)return Y>yo-60?(Math.atan2(Z,X)>.5&&Math.atan2(Z,X)<2?CAL:BK):TY;
       const a=Math.atan2(Z,X)*c.rim[1]/2;return r<wr*.52&&Math.abs(Math.sin(a))>=.42&&Y<=yo-26?DISC:r>wr*.64||r<wr*.2||Math.abs(Math.sin(a))<.42?c.rim[0]:Y>yo-26?0:BK},[h2-(w+wr)*U,-(W2+40)*U,0,h2-(w-wr)*U,(W2+40)*U,(wr*2+4)*U])}}
   // wings
   const[wk,wm,wh=0]=c.wing,bz=prof(len-150),e=len;
@@ -238,7 +250,7 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
   if(wk==='lip')plane(e-190,e-10,bz+8,45,W2-150,wm,'arc');
   if(wk==='mid'){plane(e-330,e-40,bz+wh,48,W2-75,wm,'arc');for(const s of[-1,1])mm(e-280,s*(W2-130)-45,bz-60,e-60,s*(W2-130)+45,bz+wh+40,P)}
   if(wk==='aero'){plane(e-330,e-30,bz+wh,46,W2-90,wm,'arc');legs(560,e-260,e-110,bz+wh,P)}
-  if(wk==='gt'){plane(e-290,e+20,bz+wh+60,42,W2-60,wm,1);legs(430,e-230,e-110,bz+wh+60,BK)}
+  if(wk==='gt'){plane(e-290,e+20,bz+wh+60,42,W2-60+(c.ww||0),wm,1);legs(430,e-230,e-110,bz+wh+60,BK)}
   if(wk==='blade'){plane(e-310,e-10,bz+wh-40,46,W2-55,wm,0);for(const s of[-1,1]){mm(e-330,s*(W2-55)-24,bz+wh-110,e,s*(W2-55)+24,bz+wh+45,P)}legs(520,e-260,e-110,bz+wh-40,P)}
   if(wk==='twin'){plane(e-300,e-10,bz+wh-40,44,W2-60,wm,1);plane(e-260,e-60,bz+wh-210,32,W2-90,BK,0);for(const s of[-1,1])mm(e-280,s*(W2-60)-22,bz-60,e-40,s*(W2-60)+22,bz+wh,P);mm(e-240,-25,bz-40,e-90,25,bz+wh-30,P)}
   if(wk==='stand'){plane(e-310,e-10,bz+wh-60,46,W2-60,wm,1);legs(480,e-270,e-90,bz+wh-60,P)}

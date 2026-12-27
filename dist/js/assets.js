@@ -1,11 +1,13 @@
 import {ATLAS} from './atlas.js';
 import {CARS} from './data.js';
 import {tint} from './tint.js';
-import {LIVERIES} from './liveries.js';import {SHAPES} from './shapes.js';import {DIM,U,WIDE,spriteScale} from './dims.js';
+import {LIVERIES,TEAMS} from './liveries.js';import {SHAPES} from './shapes.js';import {DIM,U,WIDE,spriteScale,KITTED,kit} from './dims.js';
 import {mk} from './canvas.js';import {loadSprite} from './sprite.js';import {GLYPHS} from './glyphs.js';
 const K=.62;export const A={cars:{}};export const CELL=132,GRID=12,FR=96,AX=56,AY=67;
 export async function loadAssets(prog){let n=0;const tot=CARS.length+3,tick=v=>{prog?.(++n/tot);return v};
   await Promise.all([loadSprite('assets/props.png',true).then(i=>{A.propPx=i;A.props=sheet(new ImageData(new Uint8ClampedArray(i.px),i.w,i.h));tick()}),(document.fonts?.load('16px DotGothic16','峠ア0')||Promise.resolve()).catch(()=>{}).then(tick),...CARS.map(c=>loadSprite(`assets/cars/${c.id}.png`).then(i=>{A.cars[c.id]=tick(i)}))])}
+// the kitted cars at Ebisu: fetched the first time somebody practises there
+export const loadKits=()=>Promise.all(KITTED.map(kit).map(async k=>{A.cars[k]??=await loadSprite(`assets/cars/${k}.png`)}));
 // a phone short of memory can empty a canvas: fill it again
 function sheet(im){const c=mk(im.width,im.height),g=c.getContext('2d'),put=()=>g.putImageData(im,0,0);put();c.addEventListener('contextrestored',put);return c}
 const cache=new Map(),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -16,7 +18,7 @@ const GOLD=(()=>{const S=[[0,[58,30,8]],[34,[104,56,12]],[62,[158,92,16]],[92,[2
 const shapes={},shape=id=>shapes[id]??=(()=>{const s=SHAPES[id];return{...s,h:Uint8Array.from(atob(s.s),c=>c.charCodeAt(0)),len:DIM[id].len,hw:DIM[id].wid/2,hgt:DIM[id].hgt}})();
 // kind of sprite: heading steps, grid, cell size, anchor, tilt of the view, scale
 const RACE={n:FR,g:GRID,w:CELL,h:CELL,ax:AX,ay:AY,t:K,z:1},SHOW={n:32,g:8,w:204,h:216,ax:88,ay:120,t:.86,z:2.5/1.6},PODIUM={n:64,g:8,w:200,h:112,ax:100,ay:78,t:.95,q:.31,wide:1.06,z:2,step:.1}; // q: how flat the ground looks, 1 from above
-function dye(id,src,look,V,only=-1){const[hex,liv]=look.split('|'),L=LIVERIES[liv],paint=rgb(hex),w=only<0?src.w:V.w,h=only<0?src.h:V.h,im=new ImageData(w,h),d=new Uint32Array(im.data.buffer),p=ramp(hex),under=L?.base?rgb(L.c[0]):paint,under2=tint(under[0]+under[1]+under[2]<220?[214,170,60]:[42,44,54]);
+function dye(id,src,look,V,only=-1){const[hex,liv]=look.split('|'),L=LIVERIES[liv]||TEAMS[liv],paint=rgb(hex),w=only<0?src.w:V.w,h=only<0?src.h:V.h,im=new ImageData(w,h),d=new Uint32Array(im.data.buffer),p=ramp(hex),under=L?.base?rgb(L.c[0]):paint,under2=tint(under[0]+under[1]+under[2]<220?[214,170,60]:[42,44,54]);
   const u32=c=>(255<<24|c[2]<<16|c[1]<<8|c[0])>>>0,pal=src.pal.map(v=>{const t=v[3]<255?null:v[1]===0?p[v[0]]:v[0]===0?under2[v[1]]:null;return t?u32(t):(v[3]<<24|v[2]<<16|v[1]<<8|v[0])>>>0});
   const step=src.pal.map(v=>v[3]===255&&v[1]===0?v[0]:v[3]===255&&v[0]===0&&v[1]!==96?-v[1]:0); // >0 paint, <0 second colour (not lettering)
   // the Viper's factory stripes are part of its art: a livery that covers the whole car goes over them too
@@ -34,7 +36,7 @@ function dye(id,src,look,V,only=-1){const[hex,liv]=look.split('|'),L=LIVERIES[li
         const k=!step[ix]&&(pt.a>.5||pt.x<.07||pt.side)?0:L.f(pt)|0;if(k){let v=Math.abs(b);if(L.metal){const e=(X*.8+Y*1.3+f*(V.n===96?1.7:5.1))/23;const t=e-Math.floor(e);if(v>50)v=Math.min(255,v+(t<.1?96:t<.2?44:t>.6&&t<.78?-26:0))}c=R[Math.min(R.length,k)-1][v]}}
       d[(oy+y)*w+ox+x]=c}}
   return sheet(im)}
-export function carSheet(id,hex){const k=id+hex;if(cache.has(k))return cache.get(k);if(cache.size>11)cache.delete(cache.keys().next().value);const c=dye(id,A.cars[id],hex,RACE);cache.set(k,c);return c}
+export function carSheet(id,hex){const k=id+hex;if(cache.has(k))return cache.get(k);if(cache.size>13)cache.delete(cache.keys().next().value);const c=dye(id,A.cars[id],hex,RACE);cache.set(k,c);return c}
 // garage turntable: large sprites, fetched when first needed
 const big={},bigDye=new Map();const BW=204,BH=216;
 export function drawBig(g,id,hex,a){const b=big[id]??=(()=>{const o={};loadSprite(`assets/garage/${id}.png`).then(i=>{o.i=i},()=>{});return o})();if(!b.i){drawCar(g,carSheet(id,hex),a,88,120);return}

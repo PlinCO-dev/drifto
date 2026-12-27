@@ -73,6 +73,15 @@ export const LIVERIES={
  gold:L('Golden','Solid gold. Won with first place on all fourteen stages in this car.',0,['#e8b020'],()=>1,{metal:true,prize:true}),
 };
 for(const k in LIVERIES)LIVERIES[k].base=(LIVERIES[k].only||k==='gold');
+// ---- the teams that practise at Ebisu. Not for sale, and not in the shop. ----
+export const TEAMS={
+ raijin:L('Raijin','Lightning over black, number 7.',0,[K,Y,W,'#3aa0f0'],p=>plate(p,7,2,1)||(bolt(p,560,150)?2:p.side&&p.Z<360?4:p.hood&&band(Math.abs(p.Y)-p.X*.3,120,70)?2:1),{base:true}),
+ momiji:L('Momiji Works','Maple red breaking up over white.',0,[W,R,O,K],p=>{const n=noise(p.X/300,(p.side?p.Z:p.Y+3000)/240)*.55+p.x;return plate(p,13,4,1)||(p.side&&p.Z<330?4:n>.98?2:n>.86?3:1)},{base:true}),
+ kitsune:L('Kitsune Racing','Orange fox with a white tail.',0,[O,W,K,R],p=>{const z=p.side?p.Z/900:1-p.a*.35;return plate(p,86,2,3)||(p.x>.76+.05*Math.sin(z*22)?2:p.x<.1||p.side&&p.Z<400-p.x*90?3:p.hood&&p.a<.16?2:1)},{base:true}),
+ aoi:L('Aoi Garage','Two blues cut by a pink slash.',0,['#1a3fb0','#38c0f0',P,W],p=>plate(p,24,4,1)||(slash(p,2050,110,.7)?3:slash(p,2300,60,.7)?4:p.X+(p.side?p.Z*.7:630+Math.abs(p.Y)*.35)<2100?2:1),{base:true}),
+ matcha:L('Matcha Sliders','Green and cream blocks, black nose.',0,['#4cb050',C,K,'#1f6a3a'],p=>plate(p,3,2,4)||(p.x<.09?3:p.side&&band(p.Z,520,70)?2:p.hood&&band(p.a,.45,.12)?2:p.x>.7&&fr((p.X+(p.side?p.Z:p.Y))/260)<.5?4:1),{base:true}),
+ yoru:L('Yoru Drive','Violet checks fading into the night.',0,['#2a1c56','#8a4ae0','#f060c0',W],p=>{const u=Math.floor(p.X/150),v=Math.floor((p.side?p.Z:p.Y+3400)/150);return plate(p,52,4,1)||(h2(u,v)<p.x*.9-.12?h2(v,u)<.35?3:2:1)},{base:true}),
+};
 export const fits=(k,car)=>LIVERIES[k]&&(!LIVERIES[k].only||LIVERIES[k].only===car);
 export const forCar=car=>Object.keys(LIVERIES).filter(k=>k!=='gold'&&fits(k,car)).sort((a,b)=>!!LIVERIES[b].only-!!LIVERIES[a].only);
 // first places by car: one bit per career stage. All of them turns the car gold.

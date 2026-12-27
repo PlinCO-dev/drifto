@@ -81,7 +81,7 @@ export function stepCar(c,inp,T,dt,events){
     if(kick){c.drift=true;c.dt=0;c.low=0;c.ang=as;c.w*=.4;c.side=turn>.1?Math.sign(steer):Math.sign(-slip)||1}}
   else{c.dt+=dt;const sweep=inp.gas>.3&&Kn*c.side>1/1100&&steer*c.side>-.5; // foot in, still in the bend: stay sideways
     c.low=as<(sweep?.05:turn<.3?.15:.07)&&!inp.hb?(c.low||0)+dt:0;if(c.low>(turn<.3?.16:.4)||spd<70)c.drift=false}
-  const lim=(c.drift?s.slide*SLIDE*(inp.hb?.9:1):s.grip*HOOK)*grip;let al=cl(c.drift&&c.door?-Math.sign(vl)*DS*spd*Math.abs(vl/Math.max(1,spd))**DP:-vl*(c.drift?SLICK:8),-lim,lim);
+  const lim=(c.drift?s.slide*SLIDE*(inp.hb?.9:1):s.grip*HOOK)*grip*(c.hop?.6:1);let al=cl(c.drift&&c.door?-Math.sign(vl)*DS*spd*Math.abs(vl/Math.max(1,spd))**DP:-vl*(c.drift?SLICK:8),-lim,lim);
   // yaw
   const low=cl(spd/130,0,1),hi=1-.42*cl((spd-160)/340,0,1);let tw=steer*s.steer*1.14*low*hi*(vf<-5?-1:1)*(g<1?.95:1);
   const ci=T.I(c.i+2),road=Math.atan2(T.ty[ci],T.tx[ci]),fwd=vf>60&&Math.cos(road-c.a)>0,A=(c.assist??.5)*(c.ai?1:tc?tc.aid:HELP);
@@ -114,6 +114,9 @@ export function stepCar(c,inp,T,dt,events){
       const rel=wrap(Math.atan2(T.ty[i],T.tx[i])-c.a),r2=Math.abs(rel)>Math.PI/2?0:rel;c.w+=r2*vn*.018;if(vn>45){c.hit=Math.min(1,vn/220);events?.push({t:'hit',c,p:c.hit,x:c.x+nx*14,y:c.y+ny*14});if(c.combo){c.pop={txt:'CRASH',bad:1,t:1.2};c.combo=0;c.mult=1;c.comboT=0}}}}
   // off either end of a point-to-point road
   if(!T.loop){const e=(c.x-T.x[i])*T.tx[i]+(c.y-T.y[i])*T.ty[i];if((i<14&&e<0)||(i>T.n-14&&e>0)){const v=c.vx*T.tx[i]+c.vy*T.ty[i];if((i<14)===(v<0)){c.vx-=T.tx[i]*v;c.vy-=T.ty[i]*v}}}
+  if(T.lip){ // over the lip of the last corner at speed the car goes light: it floats, and hardly turns until it lands
+    const o=T.I(c.pi-T.lip),q=T.I(i-T.lip);if(o>T.n/2&&q<20&&c.spd>215&&!c.hop){c.hop=1e-6;c.hopL=.3+c.spd*.0006;events?.push({t:'jump',c})}
+    if(c.hop){c.hop+=dt;const u=c.hop/c.hopL;if(u>=1){c.hop=0;c.h=0;events?.push({t:'land',c})}else c.h=(9+c.spd*.045)*4*u*(1-u)}}
   c.lat=d;let di=i-c.pi;if(T.loop){if(di>T.n/2)di-=T.n;if(di<-T.n/2)di+=T.n}c.prog+=di;c.pi=i;
   c.s=c.prog*T.d+(c.x-T.x[i])*T.tx[i]+(c.y-T.y[i])*T.ty[i];c.sv=(c.vx*T.tx[i]+c.vy*T.ty[i])/Math.max(.4,1-T.k[i]*d); // place and pace along the centreline
   c.spd=Math.hypot(c.vx,c.vy);c.vf=vf;c.slip=slip;c.topSpd=Math.max(c.topSpd,c.spd);
