@@ -1,7 +1,7 @@
 import {CARS,COURSES,TIERS,PAINTS} from './data.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';import {mk} from './canvas.js';
-import {makeCar,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive,DT} from './physics.js';
+import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive,DT} from './physics.js';
 import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel,costOf,gateOf} from './tuner.js';
 import {newTalk,heckle,emotes} from './crowd.js';import {nosMax} from './physics.js';
 import {LIVERIES,forCar,owns,wearing,goldWins} from './liveries.js';import {ceremony} from './ceremony.js';
@@ -38,7 +38,8 @@ function newRace(w,mode,humans,field,attract){
   const{T,W}=w,cars=[],n=humans.length+field;const recK=w.k+':'+mode;
   const used=new Set(humans.map(h=>h.car)),pool=CARS.map((_,i)=>i).filter(i=>!used.has(i)&&(attract||lv.levels.includes(levelOf(CARS[i])))).sort(()=>Math.random()-.5);
   {const s2=CARS.findIndex(c=>c.id==='ap1'),i=pool.indexOf(s2);if(i>0){pool.splice(i,1);pool.unshift(s2)}} // the S2000 shows up wherever its class races
-  for(let q=0;q<field;q++){const c=makeCar(tuned(CARS[pool[q%pool.length]],attract?null:rivalParts(lv,q)),T,q,n);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
+  const grid=Array.from({length:field},(_,q)=>tuned(CARS[pool[q%pool.length]],attract?null:rivalParts(lv,q)));
+  for(const[q,g]of gridOrder(grid).entries()){const c=makeCar(grid[g],T,q,n);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
   const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q,n);c.help=lv.help;c.paint=look(h.car,h.paint);c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk(),rec:[]}});
   R={T,W,k:w.k,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract?0:-3.6,time:0,state:attract?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,showGhost:save.ghost,best:mode==='time'?save.best[recK]?.t:0,recK,top:attract?null:rec.top(T.c.id),quick:attract?null:rec.fastest(T.c.id),stage:attract?null:stage};
   if(attract){R.humans=[{car:cars[0],col:'#fff',view:makeView(),attract:1}];for(let i=0;i<120*7;i++)simStep(DT)}

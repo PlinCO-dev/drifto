@@ -15,7 +15,7 @@ export const DT=1/120;
 // free: how much help is there in a bend before the player turns in.
 // Door to door (c.door): what TCS Off means for the whole field. The slide needs more angle for the same bend, with the same bite
 // at full angle, and rivals pair up side by side instead of lining up nose to tail. The other modes never use any of it.
-const DS=globalThis.DUNE?.ds||1.27,DP=globalThis.DUNE?.dp||1.4,DCAP=globalThis.DUNE?.cap||1.06,STAG=globalThis.DUNE?.stag??28,SEP=globalThis.DUNE?.sep||100;
+const DS=globalThis.DUNE?.ds||1.27,DP=globalThis.DUNE?.dp||1.4,DCAP=globalThis.DUNE?.cap||1.06,STAG=globalThis.DUNE?.stag??12,SEP=globalThis.DUNE?.sep||100;
 const need=(c,v)=>c.door?Math.asin(Math.min(.88,(Math.max(0,v)/DS)**(1/DP))):Math.asin(Math.min(.8,v/SLICK)); // slide angle that turns the car at v rad/s
 // Steering help on the road, per mode. TRACK: how much the car follows the road by itself. CARVE: extra turn in answer to the player's
 // own steering, which makes up for it. GUARD: help away from the rail, only from RIM (share of the half width) outward.
@@ -141,8 +141,11 @@ export function collide(a,b,events){if(a.air||b.air)return;const dx=b.x-a.x,dy=b
   for(const p of[-oa,0,oa])for(const q of[-ob,0,ob]){const ax=a.x+Math.cos(a.a)*p,ay=a.y+Math.sin(a.a)*p,bx=b.x+Math.cos(b.a)*q,by=b.y+Math.sin(b.a)*q;let ex=bx-ax,ey=by-ay;const d=Math.hypot(ex,ey);if(d>=D||d<.01)continue;ex/=d;ey/=d;
     const o=(D-d)/2,ma=b.spec.mass/(a.spec.mass+b.spec.mass),mb=1-ma;a.x-=ex*o*ma*2;a.y-=ey*o*ma*2;b.x+=ex*o*mb*2;b.y+=ey*o*mb*2;
     const rv=(a.vx-b.vx)*ex+(a.vy-b.vy)*ey;if(rv>0){const j=rv*1.25;a.vx-=ex*j*ma;a.vy-=ey*j*ma;b.vx+=ex*j*mb;b.vy+=ey*j*mb;thud(a,b,rv);if(rv>50)events?.push({t:'hit',c:a,o:b,p:Math.min(1,rv/260),x:(ax+bx)/2,y:(ay+by)/2})}return}}
+// the grid goes by pace, fastest rival in front, so nobody has to come through from behind at the start
+export const gridOrder=specs=>specs.map((s,i)=>i).sort((a,b)=>launch(specs[b])-launch(specs[a]));
+const launch=s=>s.power+s.top;
 // Getting away: for this many seconds everybody keeps to their own side of the road and drives their own race, no chains or pairs.
-const AWAY=7,ROOM=135,PUNCH=.4,LAG=.93; // ROOM: px to the car ahead, PUNCH: extra launch at the front, LAG: least pace of a car that is waiting for room
+const AWAY=7,PUNCH=.8; // PUNCH: extra launch at the front
 // ---- door to door: who runs beside whom ----
 const split=(c,rest)=>{const p=c.pair;c.pair=null;c.rest=rest;if(p?.pair===c){p.pair=null;p.rest=Math.max(p.rest||0,p.ai?1:.3)}};
 const join=(a,b)=>{a.pair=b;b.pair=a;a.half=a.lat>=b.lat?1:-1;b.half=-a.half;a.pairT=b.pairT=0;a.boss=!a.ai||b.ai&&a.s>=b.s;b.boss=!a.boss}; // the car in front sets the pace and does not wait
@@ -157,7 +160,7 @@ export const beside=c=>!!(c.pair&&c.drift&&c.pair.drift&&c.slip*c.pair.slip>0&&M
 // it has more pace to give, pulling out to go by. Nobody waits. A player can be any link: leading, in the middle or last.
 // agg: 0 polite .. 1 rough. Rough drivers pass anyone sooner, close the door, run door to door and lean on you.
 export const makeAI=(skill,seed,agg=0)=>({skill,agg,lean:0,off:((seed*37)%11/5-1)*.35,t:seed*1.7,hb:0,stuck:0});
-const FOLLOW=2.4,PACE=.92,TIGHT=.18,REACH=560,GAP=104,TUCK=12,HOLD=.11,PASS=.05,REST=2.5,GOBY=42,WIDE=.6,SIDE=52,ALONG=68,HOLDL=1.4,HOLDD=1.5; // GAP: centre to centre along the road, a little more in tight bends; TUCK: how far inside the car ahead; HOLD: extra pace a car gives up to stay in line; PASS: extra pace it needs before it pulls out, REST: seconds before it tries again; SIDE: how far off the middle each half of a side-by-side slide runs, ALONG: distance along the road between neighbours in it, HOLDL, HOLDD: how firmly a sliding car holds that lane
+const FOLLOW=2.4,PACE=.92,TIGHT=.18,REACH=560,GAP=104,TUCK=12,HOLD=.11,PASS=.05,REST=2.5,GOBY=42,WIDE=.6,SIDE=52,LEVEL=8,LOOK=230,CLEAR=56,CHASE=600,KEEP=.05,HOLDL=1.4,HOLDD=1.5; // GAP: centre to centre along the road, a little more in tight bends; TUCK: how far inside the car ahead; HOLD: extra pace a car gives up to stay in line; PASS: extra pace it needs before it pulls out, REST: seconds before it tries again; SIDE: how far off the middle each half of a side-by-side slide runs, LEVEL: how far back the following car settles, LOOK, CLEAR: how far ahead and how wide a lane has to be free, CHASE, KEEP: how hard a car that is behind pushes to keep up, HOLDL, HOLDD: how firmly a sliding car holds that lane
 const next=(c,cars,dir)=>{let b=null,bd=REACH;for(const o of cars){if(o===c||o.done)continue;const g=(o.s-c.s)*dir;if(g>0&&g<(b||o.ai?bd:1000)){bd=g;b=o}}return b};
 export function drive(ai,c,T,cars,lead,dt){
   ai.t+=dt;c.assist=1;const s=c.spec,G=T.c.grip||1,g=G+(1-G)*s.awd*.45,rg=Math.sqrt(g),d=T.d;
@@ -168,9 +171,9 @@ export function drive(ai,c,T,cars,lead,dt){
   let turnK=0;for(const t of[0,.3,.6,.9])turnK=Math.max(turnK,Math.abs(ahead(t)));const away=cl((c.age-AWAY)/3,0,1),want0=cl((turnK-1/1000)*1500,0,1)*away;if(ai.tie===undefined)c.lane=c.lat; // pull away straight ahead
   ai.tie=(ai.tie||0)+cl(want0-(ai.tie||0),-dt*.4,dt*2.5);const tie=ai.tie;ai.home??=Math.sign(c.lat||1);
   // pace, measured along the centreline so inside and outside cars stay level
-  const j=T.I(c.i+3),lvl=.86+.10*ai.skill,rub=lead&&lead.s>c.s?cl((lead.s-c.s)/500,0,1)*.1:0;let vs=T.vmax[j]*PACE*lvl*rg*Math.sqrt(s.slide/570)*(1+rub*away);
+  const j=T.I(c.i+3),lvl=.79+.09*ai.skill,rub=lead&&lead.s>c.s?cl((lead.s-c.s)/500,0,1)*.02:0;let vs=T.vmax[j]*PACE*lvl*rg*Math.sqrt(s.slide/570)*(1+rub*away);
   vs*=1-TIGHT*cl((Math.max(Math.abs(k0),Math.abs(k1),Math.abs(k2))-1/240)*300,0,1); // hairpins and tight S-bends want patience
-  vs*=1+(c.cu||0);const bendy=vs,own=Math.min(vs,s.top*(1+(c.cu||0))*.97);
+  vs*=1+(c.cu||0);const bendy=vs,own=Math.min(vs,s.top*(1+(c.cu||0))*(.91+.06*ai.skill));
   // hook on to the car ahead once the speeds match; let go when it is holding us up or pulling away
   const f=pal?null:m,gapF=f?f.s-c.s:0;if(ai.on&&(ai.on!==f||tie<.12))ai.on=null;if(pal)ai.go=null;
   if(f){const patient=(f.ai?HOLD:HOLD+.18*Math.max(0,1-ai.skill))*(1-.5*ai.agg),slow=own>f.sv*(1+patient)+8,lost=gapF>330||f.sv>c.sv+150;
@@ -201,20 +204,29 @@ export function drive(ai,c,T,cars,lead,dt){
     for(const o of cars){if(o===c||o.done)continue;const g=o.s-c.s,w=Math.abs(o.lat-c.lat);if(Math.abs(g)<62&&w<115&&(!o.ai||ai.agg>.6&&!ai.go&&o.ai.go!==c)&&(!near||!o.ai))near=o;if(!o.ai&&g<-70&&g>-230&&o.sv>c.sv-8)back=o}
     if(near&&ai.lean>0&&!(ai.go&&ai.go!==near)&&Math.max(Math.abs(k0),Math.abs(k2))<1/260)lane=cl(near.lat+Math.sign(c.lat-near.lat||1)*(near.ai?34:18),-T.hw*.66,T.hw*.66);
     else if(back&&!by)lane=cl(lane+(back.lat-lane)*.75*ai.agg,-T.hw*.6,T.hw*.6)}
+  // the lane it wants is taken by a slower car just ahead: use a free one instead of lifting
+  let shut=1;if(!pal){const lead1=x=>{let g=1e9;for(const o of cars){if(o===c||o.done)continue;const a=o.s-c.s;if(a>-55&&a<LOOK&&Math.abs(o.lat-x)<CLEAR&&(a<60||o.sv<own+12))g=Math.min(g,Math.max(0,a))}return g},here=lead1(lane);
+    if(here<LOOK){let b=lane,bg=here+30;for(const u of[-.52,.52,0,-.66,.66]){const x=u*T.hw,g=Math.min(LOOK,lead1(x))-Math.abs(x-c.lat)*.35;if(g>bg){bg=g;b=x}}lane=b}
+    shut=cl((Math.min(lead1(lane),lead1(c.lat))-95)/60,0,1)} // shut: 0 with somebody right in front: no extra push then
   let tight=false;if(pal){const lim=T.hw*.64;if(pal.ai)lane=c.half*Math.min(SEP/2,T.hw*.56);else{lane=cl(pal.lat+c.half*SEP,-lim,lim);tight=Math.abs(lane-pal.lat)<46} // no room beside a player in the middle of the road: tuck in by the rear wheel
     if(ai.agg>.3&&!pal.ai&&ai.lean>0&&!bend)lane=cl(pal.lat+c.half*(SEP-26*ai.agg),-lim,lim)}
   const move=(90+70*ai.agg)*(pal?1.35:1+.6*tie);c.lane=(c.lane||0)+cl(lane-(c.lane||0),-dt*move,dt*move);
   vs=own;let push=1;if(ai.go){vs=Math.max(own,Math.min(ai.go.sv+GOBY*(1+.7*ai.agg),bendy*(1.12+.05*ai.agg),s.top*(1.04+(c.cu||0))));push=1.35}
   if(pal){ // level with the partner; in a bend the inside car sits a touch back, so both can hang the tail out
     const e=tight?-70:bend?-STAG*Math.sign(bend)*c.half:0,off=pal.s+e-c.s;
-    if(pal.ai&&c.boss)vs=own+cl(off*.6,0,8);else{vs=Math.min(pal.sv+cl(off*FOLLOW,-80,80),bendy*(1.1+.14*ai.skill),Math.max(s.top,pal.spec.top)*1.08);push=1.15+cl(off/60,0,1)*.4}
+    if(pal.ai&&c.boss){vs=Math.min(own+cl(off*2,0,60),bendy*(1.08+.14*ai.skill),Math.max(s.top,pal.spec.top)*1.08);push=1+cl(off/40,0,1)*.5}else{vs=Math.min(pal.sv+cl(off*FOLLOW,-80,80),bendy*(1.1+.14*ai.skill),Math.max(s.top,pal.spec.top)*1.08);push=1.15+cl(off/60,0,1)*.4}
     const fed=own>pal.sv*(1.1-.05*ai.agg)+6;ai.fed=fed?(ai.fed||0)+dt:Math.max(0,(ai.fed||0)-dt);if(ai.fed>1.8&&c.pairT>4){split(c,3.5);ai.fed=0;ai.q=1}} // clearly quicker: leave and go
-  else if(m){const gap=gapF,apart=cl((Math.abs(m.lat-c.lat)-40)/24,0,1),room=GAP+(ALONG-GAP)*apart+16*cl((Math.max(Math.abs(k0),Math.abs(k1),Math.abs(k2))-1/420)*700,0,1)+(m.ai?0:6),want=m.sv+cl((gap-room)*FOLLOW,-90,60+40*ai.skill);
-    vs=Math.min(want,bendy*(1.08+.14*ai.skill),Math.max(s.top,m.spec.top)*1.08);const close=Math.abs(m.lat-c.lat)<46&&gap<room+20;vs=close?Math.min(vs,own+(vs-own)*Math.max(tie,.5)):own+(vs-own)*tie;push=1+(.1+cl((gap-room)/60,0,1)*(.3+.2*ai.skill))*tie}
+  else if(m){const gap=gapF,apart=cl((Math.abs(m.lat-c.lat)-40)/24,0,1),room=apart>.5?LEVEL:GAP;const want=m.sv+cl((gap-room)*FOLLOW,-90,60+40*ai.skill);
+    vs=Math.min(want,bendy*(1.08+.14*ai.skill),Math.max(s.top,m.spec.top)*1.08);vs=own+(vs-own)*tie*shut;push=1+(.1+cl((gap-room)/60,0,1)*(.3+.2*ai.skill))*tie}
   else if(f&&!f.ai&&gapF>150&&gapF<900){vs=Math.max(vs,Math.min(f.sv+cl((gapF-120)*.8,0,30+60*ai.skill),bendy*(1.08+.14*ai.skill),Math.max(s.top,f.spec.top)*1.08));push=1.15+.35*ai.skill} // chase a player down
-  else if(f&&gapF<190&&Math.abs(f.lat-c.lat)<46)vs=Math.min(vs,f.sv+(gapF-112+30*ai.agg)*1.6+10*ai.agg); // not alongside yet: don't run into them, though a rough driver will give a tap
-  if(away<1){const lead0=Math.max(0,1-cars.filter(o=>o!==c&&o.s>c.s).length/4)*(1-away);vs*=1+PUNCH*.2*lead0;push*=1+PUNCH*lead0; // the front of the grid launches hardest, the rest let the car ahead get clear
-    if(f&&f.ai&&gapF<ROOM&&!cars.some(o=>!o.ai&&o.s<c.s&&c.s-o.s<150&&Math.abs(o.lat-c.lat)<40))vs=Math.min(vs,Math.max(own*LAG,f.sv-(ROOM-gapF)*.9*(1-away)))}
+  if(away<1){const lead0=Math.max(0,1-cars.filter(o=>o!==c&&o.s>c.s).length/5)*(1-away);vs*=1+PUNCH*.2*lead0;push*=1+PUNCH*lead0; // the front of the grid launches hardest, the rest let the car ahead get clear
+    vs=Math.min(vs,own*(1+PUNCH*.2*lead0))}
+  // keep up with whoever leads: the further back, the harder it pushes. And never below its own pace for the sake of another car
+  {let L=c.s;for(const o of cars)if(!o.done&&o.s>L)L=o.s;const back=cl((L-c.s-90)/CHASE,0,1)*shut*away;vs=Math.max(vs,own,Math.min(own*(1+KEEP*(.4+.6*ai.skill)*back),bendy*(1+KEEP)));push=Math.max(push,1+.4*back);
+    // boxed in with a bumper right in front: match its speed rather than hit it
+    let q=null;for(const o of cars){const g=o.s-c.s;if(o!==c&&!o.done&&g>45&&g<125&&Math.abs(o.lat-c.lat)<50&&(!q||o.s<q.s))q=o}
+    if(q&&!(ai.agg>.6&&!q.ai))vs=Math.min(vs,Math.max(q.sv+(q.s-c.s-96)*1.5,own*.95))}
+  ai.lift=vs<own*.985; // for the tests: held below its own pace by another car
   const v=Math.max(60,vs*Math.max(.55,1-k0*c.lat)),over=c.spd-v;
   const inp={steer:0,gas:over<-6?push:over<10?.7:over<26?.4:0,brake:over>26?cl((over-16)/90,0,1):0,hb:false};
   const mateGo=m&&m.drift&&m.s-c.s<155&&bend;

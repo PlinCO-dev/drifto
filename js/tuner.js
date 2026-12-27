@@ -33,7 +33,7 @@ export const spread=n=>{const k=Object.keys(PARTS),o={};n=Math.max(0,Math.min(AL
 export const total=o=>Object.keys(PARTS).reduce((a,k)=>a+lv(o,k),0);
 // Rivals for each course, 0 the first .. 13 the last: every step they drive harder, race rougher and bring faster, better
 // tuned cars. help: how much of the catch-up boost a player still gets.
-export function rivals(k){const x=k/13;return{skill:.2+.75*x,agg:Math.min(1,x*1.15),parts:k>=12?8:Math.min(9,Math.round(11*Math.max(0,(k-2)/10))),levels:k<4?[0]:k<6?[0,1]:k<8?[1,2]:k<10?[2]:k<13?[2,3]:[1,2,3],help:1-.8*x}}
+export function rivals(k){const x=k/13;return{skill:.2+.75*x,agg:Math.min(1,x*1.15),parts:k>=12?7:Math.min(8,Math.round(11*Math.max(0,(k-2)/10))),levels:k<4?[0]:k<6?[0,1]:k<8?[1,2]:k<10?[2]:k<13?[2,3]:[1,2,3],help:1-.8*x}}
 export const rivalText=r=>`Rivals: ${r.levels.map(l=>LEVELS[l]).join(' and ').replace(' and ',r.levels.length>2?', ':' and ')} cars, ${r.parts?`tuned ${r.parts}/${ALL}`:'stock'}, ${r.agg<.3?'polite':r.agg<.65?'pushy':'rough'}`;
 // rival q of a field: the quickest first, the rest a little behind
 export const rivalParts=(r,q)=>spread(r.parts?r.parts+1-q:0);
