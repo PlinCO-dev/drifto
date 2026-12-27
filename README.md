@@ -48,7 +48,9 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - Layout: the centreline and concrete wall come from map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights come from the open Terrain Tiles. It is drawn at the scale of the cars, 991 m round. The road width, the start line and the exact lip of the jump are estimates.
 - Body kits: `KITS` in `tools/cars.mjs`. `node tools/genassets.mjs kits` redraws them, then run `node tools/shapes.mjs`.
 - Team colours: `TEAMS` in `js/liveries.js`. They are never sold in the shop.
-- Practice pays no drift points. Only the best lap is saved.
+- The regulars run as two trains of three (`crew` in `js/physics.js`): every car keeps to the other half of the road from the one ahead. `FAST` in `js/practice.js` is their pace.
+- 1v1: two runs of one lap, leading and then chasing, each marked out of 100 (`judge` in `js/practice.js`). `LEVEL` sets how tough each driver is. Online rooms have free laps only.
+- Practice pays no drift points: `bank` and `finish` both refuse it. Only the best free lap is saved.
 
 ## Deploy to Cloudflare
 

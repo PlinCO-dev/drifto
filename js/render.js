@@ -1,4 +1,4 @@
-import {tandemBonus,nosMax,beside} from './physics.js';
+import {mark} from './practice.js';import {tandemBonus,nosMax,beside} from './physics.js';
 import {wrapText} from './crowd.js';
 import {A,ATLAS,carSheet,drawCar,glint,text,CELL} from './assets.js';
 import {N64,N16,N32,nz,hash} from './track.js';import {mk} from './canvas.js';
@@ -58,11 +58,11 @@ export function hud(g,v,R,p,ins){
   const la=R.showGhost&&R.leader&&R.leadAt;if(la)text(g,R.leader.name,la[0]-v.cx,la[1]-v.cy-52,{col:'#ffd21e',al:.5});
   for(const o of R.cars){if(!o.tag||o.lost||o===c&&R.humans.length<2)continue;const x=o.x-v.cx,y=o.y-v.cy-52;if(x>-10&&y>-10&&x<w+10&&y<h+10){g.fillStyle='#0a0e1c';g.fillRect(x-5|0,y+13|0,9,2);g.fillStyle=o.col;g.fillRect(x-4|0,y+13|0,7,1);g.fillRect(x-3|0,y+14|0,5,1);g.fillRect(x-1|0,y+15|0,1,1);text(g,o.tag,x,y-4,{col:o.col,al:.5})}}
   const race=R.mode==='race';
-  if(race){const n=R.rank.indexOf(c)+1,W1=text(g,n,L,Tp,{s:2,col:n===1?'#ffd21e':'#fff'});text(g,'/'+R.cars.length,L+W1+2,Tp+15)}else text(g,R.mode==='practice'?'PRACTICE':R.mode==='drift'?'DRIFT ATTACK':'TIME ATTACK',L,Tp+2,{col:'#ffd21e'});
+  if(race){const n=R.rank.indexOf(c)+1,W1=text(g,n,L,Tp,{s:2,col:n===1?'#ffd21e':'#fff'});text(g,'/'+R.cars.length,L+W1+2,Tp+15)}else text(g,R.duel?`${R.duel.cars[R.duel.run]===c?'LEAD':'CHASE'} ${R.duel.run+1}/2`:R.mode==='practice'?'PRACTICE':R.mode==='drift'?'DRIFT ATTACK':'TIME ATTACK',L,Tp+2,{col:'#ffd21e'});
   const y2=Tp+(race?34:20);
-  const drill=R.mode==='practice';if(drill)text(g,c.lap0==null?'OUT LAP':`LAP ${c.laps+1}`,L,y2);else if(T.loop)text(g,`LAP ${Math.max(1,Math.min(R.laps,Math.floor(c.prog/T.n)+1))}/${R.laps}`,L,y2);else{const q=Math.max(0,Math.min(1,c.prog/T.raceLen));g.fillStyle='#0a0e1c';g.fillRect(L-1,y2+4,66,8);g.fillStyle='#dfe6f4';g.fillRect(L,y2+5,64,6);g.fillStyle=p.col;g.fillRect(L,y2+5,Math.round(64*q),6)}
-  text(g,fmt(c.done||Math.max(0,drill?c.lap0==null?0:R.t-c.lap0:R.t)),Rr-pb,Tp,{al:1});if(R.best&&!small)text(g,'BEST '+fmt(R.best),Rr-pb,Tp+17,{al:1,col:'#a8c8ff'});
-  if(drill){let y=Tp+34;const row=(t,col)=>{text(g,t,Rr-pb,y,{al:1,col});y+=17};if(c.lastLap)row('LAST '+fmt(c.lastLap),c.lastLap<=c.bestLap?'#6cf08a':'#dfe6f4');if(c.bestLap)row('BEST '+fmt(c.bestLap),'#a8c8ff');if(c.topCombo>200)row('SLIDE '+Math.round(c.topCombo),'#ffd21e');if(R.room)row(R.room,'#6cd8ff')}
+  const drill=R.mode==='practice',D=R.duel;if(D){const q=D.cars.indexOf(c),s=n=>D.pts.reduce((a,p)=>a+p[n],0)+(D.over?0:mark(D.sum[n]));const w=text(g,`${s(q)}`,L,y2,{col:'#6cf08a'});text(g,`- ${s(1-q)} ${D.cars[1-q].spec.code}`,L+w+6,y2)}else if(drill)text(g,c.lap0==null?'OUT LAP':`LAP ${c.laps+1}`,L,y2);else if(T.loop)text(g,`LAP ${Math.max(1,Math.min(R.laps,Math.floor(c.prog/T.n)+1))}/${R.laps}`,L,y2);else{const q=Math.max(0,Math.min(1,c.prog/T.raceLen));g.fillStyle='#0a0e1c';g.fillRect(L-1,y2+4,66,8);g.fillStyle='#dfe6f4';g.fillRect(L,y2+5,64,6);g.fillStyle=p.col;g.fillRect(L,y2+5,Math.round(64*q),6)}
+  text(g,fmt(c.done||Math.max(0,drill&&!D?c.lap0==null?0:R.t-c.lap0:R.t)),Rr-pb,Tp,{al:1});if(R.best&&!small)text(g,'BEST '+fmt(R.best),Rr-pb,Tp+17,{al:1,col:'#a8c8ff'});
+  if(drill&&!D){let y=Tp+34;const row=(t,col)=>{text(g,t,Rr-pb,y,{al:1,col});y+=17};if(c.lastLap)row('LAST '+fmt(c.lastLap),c.lastLap<=c.bestLap?'#6cf08a':'#dfe6f4');if(c.bestLap)row('BEST '+fmt(c.bestLap),'#a8c8ff');if(c.topCombo>200)row('SLIDE '+Math.round(c.topCombo),'#ffd21e');if(R.room)row(R.room,'#6cd8ff')}
   // minimap
   const m=W.mini,mx=Math.round(touchy||h<230?L:L),my=Math.round(touchy?y2+22:B-m.cv.height);g.globalAlpha=.9;g.drawImage(m.cv,mx,my);g.globalAlpha=1;if(la){g.fillStyle='#ffcc33';g.fillRect(Math.round(la[0]*m.k+m.o)+mx-1,Math.round(la[1]*m.k+m.o)+my-1,3,3)}for(const o of R.cars){const x=Math.round(o.x*m.k+m.o)+mx,y=Math.round(o.y*m.k+m.o)+my,r=o===c?2:1;g.fillStyle='#0a0e1c';g.fillRect(x-r-1,y-r-1,r*2+3,r*2+3);g.fillStyle=o===c?'#fff':o.col;g.fillRect(x-r,y-r,r*2+1,r*2+1)}
   // speed + tacho
@@ -76,9 +76,9 @@ export function hud(g,v,R,p,ins){
   // drift
   const cxm=w/2,dy=Tp+(small&&!touchy?36:small?40:4);if(c.combo>40){text(g,Math.round(c.combo),cxm,dy,{s:2,al:.5,col:c.mult>=3?'#ff7a3a':c.mult>1.4?'#ffd21e':'#fff'});text(g,(beside(c)?'DOOR TO DOOR ':c.tan?(c.chain>2?'CHAIN '+c.chain+' ':'TANDEM '):'')+'x'+(c.mult*tandemBonus(c)).toFixed(1),cxm,dy+32,{al:.5,col:c.tan?'#6cf08a':'#fff'});const a=Math.min(1,Math.abs(c.slip)/1.1);g.fillStyle='#0a0e1c';g.fillRect(cxm-31,dy+50,62,5);g.fillStyle='#ff5a30';g.fillRect(cxm-30,dy+51,Math.round(60*a),3)}
   else if(c.pop){const u=c.pop;if(u.jp&&!R.noJp)text(g,u.jp,cxm,dy,{s:2,al:.5,col:'#ffd21e'});if(u.txt)text(g,u.txt,cxm,dy+(u.jp?33:0),{al:.5,s:u.bad?2:1,col:u.bad?'#ff5040':'#fff'});if(u.v)text(g,'+'+u.v,cxm,dy+(u.jp?50:0),{al:.5})}
-  if(c.score||R.mode==='drift')text(g,Math.round(c.score)+' pt',Rr-pb,Tp+(R.best&&!small?34:17),{al:1,col:'#ff9a5a'});
+  if(!drill&&c.score||R.mode==='drift')text(g,Math.round(c.score)+' pt',Rr-pb,Tp+(R.best&&!small?34:17),{al:1,col:'#ff9a5a'});
   if(R.mode==='time'){if(R.quick&&!small)text(g,`FASTEST ${fmt(R.quick.ms/1000)} ${R.quick.name}`,Rr-pb,Tp+(R.best?51:34),{al:1,col:'#a8c8ff'})}else if(R.top&&!small){const b=c.score>R.top.score;text(g,b?'NEW DRIFT RECORD':`RECORD ${R.top.score} ${R.top.name}`,Rr-pb,Tp+(R.best?51:34),{al:1,col:b?'#ffd21e':'#a8c8ff'})}
-  if(R.state==='count'){const n=Math.ceil(-R.t);if(n<=3){text(g,n,cxm,h/2-70,{s:5,al:.5,col:'#ffd21e'})}}else if(R.t<1)text(g,'GO!',cxm,h/2-70,{s:4,al:.5,col:'#6cf08a'});
+  if(R.state==='count'){const n=Math.ceil(-R.t);if(n<=3){text(g,n,cxm,h/2-70,{s:5,al:.5,col:'#ffd21e'})}if(D){const f=D.cars[D.run]===c;text(g,f?'YOU LEAD':'YOU CHASE',cxm,h/2+34,{s:2,al:.5});text(g,f?'Slide big, carry speed':'Stay close, match the slide',cxm,h/2+68,{al:.5})}}else if(R.t<1&&(!drill||D))text(g,'GO!',cxm,h/2-70,{s:4,al:.5,col:'#6cf08a'});
   if(c.done&&!R.over){text(g,'FINISH',cxm,h/2-58,{s:3,al:.5,col:'#ffd21e'});text(g,race?['1st','2nd','3rd'][c.place-1]||c.place+'th':R.mode==='drift'?Math.round(c.score)+' pt':fmt(c.done),cxm,h/2-8,{s:2,al:.5})}
   else if(c.wrong>.8&&Math.floor(R.time*4)&1)text(g,'WRONG WAY',cxm,h/2-50,{s:2,al:.5,col:'#ff5040'});
   if(p.lost)text(g,'Reconnect controller',cxm,h/2+20,{al:.5,col:'#ffd21e'})}
