@@ -1,3 +1,4 @@
+import {EMOTES,PHRASES,SAYINGS,SAY_GAP} from './chat.js';
 import {DIALS,SHOP,has,fitted as dialOf,spec as dialSpec} from './dials.js';import {sizeOf,drawGauge} from './gauges.js';
 import {icon} from './icons.js';import {CARS,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals,leads,chaseGas} from './practice.js';
 import {buildTrack,spline} from './track.js';
@@ -63,7 +64,7 @@ function simStep(dt){
   if(!R.attract){const door=save.tcs===0;for(const c of R.cars)c.door=door&&!c.ai?.crew;if(go&&(door||R.door))pairUp(R.cars,dt,T);R.door=door} // TCS off: the whole field drifts door to door
   for(const c of R.cars){if(c.net){stepRemote(c,T,R.t,dt);if(go&&!c.lost)fx(c,dt);continue}let inp;const p=R.humans.find(h=>h.car===c&&!R.attract);
     if(c.done){const past=c.prog-(T.loop?0:T.raceLen);c.ai||=makeAI(.5,2);inp=drive(c.ai,c,T,R.cars,null,dt);if(!T.loop){inp.gas=0;inp.hb=false;inp.brake=past>4?1:.4;if(c.vf<8){inp.brake=0}}else if(c.spd>220)inp.gas=0}
-    else if(p){c.assist=1;c.tcs=save.tcs;inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
+    else if(p){c.assist=1;c.tcs=save.tcs;c.eb=save.eb;inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
     if(p&&go&&R.duel&&!leads(R.duel,c))inp=chaseGas(c,R.duel.cars[R.duel.run],inp);
     if(!go)inp={...inp,brake:1,gas:0,hb:false,steer:inp.steer,rev:inp.gas};
     if(go||R.attract)stepCar(c,inp,T,dt,ev);else{c.rpm+=((inp.rev?.75:.2)-c.rpm)*dt*7;c.gas=inp.rev;c.steer=0}
@@ -142,7 +143,7 @@ function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))re
   for(const e of L){if(e===a)continue;const q=e.getBoundingClientRect(),dx=q.left+q.width/2-X,dy=q.top+q.height/2-Y,[p,o]=dir==='left'?[-dx,dy]:dir==='right'?[dx,dy]:dir==='up'?[-dy,dx]:[dy,dx];if(p<6||(dir==='left'||dir==='right')&&(q.bottom<=r.top||q.top>=r.bottom))continue;const s=p+Math.abs(o)*(dir==='up'||dir==='down'?.7:3);if(s<bs){bs=s;b=e}}
   if(!b&&a.type==='range'&&dir==='up')b=$('.screen:not([hidden]) [data-first]'); // left and right move the slider, so give it a way out
   if(b){b.focus({focusVisible:true});b.scrollIntoView({block:'nearest',inline:'nearest'});snd.ui('mv')}}
-setNav((dev,a,rep)=>{snd.unlock();if(loading||stir())return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
+setNav((dev,a,rep)=>{snd.unlock();if(loading||stir()&&!(a==='ok'&&document.activeElement.id==='t-set'))return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
   if(screen==='results'&&(rep||performance.now()-shownAt<900))return; // thumbs are still on the stick and gas
   if(screen==='race'){if((a==='start'||(a==='back'&&dev==='k1'))&&!rep)pause(true);return}
   if(screen==='pause'&&(a==='start'||a==='back'))return pause(false);
@@ -160,11 +161,11 @@ $('#tpause').onclick=()=>pause(true);
 const LEVEL=['off','balanced','aggressive'],TALK=['off','on','aggressive'];
 // settings: a switch for each choice, on the title and in the pause menu. All of them are remembered.
 const sw=(attr,l,on)=>`<button data-n ${attr} role="switch" aria-checked="${!!on}"><span>${l}</span><b>${on?'on':'off'}</b></button>`;
-const slide=(k,l,v)=>`<label class="vol"><span>${l}</span><input data-n data-v="${k}" type="range" min="0" max="10" step="1" value="${v}" aria-label="${l} volume"><b>${v||'off'}</b></label>`;
+const slide=(k,l,v,lo=0)=>`<label class="vol"><span>${l}</span><input data-n data-v="${k}" type="range" min="${lo}" max="10" step="1" value="${v}" aria-label="${l} ${lo?'strength':'volume'}"><b>${v||'off'}</b></label>`;
 const flip=(b,on)=>{b.setAttribute('aria-checked',!!on);b.querySelector('b').textContent=on?'on':'off'};
-function toggles(el){el.innerHTML=slide('mvol','Music',save.mvol)+slide('svol','Sound',save.svol)+(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+`<button data-n class="tune"><span>Next song</span><b>${snd.song()?.name||'mix'}</b></button>`+`<button data-n class="stab" data-talk><span>Crowd talk</span><b>${TALK[save.talk]}</b></button>`+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab" data-tcs><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
+function toggles(el){el.innerHTML=slide('mvol','Music',save.mvol)+slide('svol','Sound',save.svol)+slide('eb','Handbrake',save.eb,1)+(canFull?sw('data-full','Full screen',wantFull):'')+(isTouch?sw('data-tilt','Tilt steering',wantTilt)+sw('data-k="autoGas"','Auto gas',save.autoGas):'')+`<button data-n class="tune"><span>Next song</span><b>${snd.song()?.name||'mix'}</b></button>`+`<button data-n class="stab" data-talk><span>Crowd talk</span><b>${TALK[save.talk]}</b></button>`+sw('data-k="ghost"','Leader ghost',save.ghost)+`<button data-n class="stab" data-tcs><span>TCS</span><b>${LEVEL[save.tcs]}</b></button>`;
   el.querySelector('.tune').onclick=()=>{snd.nextSong();for(const b of $$('.tune b'))b.textContent=snd.song().name};
-  for(const e of $$('[data-v]',el))e.oninput=()=>{const v=+e.value,k=e.dataset.v;save[k]=v;persist();e.nextElementSibling.textContent=v||'off';snd.vol[k==='mvol'?'music':'sfx']=v;snd.setVol();if(k==='svol')snd.ui('mv')};
+  for(const e of $$('[data-v]',el))e.oninput=()=>{const v=+e.value,k=e.dataset.v;save[k]=v;persist();e.nextElementSibling.textContent=v||'off';if(k==='eb')return;snd.vol[k==='mvol'?'music':'sfx']=v;snd.setVol();if(k==='svol')snd.ui('mv')};
   const tk=el.querySelector('[data-talk]'),st=el.querySelector('[data-tcs]');tk.onclick=()=>{save.talk=(save.talk+1)%3;persist();tk.lastElementChild.textContent=TALK[save.talk];
     if(R){for(const p of R.humans)if(p.talk&&!save.talk)p.talk.say=null;for(const c of R.cars){if(!save.talk)c.say=null;if(save.talk<2)c.emo=null}}}; // off: nobody says a word
   st.onclick=()=>{save.tcs=(save.tcs+1)%3;persist();st.lastElementChild.textContent=LEVEL[save.tcs]};
@@ -194,11 +195,14 @@ function setOpen(on){$('#t-tog').hidden=!on;$('#t-set').setAttribute('aria-expan
 $('#t-set').onclick=()=>setOpen($('#t-tog').hidden);
 // Left alone for three seconds, the title menu fades out and the demo behind it has the screen to itself. The first touch, key,
 // button or move of the mouse only brings the menu back. It stays while the settings are open or a message is showing.
-const IDLE=3000;let stirred=performance.now(),wokeAt=-1e9;
-function stir(){const t=stirred=performance.now();if(document.body.classList.contains('idle')){document.body.classList.remove('idle');wokeAt=t}return screen==='title'&&t-wokeAt<120}
+// A press on Settings, or on anything while the menu is still fading, does what it says as well.
+const IDLE=3000,FADE=600;let stirred=performance.now(),wokeAt=-1e9,idleAt=0,fading=false;
+const meant=b=>b&&(fading||b.id==='t-set');
+function stir(){const t=stirred=performance.now();if(document.body.classList.contains('idle')){document.body.classList.remove('idle');wokeAt=t;fading=t-idleAt<FADE}return screen==='title'&&t-wokeAt<120}
 for(const n of['pointerdown','pointermove','wheel','keydown','input','focusin'])addEventListener(n,stir,{capture:true,passive:true});
-addEventListener('click',e=>{if(screen==='title'&&performance.now()-wokeAt<700&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true);
-setInterval(()=>{if(screen!=='title'){document.body.classList.remove('idle');stirred=performance.now()}else if(!$('#t-tog').hidden||!$('#note').hidden||document.hidden)stirred=performance.now();else if(performance.now()-stirred>=IDLE)document.body.classList.add('idle')},200);
+addEventListener('click',e=>{if(screen==='title'&&performance.now()-wokeAt<700&&e.detail){e.preventDefault();e.stopImmediatePropagation();wokeAt=-1e9;
+  const b=$$('#title button').find(b=>{const r=b.getBoundingClientRect();return r.width&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});if(meant(b))b.click()}},true);
+setInterval(()=>{if(screen!=='title'){document.body.classList.remove('idle');stirred=performance.now()}else if(!$('#t-tog').hidden||!$('#note').hidden||document.hidden)stirred=performance.now();else if(performance.now()-stirred>=IDLE&&!document.body.classList.contains('idle')){document.body.classList.add('idle');idleAt=performance.now()}},200);
 function rTitle(){stirred=performance.now();setOpen(false);toggles($('#t-tog'));padNote();const n=cleared();$('#t-stage').textContent=(save.run>1?`run ${save.run}, `:'')+(n>=COURSES.length?'complete':`stage ${n+1} of ${COURSES.length}`)}
 function padNote(){const n=pads().length;for(const e of $$('.padnote'))e.textContent=padsBlocked?'Controllers are blocked in this embedded view. Run the game from its own address to use them.':n?`${n} controller${n>1?'s':''} connected`:'Press any button on a controller to connect it'}
 addEventListener('gamepadconnected',()=>{padNote();if(screen==='garage')rGarage()});addEventListener('gamepaddisconnected',()=>{padNote()});
@@ -449,8 +453,19 @@ function practise(){const dev=hand();drill='room';stage=null;start([{dev,slot:0,
 let mySeat=null,lobby=null,imReady=false,told='';
 const friendLook=p=>{const id=CARS[p.car].id;return look(p.car,p.paint,p.liv==='gold'||forCar(id).includes(p.liv)?p.liv:'',fitOf(p.fit).w)};
 const address=c=>{try{history.replaceState(null,'',c?'?room='+c:location.pathname)}catch{}}; // a reload comes back to the same room
-function joinRoom(c){drill='';lobby=null;imReady=false;told='';stage=null;mySeat={slot:0,car:save.cars[0],paint:save.paints[0]};address(c);show('online');net.join(c);rOnline()}
-function leaveRoom(){net.leave();lobby=null;imReady=false;address('')}
+function joinRoom(c){chatter=[];chatOpen(false);drill='';lobby=null;imReady=false;told='';stage=null;mySeat={slot:0,car:save.cars[0],paint:save.paints[0]};address(c);show('online');net.join(c);rOnline()}
+// quick chat: ready-made lines and emotes only (chat.js). The last few stay on screen, and the newest sits beside its sender's name
+let chatter=[],saidAt=-1e9,sayT=0;
+$('#o-says').innerHTML=[EMOTES,PHRASES].map((L,i)=>`<div class="${i?'lines':'emos'}">${L.map((s,j)=>`<button data-n id="o-s${i*EMOTES.length+j}" data-s="${i*EMOTES.length+j}">${s}</button>`).join('')}</div>`).join('');
+for(const b of $$('#o-says button'))b.onclick=()=>{const t=performance.now();if(t-saidAt<SAY_GAP+60||!net.open())return;saidAt=t;net.send({t:'say',k:+b.dataset.s})};
+// on a wide screen the chat takes the place of the car panel, so nothing has to scroll
+function chatOpen(on){$('#o-room').classList.toggle('chat',on);const b=$('#o-talk');b.setAttribute('aria-expanded',on);b.textContent=on?'My car':'Chat'}
+$('#o-talk').onclick=()=>{chatOpen(!$('#o-room').classList.contains('chat'));snd.ui('ok')};
+function heardSay(m){const s=SAYINGS[m.k],p=lobby?.players.find(p=>p.seat===m.seat);if(!s||!p)return;chatter.push({seat:m.seat,name:p.name,s,at:performance.now()});if(chatter.length>4)chatter.shift();
+  if(screen==='online'){rChat();if(m.seat!==lobby.you)snd.ui('mv')}else if(m.seat!==lobby.you&&(drill==='room'||screen==='results'))note(`${p.name}: ${s}`)}
+function rChat(){$('#o-chat').hidden=!lobby;const u=$('#o-log');u.replaceChildren(...chatter.map(q=>{const li=document.createElement('li'),b=document.createElement('b');li.style.setProperty('--p',PCOL[q.seat]);b.textContent=q.name;li.append(b,' '+q.s);return li}));if(!chatter.length)u.innerHTML='<li class="dim">Nobody has said anything yet</li>';
+  for(const e of $$('#o-set [data-say]')){const q=[...chatter].reverse().find(q=>q.seat===+e.dataset.say&&performance.now()-q.at<5000);e.textContent=q?q.s:'';e.hidden=!q}clearTimeout(sayT);if(chatter.length)sayT=setTimeout(()=>{if(screen==='online')rChat()},5100)}
+function leaveRoom(){chatter=[];net.leave();lobby=null;imReady=false;address('')}
 function joinTyped(){const c=cleanCode($('#o-key').value);if(!codeOk(c)){note('A room code has four letters or numbers');return}joinRoom(c)}
 $('#o-form').onsubmit=e=>{e.preventDefault();joinTyped()};$('#o-name').onchange=()=>{const e=$('#o-name');setName(0,e.value,e)};
 $('#o-make').onclick=async()=>{const b=$('#o-make');if(b.disabled)return;b.disabled=true;try{const c=await net.create();if(screen!=='online')return;making=true;joinRoom(c)}catch{note(navigator.onLine===false?'You are offline':'Rooms are not available here right now. Try again on drifto.plinco.us')}finally{b.disabled=false}};let making=false;
@@ -458,12 +473,12 @@ $('#o-back').onclick=()=>{snd.ui('back');if(net.room()){leaveRoom();rOnline();fo
 $('#o-share').onclick=async()=>{const url=`${location.origin}${location.pathname}?room=${net.room()}`;if(navigator.share&&isTouch)try{await navigator.share({title:'Touge Drift',text:`Race me on the touge. Room ${net.room()}`,url});return}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);note('Link copied. Send it to your friends')}catch{note(`Tell your friends the code: ${net.room()}`)}};
 function tellMe(){const id=CARS[mySeat.car].id,m=JSON.stringify({t:'me',name:save.names[0],car:mySeat.car,paint:mySeat.paint,liv:wearing(save,id,COURSES.length),fit:fitCode(id),parts:save.parts[id]||{},ready:imReady});if(net.open()&&m!==told){told=m;net.send(JSON.parse(m))}}
 const setRoom=o=>net.send({t:'set',course:lobby.course,mode:lobby.mode,tuned:lobby.tuned,...o});
-function rOnline(){const code=net.room(),L=lobby;$('#o-in').hidden=!!code;$('#o-room').hidden=!code;for(const e of['#o-code','#o-share'])$(e).hidden=!code;$('#o-code').textContent=code;$('#o-back').textContent=code?'Leave':'Back';$('#online h2').textContent=code?'Room':'Play online';if(!code){$('#o-name').value=save.names[0];return}
+function rOnline(){const code=net.room(),L=lobby;$('#o-in').hidden=!!code;$('#o-room').hidden=!code;for(const e of['#o-code','#o-share','#o-talk'])$(e).hidden=!code;$('#o-code').textContent=code;$('#o-back').textContent=code?'Leave':'Back';$('#online h2').textContent=code?'Room':'Play online';if(!code){$('#o-name').value=save.names[0];return}
   tellMe();const at=document.activeElement?.id,k=CARS[mySeat.car];
   $('#o-car').style.setProperty('--p',PCOL[L?.you??0]);$('#o-car').innerHTML=`<div class="stage"><button data-n id="o-prev" aria-label="Previous car">←</button><canvas id="o-me" width="204" height="216"></canvas><button data-n id="o-next" aria-label="Next car">→</button></div><h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(mySeat.car)}</span><div class="chips">${PAINTS.map((q,j)=>`<button data-n id="o-p${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===mySeat.paint}"></button>`).join('')}</div><div class="two"><button data-n id="o-all">All cars</button><button data-n id="o-tune">Tune</button></div>`;
   if(!L)$('#o-set').innerHTML='<p>Joining the room</p>';else{const host=L.you===L.host,c=COURSES[L.course],busy=L.phase!=='lobby',others=L.players.filter(p=>p.seat!==L.you),nr=others.filter(p=>p.ready).length,who=L.players.find(p=>p.seat===L.host)?.name||'the host';
     const st=p=>p.racing?'Racing':p.seat===L.host?'Host':p.ready?'Ready':'Choosing';
-    $('#o-set').innerHTML=`<ul>${L.players.map(p=>`<li style="--p:${PCOL[p.seat]}"><canvas width="132" height="132" data-seat="${p.seat}"></canvas><b>${esc(p.name)}</b><span>${CARS[p.car].code}</span><i class="${p.ready||p.seat===L.host?'on':''}">${st(p)}</i></li>`).join('')}${L.players.length<4?`<li class="free">${L.players.length<2?'Waiting for friends to join':'Room for '+(4-L.players.length)+' more'}</li>`:''}</ul>
+    $('#o-set').innerHTML=`<ul>${L.players.map(p=>`<li style="--p:${PCOL[p.seat]}"><canvas width="132" height="132" data-seat="${p.seat}"></canvas><b>${esc(p.name)}</b><span>${CARS[p.car].code}</span><em data-say="${p.seat}" hidden></em><i class="${p.ready||p.seat===L.host?'on':''}">${st(p)}</i></li>`).join('')}${L.players.length<4?`<li class="free">${L.players.length<2?'Waiting for friends to join':'Room for '+(4-L.players.length)+' more'}</li>`:''}</ul>
     <div class="pick">${host?'<button data-n id="o-cp" aria-label="Previous course">←</button>':''}<div><img src="assets/courses/${c.id}.png" alt="" width="320" height="180"><p><strong>${c.name}</strong> <span>${TIERS[c.diff]}, ${KM(c)} km</span></p></div>${host?'<button data-n id="o-cn" aria-label="Next course">→</button>':''}</div>
     ${host?`<div class="two"><button data-n id="o-mode">${L.mode==='drift'?'Drift score wins':'First home wins'}</button><button data-n id="o-tuned">Upgrades <b>${L.tuned?'on':'off'}</b></button></div>`:`<p class="dim">${L.mode==='drift'?'Highest drift score wins':'First home wins'}. ${L.tuned?'Upgrades count':'All cars stock'}.</p>`}
     <div class="duo"><button data-n data-first id="o-go" class="go" ${host&&(busy||!nr)?'aria-disabled="true"':''}>${host?busy?'Race in progress':nr?`Start race, ${nr+1} cars`:others.length?'Waiting for Ready':'Waiting for friends':imReady?'Ready. Press to change':'Ready'}</button><button data-n id="o-prac">Practice while you wait</button></div><p class="dim o-tip">${host?others.length&&nr<others.length&&nr?'Anyone not ready sits this one out.':'':busy?'A race is on. You are in the next one.':imReady?`${esc(who)} starts the race.`:''}</p>`;$('#o-prac').onclick=practise;
@@ -471,7 +486,7 @@ function rOnline(){const code=net.room(),L=lobby;$('#o-in').hidden=!!code;$('#o-
     $('#o-go').onclick=()=>{if(!host){imReady=!imReady;snd.ui(imReady?'ok':'back');rOnline();return}if(busy||!nr){snd.ui('back');note(busy?'Wait for the race to end':others.length?'Nobody else is ready yet':'Share the link or the code first');return}net.send({t:'go'})};
     if(host){const step=d=>{const i=(L.course+d+COURSES.length)%COURSES.length;save.course=i;persist();snd.ui('mv');setRoom({course:i})};$('#o-cp').onclick=()=>step(-1);$('#o-cn').onclick=()=>step(1);$('#o-mode').onclick=()=>setRoom({mode:L.mode==='drift'?'race':'drift'});$('#o-tuned').onclick=()=>setRoom({tuned:!L.tuned})}}
   $('#o-prev').onclick=()=>pickCar(mySeat,-1);$('#o-next').onclick=()=>pickCar(mySeat,1);PAINTS.forEach((_,j)=>$('#o-p'+j).onclick=()=>pickPaint(mySeat,j));const away=f=>()=>{imReady=false;tellMe();f(mySeat,'online')};$('#o-all').onclick=away(openCars);$('#o-tune').onclick=away(openShop);
-  if(at&&/^o-/.test(at)&&document.activeElement?.id!==at)($('#'+at)||$('#o-go'))?.focus({preventScroll:true})}
+  rChat();if(at&&/^o-/.test(at)&&document.activeElement?.id!==at)($('#'+at)||$('#o-go'))?.focus({preventScroll:true})}
 // the race itself
 const live=()=>R?.online&&!R.over?R:null;
 const tellDone=c=>net.send({t:'done',secs:c.done,score:Math.round(c.score)});
@@ -493,6 +508,7 @@ net.on({
       else if(r&&(m.phase==='lobby'||m.n>r.online.n))r.online.over=true;else if(!r&&m.in&&m.phase!=='lobby')net.send({t:'out'}); // reloaded in the middle of a race
       if(drill==='room'){const h=m.players.filter(p=>p.seat!==m.host),all=m.you===m.host&&h.length&&h.every(p=>p.ready);if(all&&!allSet&&screen==='race')note('Everybody is ready. Pause to start the race');allSet=all;roomSign();if(screen==='pause')pReady()}
       if(screen==='online')rOnline();else if(screen!=='loading')tellMe()}
+    else if(m.t==='say')heardSay(m);
     else if(m.t==='load')startOnline(m);
     else if(m.t==='start'){if(coming?.n===m.n){coming.at=m.at;go()}}
     else if(m.t==='done'){const c=R?.online&&R.cars.find(c=>c.net&&c.seat===m.seat);if(c&&!c.done){c.done=m.secs;c.score=m.score;places();if(screen==='results'&&document.activeElement?.tagName!=='INPUT')rResults()}}

@@ -153,3 +153,11 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 @media(max-width:640px){.shop:not(:has(.gear))>.slot{position:static}.shop:has(.gear)>.slot{padding:6px;gap:2px}.shop:has(.gear)>.slot :is(#h-name,#h-mk){display:none}.shop:has(.gear) #sh-car{width:120px;height:auto}.part.gear{scroll-margin-top:170px}}
 #parts .shutn#w-note{grid-column:1/-1;background:var(--deep);border-radius:8px;padding:10px 14px;margin:6px 0 0;font-size:16px;line-height:1.4}
 #w-note summary,.cred summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:18px}:is(#w-note,.cred) summary::before{content:"+";width:14px}:is(#w-note,.cred)[open] summary::before{content:"-"}#parts #w-note{padding:0 14px}#w-note p{margin:0 0 12px}
+
+/* quick chat in an online room */
+#o-chat{--p:#ffffff55;gap:8px}#o-talk{margin-inline-start:auto}#o-talk+#o-share{margin-inline-start:0}#o-log{list-style:none;margin:0;padding:0;min-height:88px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;font-size:17px;line-height:1.15}#o-log b{font-weight:400;color:var(--p)}#o-log .dim{opacity:.7}
+.emos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-bottom:6px}.emos button{padding:0;min-height:44px;font-size:24px;line-height:1}.lines{display:flex;flex-wrap:wrap;gap:6px}.lines button{flex:1 0 auto;padding:2px 10px;min-height:44px;font-size:16px}
+#o-set li{position:relative}#o-set li em{position:absolute;inset-inline-end:8px;top:50%;translate:0 -50%;font-style:normal;background:var(--white);color:var(--ink);border-radius:8px;padding:5px 12px;max-width:70%;box-shadow:0 2px 0 #0008}#o-set li em[hidden]{display:none}
+@media(min-width:721px){#o-room:not(.chat) #o-chat,#o-room.chat #o-car{display:none}#o-room.chat #o-chat{order:-1}}
+@media(max-width:720px){#o-chat{order:-1}#o-talk{display:none}#o-talk+#o-share{margin-inline-start:auto}.emos{gap:4px}}
+@media(max-height:560px) and (min-width:721px){#o-log{min-height:40px;max-height:40px;overflow:hidden}.emos{gap:4px;margin-bottom:4px}.emos button{min-height:38px;font-size:20px}.lines{gap:4px}.lines button{min-height:36px;padding:2px 7px;font-size:15px}#o-chat{padding:7px 8px;gap:3px}}

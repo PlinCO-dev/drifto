@@ -1,11 +1,12 @@
 // One online room: up to four people, who hosts, what they drive, and the race they are in. It relays car positions and
 // never works them out. No Cloudflare in here, so test/room.mjs can run it: io = {send(ws,data), close(ws,code,why), keep(state), now()}.
-//   in:  me {name,car,paint,liv,parts,ready} | set {course,mode,tuned} (host) | go (host) | loaded | done {secs,score} | out | ping {c} | 48 bytes: my car
-//   out: room | load | start {at} | done | over | pong | full | 48 bytes with the sender's seat in front
+//   in:  me {name,car,paint,liv,parts,ready} | set {course,mode,tuned} (host) | go (host) | loaded | done {secs,score} | out | say {k} | ping {c} | 48 bytes: my car
+//   out: room | load | start {at} | done | over | say {seat,k} | pong | full | 48 bytes with the sender's seat in front
 import {CARS,COURSES,PAINTS} from '../js/data.js';
 import {PARTS,MAX,ALL,total} from '../js/tuner.js';
 import {cleanName,nameOk} from '../js/rules.js';
 import {SEATS,SIZE} from '../js/netcode.js';
+import {SAYINGS,SAY_GAP} from '../js/chat.js';
 const LOAD=30000,COUNT=4200,TAIL=46000,GONE=10000,FLOOD=90; // ms: to load a course, from "go" to green, for the rest to finish after the first, before a lost racer no longer holds up the end; messages a second
 const int=(v,lo,hi,d)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 export const freshRoom=(code,now)=>({code,made:now,host:null,course:0,mode:'race',tuned:true,phase:'lobby',n:0,by:0,at:0,first:0,race:[]});
@@ -37,6 +38,7 @@ export class Lobby{
     else if(o.t==='go'&&boss&&s.phase==='lobby'){const L=this.all.filter(q=>q.ready||q===m);if(L.length>1){for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
         s.phase='load';s.n++;s.by=this.io.now()+LOAD;s.race=L.map(q=>({id:q.id,seat:q.seat,loaded:false,done:0,out:false,gone:0}));for(const q of this.all)q.ready=false;ch='all';this.io.keep(s);
         this.tell({t:'load',n:s.n,course:s.course,mode:s.mode,tuned:s.tuned,players:L.map(({seat,name,car,paint,liv,fit,parts})=>({seat,name,car,paint,liv,fit,parts}))});this.news()}}
+    else if(o.t==='say'){const k=int(o.k,0,SAYINGS.length-1,-1),now=this.io.now();if(k>=0&&!(now-m.said<SAY_GAP)){m.said=now;this.tell({t:'say',seat:m.seat,k})}} // a number from the list, never text
     else if(o.t==='loaded'&&me){me.loaded=true;if(s.phase==='race')this.io.send(ws,JSON.stringify({t:'start',n:s.n,at:s.at}))}
     else if(o.t==='done'&&me&&!me.done&&s.phase==='race'&&o.secs>5&&o.secs<3600){me.done=o.secs;me.score=int(o.score,0,1e8,0);s.first||=this.io.now();this.tell({t:'done',seat:m.seat,secs:o.secs,score:me.score});this.io.keep(s);this.news()}
     else if(o.t==='out'&&me){me.out=true;this.io.keep(s);this.news()}
