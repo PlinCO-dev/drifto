@@ -3,7 +3,8 @@
 // pull: a sequential valve. A whistle as it cracks open, a second breath when the big valve follows, then a rush that fades.
 // chirp: a few falling notes, each with its puff of air, then a sigh while the turbo's own whistle winds down.
 // flutter: no valve. The air chops back through the compressor: chu, chu, chu, slow at first and quicker as it dies.
-// Only turbocharged cars are listed; the Hellcat is supercharged and has neither.
+// Listed by the turbocharged car each belongs to; the Hellcat is supercharged and has none. The tuner shop sells them for other
+// cars too (SOUNDS, below).
 // len: seconds; hold: how long it lasts on a shift, before the gas comes back; whistle: from Hz, to Hz, seconds, level;
 // tilt: brighter or darker, dB an octave; twin: seconds until the second turbo's valve; gap: seconds between beats, first and
 // last; chu: where each beat starts and ends, Hz; notes: when, from Hz, to Hz, seconds, level; puffs: when, level; sigh: level; fade: how slowly the sigh dies, seconds; bend: under 1 falls fast first, over 1 falls late;
@@ -18,7 +19,17 @@ export const TURBO={
  evo6: {kind:'flutter',len:1.3,hold:.7,gap:[.175,.105],chu:[640,390],tilt:-.6,vol:1.1},                    // big rally turbo: slow and heavy
  gc8:  {kind:'pull',len:1.2,hold:.5,whistle:[5200,5900,.15,1.7],tilt:-.8,vol:1},                           // whistles longer and lower
  ant10:{kind:'pull',len:.6,hold:.34,whistle:[7600,8600,.07,1.5],tilt:1.2,vol:.9},                          // little kit turbo, a sharp chirp
+ roar: {kind:'chirp',len:1.6,hold:.9,fade:.55,notes:[],puffs:[[0,1],[.05,.5]],sigh:1.5,bend:1,spin:[9000,5200,.3,.05],tilt:-1.2,vol:1.1}, // no car's own: straight out into the open air
 };
+// What the shop fits: a car's own sound, two more at level 1, two at level 2 and the rest at level 3.
+export const SOUNDS={r32:['Flutter','Chu-chu-chu, slow then quick. The GT-R sound.'],s15:['Sequential','A whistle, a second breath and a long hiss.'],jza80:['Big single','Two deep falling whoops and a sigh.'],r34:['Twin chirp','A run of falling chirps that trails away.'],
+ evo6:['Rally surge','Heavy, lazy flutter from a big turbo.'],gc8:['Long whistle','Whistles low and long as it opens.'],rps13:['Quick flutter','Small turbo: fast and high.'],roar:['Open dump','No whistle, just a wall of air.']};
+export const KITSOUND='ant10'; // what a turbo kit comes with
+const own=car=>TURBO[car]?car:KITSOUND;
+// every sound for a car: [id, wastegate level that opens it]. The first is its own; a kit brings its own with level 1
+export const soundsOf=(car,kit)=>[[own(car),kit?1:0],...Object.keys(SOUNDS).filter(k=>k!==car).map((k,i)=>[k,i<2?1:i<4?2:3])];
+// what is fitted: the chosen one if this level allows it, else the car's own, else nothing
+export const soundFor=(car,lv,want,kit)=>{const L=soundsOf(car,kit).filter(([,n])=>n<=lv);return(L.find(([k])=>k===want)||L[0])?.[0]||''};
 // loudness by band, dB, as measured: when it opens and once it flows
 const BAND=[630,1000,1600,2500,4000,6300,10000],TONE={pull:[[-30,-12,-7,-4,-3,-2,-6],[-25,-5,-3,-1,0,-2,-6]],chirp:[[-10,-8,-7,-6,-5,-4,-5],[-22,-15,-10,-7,-4,0,-1]],flutter:[[-11,-6,-11,-7,-3,-2,-1],[-11,-6,-9,-5,-2,-2,-2]]};
 const TAU=Math.PI*2,rnd=s=>()=>{s=s+0x6d2b79f5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/2147483648-1},hump=(t,at,w)=>Math.exp(-(((t-at)/w)**2));

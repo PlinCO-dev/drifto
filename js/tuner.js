@@ -18,16 +18,29 @@ export const PARTS={
 };
 // The last upgrade: only for a car with every other part at the top level.
 export const NITRO={name:'Nitrous',jp:'ニトロ',info:'A burst of boost on a button. Fire it into the inside of a bend to hop the rail and cut the corner. Sliding refills it.',cost:[30000,45000,60000]};
-export const UPGRADES={...PARTS,nitro:NITRO};
+// The final push, once every other part is at the top level: more boost. Cars with a turbo get a wastegate, the others a whole
+// turbo kit, the supercharged Hellcat a smaller pulley. It closes part of the gap to the quickest fully tuned cars, so a slow car gains a lot, a quick one only a little, and
+// the order stays the same. Each level also opens more turbo sounds (turbo.js).
+export const kitted=c=>!c.turbo,blown=c=>c.id==='hcat';
+const PAR={power:425,top:512},SHARE=[0,.25,.45,.65],need=c=>Math.max(0,Math.min(1,(690-c.slide*1.09)/60)),push=(c,v,par,b)=>Math.max(v+(par-v)*SHARE[b]*need(c),v*(1+.004*b)); // need: cars with plenty of grip need less
+export const BOOST={name:'Wastegate',jp:'ウエストゲート',info:'Holds more boost, and lets it go with a sound of your choice.',cost:[15000,30000,50000]};
+export const KIT={name:'Turbo kit',jp:'ターボキット',info:'Turbo, intercooler and wastegate, with a release sound of your choice.',cost:BOOST.cost};
+export const PULLEY={name:'Blower pulley',jp:'プーリー',info:'A smaller pulley spins the supercharger faster. No turbo, so nothing to let go.',cost:BOOST.cost};
+export const boostOf=c=>blown(c)?PULLEY:kitted(c)?KIT:BOOST;
+export const UPGRADES={...PARTS,nitro:NITRO,boost:BOOST};
 // Faster cars cost more to tune, most of all at the top levels, and their best parts only go on sale as the career moves on.
 // Price factor for part levels 1, 2, 3, and the career stages that must be cleared first; one row per speed level.
 const DEAR=[[1,1,1],[1.1,1.3,1.5],[1.3,1.6,2.2],[1.5,2.2,3]],GATE=[[0,0,0],[0,0,6],[0,5,9],[0,7,11]],NOSX=[1,1.25,1.6,2];
-export const costOf=(c,id,n)=>{const l=levelOf(c);return n>=MAX?undefined:Math.round(UPGRADES[id].cost[n]*(id==='nitro'?NOSX[l]:DEAR[l][n])/500)*500};
-export const gateOf=(c,id,n)=>n>=MAX?0:GATE[levelOf(c)][id==='nitro'?2:n];
+export const costOf=(c,id,n)=>{const l=levelOf(c);return n>=MAX?undefined:Math.round(UPGRADES[id].cost[n]*(PARTS[id]?DEAR[l][n]:NOSX[l])/500)*500};
+export const gateOf=(c,id,n)=>n>=MAX?0:GATE[levelOf(c)][PARTS[id]||id==='boost'&&!kitted(c)&&!blown(c)?n:2];
 const lv=(o,k)=>Math.max(0,Math.min(MAX,o?.[k]|0));
 // A car with its upgrades fitted. Returns the stock car itself when nothing is.
-export function tuned(c,o){const e=lv(o,'engine'),g=lv(o,'gear'),t=lv(o,'tyres'),a=lv(o,'angle'),w=lv(o,'weight');if(!(e+g+t+a+w))return c;
-  return{...c,power:c.power*(1+ENG(c)*e)*(1+.015*w),top:c.top*(1+TOP(c)*g),grip:c.grip*(1+.03*t),slide:c.slide*(1+.03*t),steer:c.steer*(1+.02*w),mass:c.mass*(1-.03*w),angle:.052*a,nitro:total(o)>=ALL?lv(o,'nitro'):0}}
+export function tuned(c,o){const e=lv(o,'engine'),g=lv(o,'gear'),t=lv(o,'tyres'),a=lv(o,'angle'),w=lv(o,'weight'),b=lv(o,'boost');if(!(e+g+t+a+w+b))return c;
+  const r={...c,power:c.power*(1+ENG(c)*e)*(1+.015*w),top:c.top*(1+TOP(c)*g),grip:c.grip*(1+.03*t),slide:c.slide*(1+.03*t),steer:c.steer*(1+.02*w),mass:c.mass*(1-.03*w),angle:.052*a,nitro:total(o)>=ALL?lv(o,'nitro'):0};if(b&&total(o)>=ALL){r.power=push(c,r.power,PAR.power,b);r.top=push(c,r.top,PAR.top,b)}if(b&&kitted(c)){r.turbo=.7;r.kit=true}return r}
+// Upgrades from a save or from another player, checked: only real levels, and the last ones only on a car that has all the rest.
+export function cleanParts(id,p){const c=CARS.find(c=>c.id===id),q={};for(const k in PARTS)if(lv(p,k))q[k]=lv(p,k);const all=total(q)>=ALL;if(all&&lv(p,'nitro'))q.nitro=lv(p,'nitro');if(lv(p,'boost')&&(all||!kitted(c)&&!blown(c)))q.boost=lv(p,'boost');return q}
+// how far along a car is, for evening out friends in different cars: the boost upgrade counts once it adds power
+export const tuneOf=o=>total(o)+(total(o)>=ALL?lv(o,'boost'):0);
 // n upgrade levels spread evenly over the parts
 export const spread=n=>{const k=Object.keys(PARTS),o={};n=Math.max(0,Math.min(ALL,Math.round(n)));for(let i=0;i<n;i++){const p=k[i%k.length];o[p]=(o[p]||0)+1}return o};
 export const total=o=>Object.keys(PARTS).reduce((a,k)=>a+lv(o,k),0);
