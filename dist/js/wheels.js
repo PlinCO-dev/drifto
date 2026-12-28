@@ -76,7 +76,7 @@ export const WHEELS={
 };
 // Three levels, by price. The first is on sale as soon as the shop opens; the others open as points are earned on career stages
 // from the second run on (save.purse).
-export const LEVEL_AT=[0,150000,350000];
+export const LEVEL_AT=[0,1500000,3500000];
 export const levelFor=id=>WHEELS[id].cost<=20000?1:WHEELS[id].cost<=28000?2:3;
 export const levelsOpen=save=>LEVEL_AT.filter(v=>(save.purse||0)>=v).length;
 export const byLevel=n=>Object.keys(WHEELS).filter(k=>levelFor(k)===n).sort((a,b)=>WHEELS[a].cost-WHEELS[b].cost);
