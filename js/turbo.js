@@ -6,15 +6,15 @@
 // Only turbocharged cars are listed; the Hellcat is supercharged and has neither.
 // len: seconds; hold: how long it lasts on a shift, before the gas comes back; whistle: from Hz, to Hz, seconds, level;
 // tilt: brighter or darker, dB an octave; twin: seconds until the second turbo's valve; gap: seconds between beats, first and
-// last; chu: where each beat starts and ends, Hz; notes: when, from Hz, to Hz, seconds, level; puffs: when, level; sigh: level; bend: under 1 falls fast first, over 1 falls late;
+// last; chu: where each beat starts and ends, Hz; notes: when, from Hz, to Hz, seconds, level; puffs: when, level; sigh: level; fade: how slowly the sigh dies, seconds; bend: under 1 falls fast first, over 1 falls late;
 // spin: the whistle's start and end, Hz, how slowly it falls, level.
 export const TURBO={
  rps13:{kind:'flutter',len:.95,hold:.55,gap:[.125,.075],chu:[860,560],tilt:.5,vol:1},                      // small turbo: quicker and higher
  s15:  {kind:'pull',len:1.0,hold:.45,whistle:[6100,6900,.10,1.3],tilt:0,vol:1},                            // the textbook sequential valve
  fd3s: {kind:'pull',len:.72,hold:.4,whistle:[7000,7900,.07,1.1],tilt:1.3,twin:.09,vol:1},                  // two turbos, two breaths
- jza80:{kind:'chirp',len:1.35,hold:.75,notes:[[.012,920,430,.115,1],[.19,505,355,.075,.6]],puffs:[[0,1],[.155,.6],[.25,.26]],sigh:.6,bend:.75,spin:[12600,4600,.34,.075],tilt:0,vol:1.1},    // one big turbo: a deep falling whoop, a second under it, then a sigh
+ jza80:{kind:'chirp',len:1.35,hold:.75,fade:.2,notes:[[.012,920,430,.115,1],[.19,505,355,.075,.6]],puffs:[[0,1],[.155,.6],[.25,.26]],sigh:.6,bend:.75,spin:[12600,4600,.34,.075],tilt:0,vol:1.1},    // one big turbo: a deep falling whoop, a second under it, then a sigh
  r32:  {kind:'flutter',len:1.15,hold:.62,gap:[.15,.09],chu:[765,480],tilt:0,vol:1.05},                     // the real thing, as measured
- r34:  {kind:'chirp',len:.95,hold:.55,notes:[[.01,865,690,.075,1],[.104,820,635,.08,.82],[.2,745,540,.08,.6],[.298,665,450,.075,.42],[.39,630,420,.07,.28]],puffs:[[0,1],[.095,.8],[.19,.55],[.29,.38],[.38,.25]],sigh:.4,bend:1.5,spin:[13400,6200,.3,.04],tilt:.3,vol:1.05}, // twins: quick high chirps, each lower and softer
+ r34:  {kind:'chirp',len:1.75,hold:.85,fade:.42,notes:[[.01,865,690,.075,1],[.104,820,635,.08,.82],[.2,745,540,.08,.6],[.298,665,450,.075,.42],[.39,630,420,.07,.32],[.485,600,405,.07,.23],[.585,575,390,.07,.16],[.69,555,380,.07,.1]],puffs:[[0,1],[.095,.8],[.19,.55],[.29,.38],[.38,.27],[.475,.2],[.575,.14],[.68,.09]],sigh:.4,bend:1.5,spin:[13400,5600,.5,.04],tilt:.3,vol:1.05}, // twins: quick high chirps, each lower and softer
  evo6: {kind:'flutter',len:1.3,hold:.7,gap:[.175,.105],chu:[640,390],tilt:-.6,vol:1.1},                    // big rally turbo: slow and heavy
  gc8:  {kind:'pull',len:1.2,hold:.5,whistle:[5200,5900,.15,1.7],tilt:-.8,vol:1},                           // whistles longer and lower
  ant10:{kind:'pull',len:.6,hold:.34,whistle:[7600,8600,.07,1.5],tilt:1.2,vol:.9},                          // little kit turbo, a sharp chirp
@@ -34,10 +34,10 @@ export function release(id,sr=RATE,take=0){const p=TURBO[id];if(!p)return null;c
       let e,mix,tone=0;sl+=(R()-sl)*.003;fa+=(R()-fa)*.02;wob+=(R()-wob)*.004;const rough=1+sl*5+fa*1.6;
       if(fl){while(h<hit.length-1&&t>=hit[h+1][0]-.028)h++;const[b,l]=hit[h],s=t-b,r=s<0?Math.max(0,1+s/.028):Math.exp(-s/.036),o=s+.012,f=o>0?Math.min(1,o/.07):0;e=l*(r*r*(3-2*r)*.9+.1*(1-u));mix=u;
         if(o>0&&o<.12){const F=(p.chu[0]+(p.chu[1]-p.chu[0])*f)*vary*(1-.16*u);ph+=F/sr;ph2+=F*(1.84+.3*f)/sr;tone=l*Math.min(1,o/.012)*Math.exp(-Math.max(0,o-.035)/.018)*(.46*Math.sin(TAU*ph+.8*Math.sin(TAU*ph))+.27*Math.sin(TAU*ph2))*(1+fa*3)}else ph=ph2=0}
-      else if(p.kind==='chirp'){mix=Math.min(1,t/.22);e=0;for(const[a,l]of p.puffs)if(t>a)e+=l*(1-Math.exp(-(t-a)/.009))*Math.exp(-(t-a)/.042);e=(e+p.sigh*(1-Math.exp(-t/.09))*Math.exp(-t/.2))*.62*Math.min(1,(1-u)*5);
+      else if(p.kind==='chirp'){mix=Math.min(1,t/.22);e=0;for(const[a,l]of p.puffs)if(t>a)e+=l*(1-Math.exp(-(t-a)/.009))*Math.exp(-(t-a)/.042);e=(e+p.sigh*(1-Math.exp(-t/.09))*Math.exp(-t/p.fade))*.62*Math.min(1,(1-u)*5);
         p.notes.forEach(([a,f0,f1,len,l],q)=>{const o=t-a*(1+(vary-1)*1.5);if(o<0||o>len)return;if(note!==q){note=q;ph=ph2=0}const F=f0*(f1/f0)**((o/len)**p.bend)*vary*m;ph+=F/sr;ph2+=F*1.9/sr;if(q&&take===2)l*=.75;
           tone+=l*Math.min(1,o/(q?.018:.008))*Math.min(1,(len-o)/.025)*Math.exp(-1.1*o/len)*(.72*Math.sin(TAU*ph+.5*Math.sin(TAU*ph))+.36*(1-.6*o/len)*Math.sin(TAU*ph2)+.1*Math.sin(TAU*ph*3))*(1+fa*3.5)});
-        const[a,b,s,l]=p.spin;ph3+=(b+(a-b)*Math.exp(-((t/s)**1.3)))*m*(1+wob*.03)/sr;tone+=l*Math.sin(TAU*ph3)*Math.exp(-t/.45)*Math.min(1,t/.01,(1-u)*5)}
+        const[a,b,s,l]=p.spin;ph3+=(b+(a-b)*Math.exp(-((t/s)**1.3)))*m*(1+wob*.03)/sr;tone+=l*Math.sin(TAU*ph3)*Math.exp(-t/(p.fade+.25))*Math.min(1,t/.01,(1-u)*5)}
       else{const[a,b,s,l]=p.whistle,v=Math.min(1,t/s);mix=Math.min(1,t/.13);
         e=(1-Math.exp(-t/.003))*(1-.42*hump(t,.058*vary,.02)+.12*hump(t,.1*vary,.025))*Math.exp(-u*2.7)*Math.min(1,(1-u)*5);
         ph+=(a+(b-a)*v)*vary*m*(1+wob*.12)/sr;tone=l*.36*Math.sin(TAU*ph)*Math.min(1,t/.008)*(t<s?1:Math.exp(-(t-s)/.022))*(.75+fa*4)}
