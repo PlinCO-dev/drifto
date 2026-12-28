@@ -15,7 +15,8 @@ function halo(col){if(glow[col])return glow[col];const S=64,c=mk(S,S),g=c.getCon
 function fog(){if(mist)return mist;mist=mk(256,256);const g=mist.getContext('2d'),im=g.createImageData(256,256);for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=nz(N64,x,y)*.65+nz(N32,x,y)*.25+nz(N16,x,y)*.1,a=Math.max(0,v-.5)*3.2,o=(y*256+x)*4;im.data[o]=206;im.data[o+1]=218;im.data[o+2]=240;im.data[o+3]=Math.floor(Math.min(1,a)*4+BAY[(y&3)*4+(x&3)]*.8)*26}g.putImageData(im,0,0);return mist}
 // ---- one viewport ----
 export function makeView(){return{cv:mk(2,2),lm:mk(2,2),cx:0,cy:0,shake:0,init:false}}
-export function sizeView(v,dw,dh){const wide=dw>dh,s=Math.max(1,Math.round(Math.min(dw/(wide?620:420),dh/(wide?370:420))));const w=Math.ceil(dw/s),h=Math.ceil(dh/s);if(v.cv.width!==w||v.cv.height!==h){v.cv.width=w;v.cv.height=h;v.lm.width=(w>>1)+1;v.lm.height=(h>>1)+1}v.s=s;v.w=w;v.h=h}
+// more: how much wider than the screen to draw, for a camera that climbs and banks
+export function sizeView(v,dw,dh,more=1){const wide=dw>dh,s=Math.max(1,Math.round(Math.min(dw/(wide?620:420),dh/(wide?370:420))));const w=Math.ceil(dw/s*more),h=Math.ceil(dh/s*more);if(v.cv.width!==w||v.cv.height!==h){v.cv.width=w;v.cv.height=h;v.lm.width=(w>>1)+1;v.lm.height=(h>>1)+1}v.s=s;v.w=w;v.h=h}
 export function drawWorld(v,R,alpha){
   const g=v.cv.getContext('2d'),{T,W}=R,c=T.c,w=v.w,h=v.h,t=R.time;g.imageSmoothingEnabled=false;
   const sh=R.reduced?0:v.shake*v.shake*5,cx=Math.round(v.cx+Math.sin(t*71)*sh),cy=Math.round(v.cy+Math.cos(t*83)*sh);

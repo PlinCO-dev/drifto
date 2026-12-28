@@ -5,13 +5,12 @@ let ac,master,mus,sfx,noiseBuf,voices=[],tm=null;export const vol={music:7,sfx:8
 const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5,ENG=.5; // ENG: engines against the other effects in a race
 let eng,world; // world: everything out on the road, so the demo can fade it in and out
 // Browsers keep a page silent until its visitor has touched it, unless they already trust the site. So this is called at load, in
-// case it is allowed, and again on every kind of input: a finger only counts once it lifts. onsound hears of each change.
-let heard=()=>{};export const onsound=f=>{heard=f};export const audible=()=>ac?.state==='running';
+// case it is allowed, and again on every kind of input: a finger only counts once it lifts.
+export const audible=()=>ac?.state==='running';
 export function unlock(){if(ac){if(ac.state!=='running'&&ac.state!=='closed')ac.resume().catch(()=>{});return}
   const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({latencyHint:'interactive'})}catch{try{ac=new AC()}catch{return}}
-  ac.onstatechange=()=>heard();
   master=ac.createDynamicsCompressor();master.connect(ac.destination);mus=ac.createGain();mus.gain.value=mg();mus.connect(master);sfx=ac.createGain();sfx.gain.value=sg();sfx.connect(master);world=G(1,sfx);eng=G(ENG,world);
-  noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;startMusic();loadMotors();if(ac.state!=='running')ac.resume().catch(()=>{});heard()}
+  noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;startMusic();loadMotors();if(ac.state!=='running')ac.resume().catch(()=>{})}
 export function setVol(){if(!ac)return;mus.gain.setTargetAtTime(mg(show?.7:1),ac.currentTime,.05);sfx.gain.setTargetAtTime(sg(),ac.currentTime,.05)}
 const G=(v,to)=>{const g=ac.createGain();g.gain.value=v;g.connect(to);return g};
 // ---- engines ----

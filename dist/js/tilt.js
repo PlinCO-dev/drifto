@@ -15,7 +15,7 @@ let gz=0,turnAt=0;function pull(e){const a=e.accelerationIncludingGravity;if(a?.
   tilt.steer=tiltSteer(gravityAngle(gx,gy,gz,turned()));if(!tilt.live){tilt.live=true;wake?.()}}
 export const needsAsk=()=>!!window.DeviceOrientationEvent?.requestPermission;
 // Resolves to '' once the sensor is live, 'tap' if the browser wants a fresh tap before it will ask, a message if tilt can't
-// be used, or null if it was switched off meanwhile.
+// be used ('quiet' for Firefox, whose strict privacy setting hides the sensor: the joystick just stays), or null if it was switched off meanwhile.
 // iPhones only show their permission prompt when this runs straight from a tap.
 export async function tiltOn(){tiltOff();const me=run;
   if(!window.isSecureContext||!window.DeviceOrientationEvent)return'Tilt steering needs a phone and an https address';
@@ -24,5 +24,5 @@ export async function tiltOn(){tiltOff();const me=run;
   tilt.on=true;addEventListener('deviceorientation',sense);gn=0;turnAt=-1e4;if(!needsAsk())addEventListener('devicemotion',pull);
   await new Promise(r=>{wake=r;setTimeout(r,2000)});if(me!==run)return null;if(tilt.live)return'';
   let shut=false;try{shut=(await navigator.permissions.query({name:'accelerometer'})).state==='denied'}catch{}if(me!==run)return null;
-  tiltOff();return shut?'Motion sensors are blocked for this site. Allow them in the browser\'s site settings':/Firefox/.test(navigator.userAgent)?'Firefox is not sharing a tilt sensor. Its strict fingerprinting protection blocks it':'No tilt sensor found on this device'}
+  tiltOff();return shut?'Motion sensors are blocked for this site. Allow them in the browser\'s site settings':/Firefox/.test(navigator.userAgent)?'quiet':'No tilt sensor found on this device'}
 export function tiltOff(){run++;removeEventListener('deviceorientation',sense);removeEventListener('devicemotion',pull);tilt.on=tilt.live=false;tilt.steer=0;wake?.()}

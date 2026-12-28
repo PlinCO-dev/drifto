@@ -1,0 +1,8 @@
+// The demo's drone: always near its car, never jumps, never shows past the edge of its picture, uses different shots.
+import {CARS,COURSES} from '../js/data.js';import {buildTrack} from '../js/track.js';import * as P from '../js/physics.js';import {drone} from '../js/camera.js';
+let bad=0;const ok=(v,...a)=>{if(!v){bad++;console.log('FAIL',...a)}};
+for(const[n,w,h]of[['desktop',640,380],['phone',206,458],['land',420,195]])for(const id of['haruna','iroha','fuji']){const T=buildTrack(COURSES.find(c=>c.id===id)),cars=[0,1,2,3].map(q=>{const k=P.makeCar(CARS[q*4+1],T,q);k.ai=P.makeAI(.8,q+1);return k}),v={w:Math.ceil(w*1.18),h:Math.ceil(h*1.18)};let jump=0,gap=0,out=0,f=0,k=0,px,shots=new Set(),bank=0;
+  for(let t=0;t<60;t+=P.DT){for(const c of cars)P.stepCar(c,P.drive(c.ai,c,T,cars,null,P.DT),T,P.DT,[]);for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)P.collide(cars[i],cars[j],[]);if(f++%2)continue;drone(v,cars,1/60,T,true);const d=v.dr;
+    if(px)jump=Math.max(jump,Math.hypot(d.x-px[0],d.y-px[1]));px=[d.x,d.y];k++;shots.add(d.n);bank=Math.max(bank,Math.abs(d.b));if(d.t>1.6&&(Math.abs(d.on.x-d.x)>w/2/d.z||Math.abs(d.on.y-d.y)>h/2/d.z))out++;const q=Math.abs(d.b),z=Math.max(d.z,1.001/1.18);if(w*Math.cos(q)+h*Math.sin(q)>v.w*z-(q>.002?1:0)||w*Math.sin(q)+h*Math.cos(q)>v.h*z-(q>.002?1:0))gap++}
+  ok(!gap,n,id,'a corner shows',gap);ok(jump<22,n,id,'jumps',jump);ok(out/k<.01,n,id,'lost its car',out/k);ok(shots.size>4,n,id,'same shots');console.log(n,id,`fastest ${jump.toFixed(1)}px/frame, car out of view ${(out/k*100).toFixed(1)}%, shots ${shots.size}, lean ${(bank*57.3).toFixed(1)} deg`)}
+if(bad)process.exit(1);

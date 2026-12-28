@@ -1,0 +1,9 @@
+// People in very differently tuned cars: the less tuned one gets a slight pull when behind, nobody else gains, and the better car still wins.
+import {CARS,COURSES} from '../js/data.js';import {buildTrack} from '../js/track.js';import * as P from '../js/physics.js';import * as U from '../js/tuner.js';
+let bad=0;const ok=(v,...a)=>{if(!v){bad++;console.log('FAIL',...a)}};
+const race=(T,ids,lv,hc)=>{const cars=ids.map((i,q)=>{const o=U.spread(lv[q]),c=P.makeCar(U.tuned(CARS[i],o),T,q,2);c.ai=P.makeAI(.7,q+1,0);c.tune=U.total(o);c.help=.3;return c}),goal=T.loop?T.n*T.c.laps:T.raceLen;if(hc)P.handicap(cars);let t=0,top=0;
+  while(t<420&&cars.some(c=>!c.done)){t+=P.DT;P.catchUp(cars,P.DT);for(const c of cars){if(c.done&&c.prog>goal+60)continue;const i=P.drive(c.ai,c,T,[c],null,P.DT);if(c.done)i.gas=0;P.stepCar(c,i,T,P.DT);if(!c.done&&c.prog>=goal)c.done=t}top=Math.max(top,cars[0].cu||0)}return{gap:cars[0].done-cars[1].done,top}};
+const S={};for(const id of['fuji','haruna','happo','iroha','usui','tsubaki']){const T=buildTrack(COURSES.find(c=>c.id===id));for(const[n,ids,lv]of[['stock v full',[0,0],[0,15]],['full v full',[0,0],[15,15]],['12 v 15',[0,0],[12,15]]]){const a=race(T,ids,lv,0),b=race(T,ids,lv,1),s=S[n]||(S[n]=[0,0,0,0]);s[0]+=a.gap;s[1]+=b.gap;s[2]=Math.max(s[2],b.top);s[3]++;if(n[0]==='s')ok(b.gap>0,id,'the stock car won',b.gap)}}
+for(const[n,s]of Object.entries(S))console.log(n.padEnd(13),`behind at the finish ${(s[0]/s[3]).toFixed(2)}s -> ${(s[1]/s[3]).toFixed(2)}s, most extra pace ${(s[2]*100).toFixed(1)}%`);
+const s=S['stock v full'];ok(s[1]<s[0]*.7&&s[1]>s[0]*.35,'no real help');ok(s[2]<.09,'too much help');const p=[{tune:15},{tune:0},{tune:13}];P.handicap(p);ok(p[0].under===0&&p[1].under===1&&p[2].under===0,'who is helped');const q=[{tune:0}];P.handicap(q);ok(!q[0].under&&q[0].help===undefined,'alone');
+console.log(bad?'':'ok handicap');if(bad)process.exit(1);

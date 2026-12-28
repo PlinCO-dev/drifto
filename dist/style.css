@@ -153,5 +153,3 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 @media(max-width:640px){.shop:not(:has(.gear))>.slot{position:static}.shop:has(.gear)>.slot{padding:6px;gap:2px}.shop:has(.gear)>.slot :is(#h-name,#h-mk){display:none}.shop:has(.gear) #sh-car{width:120px;height:auto}.part.gear{scroll-margin-top:170px}}
 #parts .shutn#w-note{grid-column:1/-1;background:var(--deep);border-radius:8px;padding:10px 14px;margin:6px 0 0;font-size:16px;line-height:1.4}
 #w-note summary,.cred summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:18px}:is(#w-note,.cred) summary::before{content:"+";width:14px}:is(#w-note,.cred)[open] summary::before{content:"-"}#parts #w-note{padding:0 14px}#w-note p{margin:0 0 12px}
-.logo{position:relative}.cue{position:absolute;left:4px;bottom:calc(100% + 6px);margin:0;white-space:nowrap;font-size:18px;color:var(--yel,#ffd21f);text-shadow:0 2px 0 #0b1024;visibility:hidden}.quiet .cue{visibility:visible}.snd{display:none}.quiet .snd{display:inline}
-.cue{background:#0b1024d9;padding:2px 10px;border-radius:4px;text-shadow:none}

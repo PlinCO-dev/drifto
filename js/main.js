@@ -2,7 +2,7 @@ import {DIALS,SHOP,has,fitted as dialOf,spec as dialSpec} from './dials.js';impo
 import {icon} from './icons.js';import {CARS,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals,leads,chaseGas} from './practice.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';import {mk} from './canvas.js';
-import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,makeAI,drive,DT,GEARS} from './physics.js';
+import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,handicap,makeAI,drive,DT,GEARS} from './physics.js';
 import {tuned,groups,levelOf,LEVELS,PARTS,MAX,ALL,rivals,rivalParts,rivalText,total,prize,PASS_PLACE,FIELD,UPGRADES,UNLOCK,openLevel,costOf,gateOf} from './tuner.js';
 import {newTalk,heckle,emotes} from './crowd.js';import {nosMax} from './physics.js';
 import {WHEELS,NOTICE,LEVEL_AT,levelFor,levelsOpen,byLevel,SMOKES,ITEMS,item,mine,worn,wear,smokeAt,harder} from './wheels.js';import {TEAMS,LIVERIES,forCar,owns,wearing,goldWins} from './liveries.js';import {ceremony} from './ceremony.js';
@@ -14,7 +14,7 @@ import {cleanName,nameOk,scoreOk,timeOk,msOf} from './rules.js';
 import {loadAssets,drawBig,drawThumb,carSheet,loadFace,loadKits,glint,text} from './assets.js';
 import {setNav,read,pollPads,pads,padsBlocked,rumble,devName,isTouch,isMobile,touch,bindTouch,resetTouch} from './input.js';
 import {tilt,tiltOn,tiltOff,needsAsk} from './tilt.js';
-import {track} from './camera.js';
+import {track,drone,aloft} from './camera.js';
 import * as net from './net.js';import {newRemote,heard,stepRemote,bump,cleanCode,codeOk,RATE} from './netcode.js';
 import {makeView,sizeView,drawWorld,hud,fmt,PCOL,smokeSet} from './render.js';
 import * as snd from './audio.js';
@@ -48,6 +48,7 @@ function newRace(w,mode,humans,field,attract,online){
   for(const[q,g]of gridOrder(grid).entries()){const c=makeCar(grid[g],T,q,n);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
   const pl=humans.map((h,q)=>{const c=makeCar(tuned(CARS[h.car],save.parts[CARS[h.car].id]),T,field+q,n);c.help=lv.help;if(free)c.bestLap=0;c.paint=look(h.car,h.paint);c.puff=worn(save,CARS[h.car].id);c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,dial:dialOf(save,CARS[h.car].id),carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk(),rec:[]}});
   if(online){cars.length=0;online.players.forEach((p,q)=>{const me=p.seat===online.you,k=CARS[p.car],c=me?pl[0].car:{};Object.assign(c,makeCar(tuned(k,online.tuned?p.parts:{}),T,q,online.players.length));c.paint=me?look(p.car,p.paint,p.liv):friendLook(p);c.name=c.tag=p.name;c.col=PCOL[p.seat];c.seat=p.seat;if(!me){c.net=newRemote();c.puff=fitOf(p.fit)}else c.puff=worn(save,k.id);cars.push(c)});pl[0].col=PCOL[online.you]}
+  if(!attract&&!free){for(const p of pl)p.car.tune=total(save.parts[p.car.spec.id]);if(online)for(const c of cars)c.tune=online.tuned?total(online.players.find(p=>p.seat===c.seat).parts):0;handicap(online?cars:pl.map(p=>p.car))}
   R={T,W,k:w.k,online,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract||free?0:-3.6,time:0,state:attract||free?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,showGhost:save.ghost&&!online,best:mode==='time'?save.best[recK]?.t:0,recK,top:attract||free?null:rec.top(T.c.id),quick:attract||free?null:rec.fastest(T.c.id),stage:attract?null:stage};
   if(attract){R.humans=[{car:cars[0],col:'#fff',view:makeView(),attract:1}];for(let i=0;i<120*7;i++)simStep(DT)}
   if(mode==='time'&&pl.length===1){try{R.ghost=JSON.parse(localStorage.getItem(KEY+'-ghost-'+w.k))}catch{}if(R.ghost&&!(R.ghost.f?.length>6))R.ghost=null}
@@ -95,7 +96,7 @@ let ins={l:0,r:0,t:0,b:0},dpr=1;
 function layout(){dpr=Math.min(3,devicePixelRatio||1);const W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const cs=getComputedStyle($('#safe'));ins={l:parseFloat(cs.paddingLeft)*dpr,r:parseFloat(cs.paddingRight)*dpr,t:parseFloat(cs.paddingTop)*dpr,b:parseFloat(cs.paddingBottom)*dpr};
   if(!R)return;R.dpr=dpr;R.barW=W>H&&!canFull?110:162;const w=cv.width,h=cv.height,n=R.humans.length,g=n>1?Math.max(2,Math.round(3*dpr)):0,wide=w>h*1.05;
   const X=(w-g)/2|0,Y=(h-g)/2|0;const B=n===1?[[0,0,w,h]]:n===2?(wide?[[0,0,X,h],[X+g,0,w-X-g,h]]:[[0,0,w,Y],[0,Y+g,w,h-Y-g]]):[[0,0,X,Y],[X+g,0,w-X-g,Y],[0,Y+g,X,h-Y-g],[X+g,Y+g,w-X-g,h-Y-g]];
-  R.humans.forEach((p,i)=>{p.box=B[i];const[x,y,a,b]=B[i];p.ins={l:x?0:ins.l,t:y?0:ins.t,r:x+a>=w-2?ins.r:0,b:y+b>=h-2?ins.b:0};sizeView(p.view,a,b)});R.free=n===3?B[3]:null}
+  R.humans.forEach((p,i)=>{p.box=B[i];const[x,y,a,b]=B[i];p.ins={l:x?0:ins.l,t:y?0:ins.t,r:x+a>=w-2?ins.r:0,b:y+b>=h-2?ins.b:0};sizeView(p.view,a,b,p.attract&&!reduced?1.18:1)});R.free=n===3?B[3]:null}
 addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));
 function draw(dt,alpha){
   if(!R){cx.fillStyle='#10182a';cx.fillRect(0,0,cv.width,cv.height);return}
@@ -103,7 +104,7 @@ function draw(dt,alpha){
   if(R.ghost){const q=R.t*15,i=Math.floor(q),f=R.ghost.f,n=f.length/3;R.ghostAt=q>=0&&i<n-1?[0,1].map(k=>f[i*3+k]+(f[i*3+3+k]-f[i*3+k])*(q-i)).concat(f[i*3+2]/100):null}
   R.leadAt=R.leader?at(R.leader.tr,R.t):null;
   if(!R.attract&&!paused&&R.state==='run')if(save.talk){const free=R.mode==='practice';if(!free)emotes(R.cars,dt,R.rank[0],save.talk>1);for(const p of R.humans)heckle(p.talk,p.car,free?1:R.rank.indexOf(p.car)+1,free?1:R.cars.length,R.W.spots,R.T,dt,save.talk>1)}
-  for(const p of R.humans){const v=p.view;track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
+  for(const p of R.humans){const v=p.view;if(p.attract&&!reduced)drone(v,R.cars,dt,R.T,document.body.classList.contains('idle'));else track(v,p.car,paused?0:dt,R.T,.40,R.cars);const g=drawWorld(v,R,alpha);if(v.dr){aloft(cx,v,p.box);continue}if(!R.attract&&screen==='race')hud(g,v,R,p,p.ins);cx.drawImage(v.cv,0,0,v.w,v.h,p.box[0],p.box[1],v.w*v.s,v.h*v.s)
     if(R.humans.length>1){cx.fillStyle='#f4f4ee';}}
   if(R.humans.length>1){const g=Math.max(2,Math.round(3*dpr));cx.fillStyle='#f4f4ee';const[,,a,b]=R.humans[0].box;if(a<cv.width)cx.fillRect(a,0,g,cv.height);if(b<cv.height)cx.fillRect(0,b,cv.width,g)}
   if(R.free){const[x,y,a,b]=R.free,s=Math.max(1,Math.round(b/210)),w=Math.ceil(a/s),h=Math.ceil(b/s);const f=R.fcv||(R.fcv=mk(2,2));if(f.width!==w||f.height!==h){f.width=w;f.height=h}const g=f.getContext('2d');g.fillStyle='#17489c';g.fillRect(0,0,w,h);g.strokeStyle='#f4f4ee';g.strokeRect(4.5,4.5,w-9,h-9);
@@ -148,7 +149,6 @@ setNav((dev,a,rep)=>{snd.unlock();if(loading||stir())return;if(a==='typed')retur
   if(a==='ok'||a==='start'){if(!rep){const e=document.activeElement;if(items().includes(e)){snd.ui('ok');e.click()}else focusFirst()}}
   else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='title'){if(!$('#t-tog').hidden){snd.ui('back');setOpen(false);$('#t-set').focus({focusVisible:true})}}else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
 for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>snd.audible()||snd.unlock(),{capture:true,passive:true});
-const quiet=()=>document.body.classList.toggle('quiet',!snd.audible()&&save.mvol+save.svol>0);snd.onsound(quiet);quiet();
 addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?'t':'k1'},true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)snd.unlock();if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
 function pause(on){if(R?.online&&!R.over){if(screen==='race'||screen==='pause')show(on?'pause':'race');return} // nobody can stop an online race: this only opens the menu
@@ -177,7 +177,7 @@ function keepTilt(on){save.tilt=on;const n=tiltName();if(n)save.tilts[n]=on;pers
 function tiltShow(){for(const b of $$('[data-tilt]'))flip(b,wantTilt);$('#touch').classList.toggle('tilting',tilt.live);if(tilt.live)resetTouch()}
 let noteT=0;function note(t){const e=$('#note');e.textContent=t;e.hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>e.hidden=true,4500)}
 async function tiltStart(byHand){wantTilt=true;askTilt=false;const p=tiltOn();tiltShow();const err=await p;if(err===null)return;
-  if(err==='tap'){askTilt=true;setTimeout(()=>note('Tap the screen to allow tilt steering'),60)}else if(err){wantTilt=false;setTimeout(()=>note(err),60)}else if(byHand)keepTilt(true);tiltShow()} // a refusal never overwrites a saved choice: the next visit asks again
+  if(err==='tap'){askTilt=true;setTimeout(()=>note('Tap the screen to allow tilt steering'),60)}else if(err){wantTilt=false;if(err!=='quiet')setTimeout(()=>note(err),60)}else if(byHand)keepTilt(true);tiltShow()} // a refusal never overwrites a saved choice: the next visit asks again
 function tiltStop(){wantTilt=askTilt=false;tiltOff();tiltShow()}
 function tiltFlip(){if(wantTilt&&!askTilt){tiltStop();keepTilt(false)}else tiltStart(true)}
 // bring back the choice of whoever holds the phone
@@ -501,7 +501,7 @@ net.on({
 // ---- boot ----
 bindTouch($('#touch'));$('#tgas').hidden=save.autoGas;
 (async()=>{layout();requestAnimationFrame(frame);const m=$('#b-bar');try{await loadAssets(p=>m.value=p*.4);await getWorld(2,p=>m.value=.4+p*.6)}catch(e){console.error(e);$('#b-msg').textContent=location.protocol==='file:'?'Open the game through a web server (npm start), not straight from disk.':'Some artwork did not load. Check your connection and reload.';return}
-  newRace(world,'race',[],4,true);show('title');snd.unlock();quiet();rec.load();const c=cleanCode(new URLSearchParams(location.search).get('room'));if(codeOk(c))joinRoom(c)})();
+  newRace(world,'race',[],4,true);show('title');snd.unlock();rec.load();const c=cleanCode(new URLSearchParams(location.search).get('room'));if(codeOk(c))joinRoom(c)})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window===window.top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 persist();
 window.__game={get awake(){return awakeState()},get R(){return R},get screen(){return screen},start,save};
