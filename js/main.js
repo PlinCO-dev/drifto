@@ -147,8 +147,10 @@ setNav((dev,a,rep)=>{snd.unlock();if(loading||stir())return;if(a==='typed')retur
   if(dev[0]==='g'&&document.activeElement.matches('input:not([type=range])')&&a!=='start'&&a!=='back'){if(!rep||a!=='ok')padType(document.activeElement,a);return}
   if(a==='ok'||a==='start'){if(!rep){const e=document.activeElement;if(items().includes(e)){snd.ui('ok');e.click()}else focusFirst()}}
   else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='title'){if(!$('#t-tog').hidden){snd.ui('back');setOpen(false);$('#t-set').focus({focusVisible:true})}}else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
+for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>snd.audible()||snd.unlock(),{capture:true,passive:true});
+const quiet=()=>document.body.classList.toggle('quiet',!snd.audible()&&save.mvol+save.svol>0);snd.onsound(quiet);quiet();
 addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?'t':'k1'},true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)snd.unlock();if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
 function pause(on){if(R?.online&&!R.over){if(screen==='race'||screen==='pause')show(on?'pause':'race');return} // nobody can stop an online race: this only opens the menu
   if(on===paused||!R||R.attract||R.over)return;paused=on;if(on){R.humans.forEach((p,i)=>snd.engineSet(i,p.car,false));show('pause')}else show('race')}
 $('#tpause').onclick=()=>pause(true);
@@ -499,7 +501,7 @@ net.on({
 // ---- boot ----
 bindTouch($('#touch'));$('#tgas').hidden=save.autoGas;
 (async()=>{layout();requestAnimationFrame(frame);const m=$('#b-bar');try{await loadAssets(p=>m.value=p*.4);await getWorld(2,p=>m.value=.4+p*.6)}catch(e){console.error(e);$('#b-msg').textContent=location.protocol==='file:'?'Open the game through a web server (npm start), not straight from disk.':'Some artwork did not load. Check your connection and reload.';return}
-  newRace(world,'race',[],4,true);show('title');rec.load();const c=cleanCode(new URLSearchParams(location.search).get('room'));if(codeOk(c))joinRoom(c)})();
+  newRace(world,'race',[],4,true);show('title');snd.unlock();quiet();rec.load();const c=cleanCode(new URLSearchParams(location.search).get('room'));if(codeOk(c))joinRoom(c)})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window===window.top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 persist();
 window.__game={get awake(){return awakeState()},get R(){return R},get screen(){return screen},start,save};
