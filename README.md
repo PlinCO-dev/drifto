@@ -78,7 +78,7 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - `test/partner.mjs` measures how well a rival stays linked to a human player.
 - `test/tandem.mjs` measures how much of the field drifts linked in one chain and fails if it drops.
 - `js/track.js`, `js/world.js` centreline to terrain fields, then painted per pixel into 512 px chunks.
-- `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` engines, tyres and the revs in the garage. `js/turbo.js` blow-off valves and turbo flutter, one entry per turbo car; `test/turbo.mjs` checks them. `js/music.js` the songs: chords, drums and melodies as text, one entry per song.
+- `js/render.js` viewports, lighting, weather, HUD. `js/audio.js` engines, tyres and the revs in the garage. `js/turbo.js` blow-off valves and turbo flutter, one entry per turbo car, synthesised to match measurements of real recordings; `test/turbo.mjs` checks them. `js/music.js` the songs: chords, drums and melodies as text, one entry per song.
 - **Special Thanks** to Meenic for [Firing Order](https://github.com/Meenic/firing-order), which simulates the engine sounds live (MIT, `engine/firing-order/`). `engine/touge.cpp` describes each car's engine; `node tools/engine.mjs` rebuilds `assets/engine/` (needs Emscripten). Phones and 3-4 player games use the half-rate build, and a device that can't keep up gets simple oscillators.
 - In split screen and online races a player with far fewer upgrades than the best tuned one gets a slight pull when behind (`handicap`, `PULL` and `FAIR` in `js/physics.js`; `test/handicap.mjs`).
 - The demo is filmed by a drone (`drone` in `js/camera.js`): `SHOTS` lists its moves.

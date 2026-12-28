@@ -1,6 +1,6 @@
 // Everything you hear is made live: simulated engines (Firing Order, see engine/), synthesised tyres and impacts, and the
 // songs in music.js.
-import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';import {TURBO,release,valve} from './turbo.js';
+import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';import {TURBO,RATE,release,valve} from './turbo.js';
 let ac,master,mus,sfx,noiseBuf,voices=[],tm=null;export const vol={music:7,sfx:8}; // 0 to 10, the sliders in the settings
 const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5,ENG=.5; // ENG: engines against the other effects in a race
 let eng,world; // world: everything out on the road, so the demo can fade it in and out
@@ -35,8 +35,11 @@ export function revs(c){const g=GEARS[c.gear]||GEARS[1],free=c.spd<30?Math.max(0
   return Math.min(1.03,Math.max(Math.abs(c.vf)/g*.985,free,c.gas>.3&&c.gear===1&&c.spd>1?.42:0)+(c.drift&&c.gas>.5?.17*Math.min(1,Math.abs(c.slip)/.8):0))}
 // The turbo letting go, for the cars that have one (turbo.js). Three takes of each car's are made the first time it is needed.
 const puffs={};const BOV=.5; // against the engine, tyres and bumps
-function vent(s,n,solo){const id=s.id,step=valve(id);if(!TURBO[id])return()=>{};const takes=puffs[id]??=[0,1,2].map(k=>{const d=release(id,ac.sampleRate,k),b=ac.createBuffer(1,d.length,ac.sampleRate);b.copyToChannel(d,0);return b});let last=ac.currentTime,k=0,cur=null;
-  return(c,on)=>{const t=ac.currentTime,p=step(c,t-last);last=t;if(!p||!on||c.done)return;const b=ac.createBufferSource(),g=G(BOV*(solo?1.5:1)*p*p/Math.sqrt(n),solo?sfx:world);if(cur)cur.gain.setTargetAtTime(0,t,.02);cur=g;b.buffer=takes[k++%3];b.playbackRate.value=.94+.06*p;b.connect(g);b.onended=()=>{g.disconnect();if(cur===g)cur=null};b.start(t+.015);vents++}}
+const puff=(id,k)=>(puffs[id]??=[])[k]??=(()=>{const d=release(id,RATE,k),b=ac.createBuffer(1,d.length,RATE);b.copyToChannel(d,0);return b})();
+function vent(s,n,solo){const id=s.id,step=valve(id);if(!TURBO[id])return()=>{};for(let k=0;k<3;k++)setTimeout(()=>ac.state!=='closed'&&puff(id,k),k*90);let last=ac.currentTime,k=0,cur=null,open=false;
+  return(c,on)=>{const t=ac.currentTime,p=step(c,t-last);last=t;if(open&&cur&&(c.gas>.6||!on)){open=false;cur.gain.setTargetAtTime(0,t,.03)} // gas back on: it snaps shut
+    if(!p||!on||c.done)return;const[hard,hold]=p,at=t+.015,b=ac.createBufferSource(),g=G(BOV*(solo?1.5:1)*hard*hard/Math.sqrt(n),solo?sfx:world);if(cur)cur.gain.setTargetAtTime(0,t,.02);cur=g;open=hold>8;b.buffer=puff(id,k++%3);b.playbackRate.value=.95+.05*hard;b.connect(g);b.onended=()=>{g.disconnect();if(cur===g)cur=null};
+    b.start(at);if(hold<b.buffer.duration){g.gain.setValueAtTime(g.gain.value,at+hold);g.gain.setTargetAtTime(0,at+hold,.03);b.stop(at+hold+.25)}vents++}}
 export let vents=0; // how many so far, for the tests
 function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n),bov=vent(s,n,solo);w.connect(out);
   w.port.onmessage=solo?null:e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;build(now)};let gear=1,t0=-9,up=0;const base=out.gain.value;
