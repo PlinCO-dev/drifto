@@ -1,6 +1,6 @@
 // Everything you hear is made live: simulated engines (Firing Order, see engine/), synthesised tyres and impacts, and the
 // songs in music.js.
-import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';
+import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';import {TURBO,release,valve} from './turbo.js';
 let ac,master,mus,sfx,noiseBuf,voices=[],tm=null;export const vol={music:7,sfx:8}; // 0 to 10, the sliders in the settings
 const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5,ENG=.5; // ENG: engines against the other effects in a race
 let eng,world; // world: everything out on the road, so the demo can fade it in and out
@@ -33,15 +33,20 @@ function tyres(n){const sq=ac.createBufferSource();sq.buffer=noiseBuf;sq.loop=tr
 // spinning rear wheels in a slide.
 export function revs(c){const g=GEARS[c.gear]||GEARS[1],free=c.spd<30?Math.max(0,(c.rpm-.2)/.8):0;
   return Math.min(1.03,Math.max(Math.abs(c.vf)/g*.985,free,c.gas>.3&&c.gear===1&&c.spd>1?.42:0)+(c.drift&&c.gas>.5?.17*Math.min(1,Math.abs(c.slip)/.8):0))}
-function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n);w.connect(out);
+// The turbo letting go, for the cars that have one (turbo.js). Three takes of each car's are made the first time it is needed.
+const puffs={};const BOV=.5; // against the engine, tyres and bumps
+function vent(s,n,solo){const id=s.id,step=valve(id);if(!TURBO[id])return()=>{};const takes=puffs[id]??=[0,1,2].map(k=>{const d=release(id,ac.sampleRate,k),b=ac.createBuffer(1,d.length,ac.sampleRate);b.copyToChannel(d,0);return b});let last=ac.currentTime,k=0,cur=null;
+  return(c,on)=>{const t=ac.currentTime,p=step(c,t-last);last=t;if(!p||!on||c.done)return;const b=ac.createBufferSource(),g=G(BOV*(solo?1.5:1)*p*p/Math.sqrt(n),solo?sfx:world);if(cur)cur.gain.setTargetAtTime(0,t,.02);cur=g;b.buffer=takes[k++%3];b.playbackRate.value=.94+.06*p;b.connect(g);b.onended=()=>{g.disconnect();if(cur===g)cur=null};b.start(t+.015);vents++}}
+export let vents=0; // how many so far, for the tests
+function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n),bov=vent(s,n,solo);w.connect(out);
   w.port.onmessage=solo?null:e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;build(now)};let gear=1,t0=-9,up=0;const base=out.gain.value;
   return{q,level(k){out.gain.setTargetAtTime(base*k,ac.currentTime,.4)},set(c,on){const t=ac.currentTime;if(c.gear!==gear){up=c.gear>gear;gear=c.gear;t0=t;w.port.postMessage('shift')}
     const d=t-t0,gas=d<.13?(up?0:.7):c.done?0:c.gas; // lift for an upshift, blip for a downshift
-    w.port.postMessage([revs(c),gas,on]);ty.set(c,on,t)},stop(){w.port.postMessage('end');w.port.onmessage=null;w.onprocessorerror=null;out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>{w.disconnect();out.disconnect()},150);ty.stop()}}}
+    w.port.postMessage([revs(c),gas,on]);bov(c,on);ty.set(c,on,t)},stop(){w.port.postMessage('end');w.port.onmessage=null;w.onprocessorerror=null;out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>{w.disconnect();out.disconnect()},150);ty.stop()}}}
 function plain(s,n,solo){const bus=solo?sfx:eng,out=G(0,bus),f=ac.createBiquadFilter();f.type='lowpass';f.Q.value=2;f.connect(out);const o1=ac.createOscillator(),o2=ac.createOscillator(),o3=ac.createOscillator();o1.type='sawtooth';o2.type='square';o3.type='triangle';
-    o1.connect(G(.5,f));o2.connect(G(.22,f));o3.connect(G(.7,f));const ty=tyres(n);
+    o1.connect(G(.5,f));o2.connect(G(.22,f));o3.connect(G(.7,f));const ty=tyres(n),bov=vent(s,n,solo);
     const ts=ac.createOscillator(),tg=G(0,bus);ts.type='sine';ts.connect(tg);[o1,o2,o3,ts].forEach(x=>x.start());
-    return{q:'',set(c,on){const t=ac.currentTime,b=(s.cyl===9?64:s.cyl===6?50:s.cyl===5?40:s.cyl===8?34:s.cyl===10?38:44)*(1+c.rpm*3.3);o1.frequency.setTargetAtTime(b,t,.02);o2.frequency.setTargetAtTime(b*(s.cyl===5||s.cyl===8?.75:.5),t,.02);o3.frequency.setTargetAtTime(b*2.01,t,.02);f.frequency.setTargetAtTime(380+c.rpm*2100+c.gas*900,t,.04);
+    return{q:'',set(c,on){bov(c,on);const t=ac.currentTime,b=(s.cyl===9?64:s.cyl===6?50:s.cyl===5?40:s.cyl===8?34:s.cyl===10?38:44)*(1+c.rpm*3.3);o1.frequency.setTargetAtTime(b,t,.02);o2.frequency.setTargetAtTime(b*(s.cyl===5||s.cyl===8?.75:.5),t,.02);o3.frequency.setTargetAtTime(b*2.01,t,.02);f.frequency.setTargetAtTime(380+c.rpm*2100+c.gas*900,t,.04);
         out.gain.setTargetAtTime(on?(.07+.09*c.gas+.05*c.rpm)/Math.sqrt(n):0,t,.05);ty.set(c,on,t);
         ts.frequency.setTargetAtTime(1800+c.boost*4200,t,.08);tg.gain.setTargetAtTime(on?c.boost*c.gas*s.turbo*.012/Math.sqrt(n):0,t,.08)},stop(){[o1,o2,o3,ts].forEach(x=>{try{x.stop()}catch{}});[out,tg].forEach(x=>x.disconnect());ty.stop()}}}
 export function engines(specs){clearTimeout(hush);shown=null;if(ac){world.gain.cancelScheduledValues(ac.currentTime);world.gain.setValueAtTime(1,ac.currentTime)}build(specs)}
@@ -59,7 +64,6 @@ export const engineSet=(i,c,on)=>ac&&voices[i]?.set(c,on);
 function burst(dur,freq,q,v,type='bandpass',sweep=0){if(!ac)return;const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;if(sweep)f.frequency.exponentialRampToValueAtTime(sweep,ac.currentTime+dur);const g=G(v,world);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);s.connect(f);f.connect(g);s.start(0,Math.random());s.stop(ac.currentTime+dur)}
 export const thud=p=>{burst(.22,240,1,.9*p+.1,'lowpass');burst(.12,2600,3,.3*p)};
 export const nos=()=>{burst(1.3,1400,1.2,.42,'bandpass',5200);burst(.18,300,1,.5,'lowpass')};
-export const blow=p=>voices[0]?.q||burst(.28,3200,2,.16*p,'bandpass',900);
 export function beep(f,d=.12,v=.22,type='square'){if(!ac)return;const o=ac.createOscillator();o.type=type;o.frequency.value=f;const g=G(v,sfx);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);o.start();o.stop(ac.currentTime+d)}
 // prize-giving
 export function fanfare(){[[523,0,.16],[523,.18,.1],[523,.3,.1],[698,.42,.4],[880,.42,.4],[784,.86,.16],[880,1.04,.16],[1047,1.22,1.1],[1319,1.22,1.1],[698,1.22,1.1]].forEach(([f,t,d])=>setTimeout(()=>{beep(f,d,.12,'triangle');beep(f,d*.8,.035,'sawtooth')},t*1000))}

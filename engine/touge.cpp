@@ -26,6 +26,7 @@ using S = EngineSpec;
 static void rotary(S& s) { s.kind = Kind::Rotary; for (int r = 0; r < 2; ++r) for (int f = 0; f < 3; ++f) s.cyl.push_back({r * 180.0 + f * 360.0, 0, r ? 0.62 : 0.56, r});
     std::sort(s.cyl.begin(), s.cyl.end(), [](const CylSpec& a, const CylSpec& b) { return a.header < b.header; }); }
 static void turbo(S& s, double bar, double spool, Valve v, double whistle = 1.1) { s.blown = Blown::Turbo; s.boostBar = bar; s.spool = spool; s.bov = v; s.whistle = whistle; }
+// The valves letting go at a shift are made in js/turbo.js, so they are left out of the simulation (Valve::None below).
 static S car(int i) {
     S s; s.mechLevel = 0.16;
     switch (i) {
@@ -96,6 +97,7 @@ static S car(int i) {
     const double k = harsh[i];
     s.steep *= 0.72 - 0.22 * k; s.exNoise *= 0.5 - 0.15 * k; s.intakeHiss *= 0.5 - 0.15 * k; s.turboHiss *= 0.6; s.crackle *= 0.6; s.airHz = 6500 - 2900 * k; s.inLevel *= 1 - 0.3 * k;
     for (auto& p : s.exhaust) p.lossHz *= 0.85 - 0.25 * k;
+    s.bov = Valve::None;
     return s;
 }
 
