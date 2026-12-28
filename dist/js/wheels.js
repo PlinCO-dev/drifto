@@ -13,6 +13,11 @@ const mesh=(a,r,n,k,w)=>bar(a+r*k,r,n,w)||bar(a-r*k,r,n,w);
 const lip=(r,c=SV)=>c.map(v=>Math.min(255,v*(r>.95?.72:r>.9?1.14:r>.8?1:r>.76?.82:r>.68?1.08:.8))); // polished steps
 const hub=(a,r,R=.27,at=PI/4,h=.15)=>r<h||dots(a,r,4,R,.055,at); // centre bore and four nuts
 const D45=PI/4,UP=PI/2;
+const BZ=[164,122,76],GM=[108,111,120];
+const thin=(r,c)=>c.map(v=>Math.min(255,v*(r>.96?.75:r>.92?1.18:.92))),nuts=(a,r)=>r<.1||dots(a,r,5,.19,.036,UP);
+const six=(a,r,c,rim)=>r>.88?thin(r,rim):nuts(a,r)?K:r<.27||bar(a,r,6,.075+.06*r)?c:K,five=(a,r)=>r<.3||bar(a,r,5,.13+.05*r,UP);
+const twin=(a,r,n,gap,w,at)=>abs(r*abs(sin(off(a,n,at)))-gap)<w&&cos(off(a,n,at))>0; // spokes in parallel pairs
+const fork=(a,r,n,from,open,w,at)=>r<from?bar(a,r,n,w*1.25,at):abs(r*abs(sin(off(a,n,at)))-(r-from)*open)<w; // a spoke that splits in two
 export const WHEELS={
  superrap:W('Bridgestone Super Rap','Plain white steel look with a ring of round holes.',12000,(a,r)=>hub(a,r,.25,0)||dots(a,r,16,.58,.065)?K:r>.95?SV:r>.42&&r<.46?SV:WH),
  mkone:W('SSR Mk.1','A solid spun disc and a ring of rivets.',12000,(a,r)=>r<.13?LT:dots(a,r,4,.25,.05,D45)||dots(a,r,12,.72,.04)?GY:r>.95?GY:[208,214,220].map(v=>v*(.9+.14*abs(cos(a*2-.6))))),
@@ -49,7 +54,32 @@ export const WHEELS={
  turbine:W('Hayashi CR Turbine','Bright disc with a slotted outer ring.',32000,(a,r)=>r<.16?K:r<.36?bar(a,r,4,.06,D45)?LT:K:r>.76&&r<.89&&!bar(a,r,18,.025)?K:r>.95?GY:[214,217,222]),
  albino:W('Weds Albino','A polished moon disc over a dark finned rim.',36000,(a,r)=>r<.13||dots(a,r,4,.24,.05,D45)?K:r<.75?[212,218,222].map(v=>v*(.92+.12*abs(cos(a-.8)))):r<.89?bar(a,r,30,.018)?GY:K:lip(r)),
  paramount:W('Enkei Paramount','Twenty painted panels. Impossible to miss.',40000,(a,r)=>r>.86?lip(r):hub(a,r,.25)?K:r<.4?SV:bar(a,r,20,.014,PI/20)?K:[[204,40,46],[24,132,204],[232,204,40],[244,244,240],[30,32,34],[20,120,70]][Math.floor(((a+TAU)%TAU)/TAU*20)%6]),
+ // ---- modern ones: slim barrels, spokes right out to the edge ----
+ csix:W('Motegi MR143 CS6','Six flat black spokes. Honest and tough.',18000,(a,r)=>six(a,r,[54,55,60],[36,37,42])),
+ knp:W('Kansei KNP','Five broad silver arms with scooped sides.',18000,(a,r)=>r>.88?thin(r,SV):nuts(a,r)?K:five(a,r)?SV:K),
+ dstwo:W('Aodhan DS02','Split black spokes in a polished lip.',20000,(a,r)=>r>.84?lip(r):nuts(a,r)?K:r<.24||fork(a,r,5,.4,.3,.045,UP)?[78,80,88]:K),
+ dsone:W('Aodhan DS01','Black mesh, black lip, gold bolts.',22000,(a,r)=>r>.8?dots(a,r,20,.86,.035)?[226,190,84]:[46,47,54].map(v=>v*(r>.94?1.5:1)):nuts(a,r)?[110,112,120]:r<.24||r>.76||mesh(a,r,10,.6,.035)?[62,63,70]:K),
+ tandem:W('Kansei Tandem','Five broad arms in gunmetal. Never slides alone.',22000,(a,r)=>r>.88?thin(r,GM):nuts(a,r)?K:five(a,r)?GM:K),
+ dekagram:W('Konig Dekagram','Ten bronze spokes.',24000,(a,r)=>r>.88?thin(r,BZ):nuts(a,r)?K:r<.25||bar(a,r,10,.045,UP)?BZ:K),
+ hypergram:W('Konig Hypergram','Twelve graphite spokes, light as they come.',24000,(a,r)=>r>.88?thin(r,GM):nuts(a,r)?K:r<.25||bar(a,r,12,.038,UP)?GM:K),
+ ampliform:W('Konig Ampliform','Spokes that fork halfway into a web.',26000,(a,r)=>r>.89?thin(r,[84,86,94]):nuts(a,r)?K:r<.23||fork(a,r,8,.48,.5,.035,UP)?[104,106,116]:K),
+ cseight:W('ESR CS8','Five split silver spokes and a riveted lip.',26000,(a,r)=>r>.78?dots(a,r,20,.85,.03)?GY:lip(r):nuts(a,r)?K:r<.24||twin(a,r,5,.1,.042,UP)?LT:K),
+ nt:W('Enkei NT03+M','Ten fine spokes in five pairs.',28000,(a,r)=>r>.88?thin(r,SV):nuts(a,r)?K:r<.27||bar(a,r,5,.034,UP+.24)||bar(a,r,5,.034,UP-.24)?SV:K),
+ rpf:W('Enkei RPF1','Six twin spokes. Half the paddock runs them.',30000,(a,r)=>r>.86?thin(r,LT):nuts(a,r)?K:r<.24||twin(a,r,6,.082,.034,0)?SV:K),
+ fiftycr:W('Gram Lights 57CR','Five gloss black spokes, curved in deep.',32000,(a,r)=>r>.88?thin(r,[44,45,52]):nuts(a,r)?[120,122,130]:r<.27||bar(a,r,5,.085+.05*r,UP)?r>.3&&bar(a,r,5,.02,UP+.1)?[126,128,140]:[58,59,68]:K),
+ fiftydr:W('Gram Lights 57DR','Six gunmetal spokes, wide at the rim.',34000,(a,r)=>six(a,r,GM,[88,91,99])),
+ kiwami:W('WORK Emotion CR Kiwami','Five bronze spokes, each split in two.',36000,(a,r)=>r>.88?thin(r,BZ):nuts(a,r)?K:r<.25||fork(a,r,5,.26,.42,.05,UP)?BZ:K),
+ rgd:W('Advan Racing RG-D2','Six black spokes against a mirror lip.',38000,(a,r)=>r>.82?thin(r,LT):nuts(a,r)?[130,132,140]:r<.26||bar(a,r,6,.06+.03*r)?[56,57,65]:K),
+ meister:W('WORK Meister S1','White five-spoke in a deep riveted dish.',40000,(a,r)=>r>.7?dots(a,r,24,.76,.026)?GY:lip(r):nuts(a,r)?GY:r<.27||bar(a,r,5,.11+.08*r,UP)?WH:[52,54,62]),
+ lm:W('BBS LM','Crossed silver spokes, riveted lip, dark cap.',45000,(a,r)=>r>.8?dots(a,r,20,.85,.03)?GY:lip(r,LT):r<.12?[70,40,30]:nuts(a,r)?K:r<.24||r>.77||mesh(a,r,10,.55,.036)?[222,224,230]:K),
+ te:W('Volk Racing TE37','Six forged bronze spokes. The one everybody wants.',50000,(a,r)=>six(a,r,BZ,[150,112,70])),
 };
+// Three levels, by price. The first is on sale as soon as the shop opens; the others open as points are earned on career stages
+// from the second run on (save.purse).
+export const LEVEL_AT=[0,150000,350000];
+export const levelFor=id=>WHEELS[id].cost<=20000?1:WHEELS[id].cost<=28000?2:3;
+export const levelsOpen=save=>LEVEL_AT.filter(v=>(save.purse||0)>=v).length;
+export const byLevel=n=>Object.keys(WHEELS).filter(k=>levelFor(k)===n).sort((a,b)=>WHEELS[a].cost-WHEELS[b].cost);
 export const BIG={name:'Big smoke',info:'Soft tyres that burn up in huge rolling clouds, like the Ebisu regulars. Looks only: grip stays the same.',cost:60000};
 const C=(name,info,cost,...pal)=>({name,info,cost,pal});
 export const SMOKES={
