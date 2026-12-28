@@ -7,7 +7,10 @@ let eng,world; // world: everything out on the road, so the demo can fade it in 
 // Browsers keep a page silent until its visitor has touched it, unless they already trust the site. So this is called at load, in
 // case it is allowed, and again on every kind of input: a finger only counts once it lifts.
 export const audible=()=>ac?.state==='running';
-export function unlock(){if(ac){if(ac.state!=='running'&&ac.state!=='closed')ac.resume().catch(()=>{});return}
+// Screen off, another app or another tab: everything stops dead, whatever was playing, and picks up again on the way back.
+let asleep=false;
+export function sleep(on){if(on===asleep)return;asleep=on;if(!ac||ac.state==='closed')return;(on?ac.suspend():ac.resume()).catch(()=>{})}
+export function unlock(){if(document.hidden)return;asleep=false;if(ac){if(ac.state!=='running'&&ac.state!=='closed')ac.resume().catch(()=>{});return}
   const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({latencyHint:'interactive'})}catch{try{ac=new AC()}catch{return}}
   master=ac.createDynamicsCompressor();master.connect(ac.destination);mus=ac.createGain();mus.gain.value=mg();mus.connect(master);sfx=ac.createGain();sfx.gain.value=sg();sfx.connect(master);world=G(1,sfx);eng=G(ENG,world);
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;startMusic();loadMotors();if(ac.state!=='running')ac.resume().catch(()=>{})}

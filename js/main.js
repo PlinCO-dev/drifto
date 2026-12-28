@@ -112,7 +112,10 @@ function draw(dt,alpha){
     const X=ox+m.cv.width*k+10;R.rank.slice(0,Math.floor((h-24)/18)).forEach((c,i)=>text(g,`${i+1} ${c.name}`,X,14+i*18,{col:c.col}));cx.drawImage(f,0,0,w,h,x,y,w*s,h*s)}}
 // ---- main loop ----
 const levelDot=$('#level i');let last=0,acc=0,recT=0,nosN=-1;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();keepAwake(now,note);
+// Some phones turn the screen off without telling the page. They do stop drawing, so no frames for two seconds counts as well.
+let still=0;setInterval(()=>{if(++still>4)snd.sleep(true)},500);
+for(const n of['pagehide','freeze'])addEventListener(n,()=>snd.sleep(true),true);addEventListener('pageshow',()=>{if(!document.hidden)snd.sleep(false)});
+function frame(now){requestAnimationFrame(frame);still=0;if(!document.hidden)snd.sleep(false);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();keepAwake(now,note);
   if(R&&!paused&&!loading){for(const p of R.humans)if(!R.attract){p.inp=R.online&&screen!=='race'?{steer:0,gas:0,brake:1,hb:false}:read(p.dev,solo());if(p.inp.lost&&!p.lost&&!R.over)pause(true);p.lost=p.inp.lost}
     if(R.online&&!R.over){const T1=(net.now()-R.online.at)/1000;if(T1-R.t>.6)R.t=T1-DT;acc=T1-R.t;for(let i=0;acc>=DT&&i<30;i++){simStep(DT);acc-=DT}acc=Math.max(0,Math.min(DT,acc)); // the room's clock drives the race
       const c=R.humans[0].car;if(R.t>0&&R.t-(R.sent||0)>=1/RATE-.004){R.sent=R.t;net.sendCar(c,R.t)}}
@@ -150,7 +153,7 @@ setNav((dev,a,rep)=>{snd.unlock();if(loading||stir())return;if(a==='typed')retur
   else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='title'){if(!$('#t-tog').hidden){snd.ui('back');setOpen(false);$('#t-set').focus({focusVisible:true})}}else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
 for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>snd.audible()||snd.unlock(),{capture:true,passive:true});
 addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?'t':'k1'},true);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)snd.unlock();if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)snd.sleep(true);else snd.unlock();if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
 function pause(on){if(R?.online&&!R.over){if(screen==='race'||screen==='pause')show(on?'pause':'race');return} // nobody can stop an online race: this only opens the menu
   if(on===paused||!R||R.attract||R.over)return;paused=on;if(on){R.humans.forEach((p,i)=>snd.engineSet(i,p.car,false));show('pause')}else show('race')}
 $('#tpause').onclick=()=>pause(true);
