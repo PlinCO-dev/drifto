@@ -161,3 +161,10 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 @media(min-width:721px){#o-room:not(.chat) #o-chat,#o-room.chat #o-car{display:none}#o-room.chat #o-chat{order:-1}}
 @media(max-width:720px){#o-chat{order:-1}#o-talk{display:none}#o-talk+#o-share{margin-inline-start:auto}.emos{gap:4px}}
 @media(max-height:560px) and (min-width:721px){#o-log{min-height:40px;max-height:40px;overflow:hidden}.emos{gap:4px;margin-bottom:4px}.emos button{min-height:38px;font-size:20px}.lines{gap:4px}.lines button{min-height:36px;padding:2px 7px;font-size:15px}#o-chat{padding:7px 8px;gap:3px}}
+
+/* career progress, and what opens the wheel shop */
+#k-prog{display:flex;flex-wrap:wrap;gap:10px;max-width:1240px;width:100%;margin:0 auto}.runbar{display:grid;gap:6px;flex:1 1 300px;background:var(--deep);border-radius:8px;padding:10px 14px;font-size:17px;line-height:1.25;text-align:start}.runbar b{font-weight:400}.runbar small{opacity:.8;font-size:15px}
+.legs{display:grid;grid-template-columns:repeat(14,1fr);gap:3px}.legs i{height:12px;border-radius:2px;background:#ffffff2e}.legs .m1{background:var(--yel)}.legs .m2{background:#cfd8e6}.legs .m3{background:#d9874a}.legs .now{background:none;box-shadow:inset 0 0 0 2px #fff}
+.runbar progress{appearance:none;width:100%;height:12px;border:0;border-radius:2px;background:#ffffff2e;overflow:hidden}.runbar progress::-webkit-progress-bar{background:#ffffff2e}.runbar progress::-webkit-progress-value{background:var(--yel)}.runbar progress::-moz-progress-bar{background:var(--yel)}
+#parts .steps{grid-column:1/-1;background:var(--deep);border-radius:8px;padding:10px 14px;font-size:17px;line-height:1.35}.steps .runbar{background:none;padding:0}.steps ol{margin:6px 0;padding-inline-start:1.4em}.steps b{font-weight:400;color:var(--yel)}.steps em{font-style:normal;opacity:.8}.steps .ok{text-decoration:line-through;opacity:.7}.steps p{margin:0}
+#r-runs .runbar{margin-top:6px}

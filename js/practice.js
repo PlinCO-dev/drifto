@@ -27,11 +27,17 @@ export const leads=(d,c)=>d.cars[d.run]===c; // the first driver leads the first
 export function duelBot(T,q){const c=bot(T,q);const v=LEVEL[q];c.ai.crew={id:0,side:1,fast:.96+.04*v,hang:-.1+.13*v,gap:74+(2-v)*75,wait:130+v*50,foe:null};return c}
 // The chaser's gas looks after itself: it eases off so as never to reach the leader faster than it can slow down, and settles a
 // little behind, or closer when the two are on different halves of the road. Steering, and staying sideways, is up to the driver.
-export function chaseGas(c,o,inp){const g=o.s-c.s;if(g<-30||g>420||c.ai)return inp;const wide=lim((Math.abs(o.lat-c.lat)-66)/26,0,1),want=104-56*wide,d=g-want,v=o.sv+(d>0?Math.sqrt(2*90*d):d*2.4),over=c.sv-v;
-  return over>-14?{...inp,ease:lim((over+14)/44,0,1)}:inp}
+// back: gap to settle at in one line, px between centres; side: how much closer when on different halves; brk: how late it eases off,
+// px/s2; band: how gradually; max: the most it takes away.
+const PRACTICE={back:104,side:56,brk:90,band:14,max:1};
+export const ONLINE={back:84,side:60,brk:170,band:6,max:.9}; // against a person: later and lighter, for a closer tandem
+export function chaseGas(c,o,inp,H=PRACTICE){const g=o.s-c.s;if(g<-30||g>420||c.ai)return inp;const wide=lim((Math.abs(o.lat-c.lat)-66)/26,0,1),want=H.back-H.side*wide,d=g-want,v=o.sv+(d>0?Math.sqrt(2*H.brk*d):d*2.4),over=c.sv-v;
+  return over>-H.band?{...inp,ease:lim((over+H.band)/(30+H.band),0,1)*H.max}:inp}
+// Against a person nobody waits, so a chaser who drops back gets a tow: a little more engine and top speed, gone once they are close.
+export function tow(d,dt){for(const c of d.cars){const o=other(d,c),g=leads(d,c)||c.net?0:lim((o.s-c.s-125)/260,0,1);c.cu=(c.cu||0)+(g*(.09+.06*(c.under||0))-(c.cu||0))*Math.min(1,dt*2)}}
 // both on the line, leader in front
 export function lineUp(d,T){d.cars.forEach((c,n)=>{const first=leads(d,c),f=makeCar(c.spec,T,first?0:1,6);
-    Object.assign(c,f,{age:c.ai?20:0,wp:null,score:0,h:0,hop:0,cut:0});if(c.ai){const q=c.ai.crew;q.foe=other(d,c);q.chase=!first;c.ai.sd=0;c.ai.cl=undefined;c.ai.on=c.ai.go=null}});
+    Object.assign(c,f,{age:c.ai?20:0,wp:null,score:0,h:0,hop:0,cut:0,cu:0});if(c.ai){const q=c.ai.crew;q.foe=other(d,c);q.chase=!first;c.ai.sd=0;c.ai.cl=undefined;c.ai.on=c.ai.go=null}});
   d.sum=d.cars.map(()=>({n:0,v:0,off:0}));d.end=0}
 const lim=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const mark=u=>u&&u.n>60?Math.round(lim(u.v/u.n*100-u.off,0,100)):0;

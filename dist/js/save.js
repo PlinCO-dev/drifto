@@ -7,7 +7,7 @@ import {DIALS,has} from './dials.js';
 import {ITEMS,worn} from './wheels.js';
 import {cleanName,nameOk} from './rules.js';
 export const KEY='touge-drift-1';const BAK=KEY+'-backup';
-export const fresh=()=>({v:3,mode:'race',course:0,tier:1,rivals:3,stage:0,mvol:7,svol:8,talk:1,ghost:true,autoGas:true,tilt:false,tilts:{},full:true,tcs:1,eb:7,cars:[0,3,7,8],paints:[0,1,2,3],names:['','','',''],group:'make',best:{},pts:0,earned:0,parts:{},career:{},wins:{},livs:{},wear:{},golds:{},dials:[],dial:{},run:1,purse:0,gear:[],fit:{},fin:false,at:0});
+export const fresh=()=>({v:3,mode:'race',course:0,tier:1,rivals:3,stage:0,mvol:7,svol:8,talk:1,ghost:true,autoGas:true,tilt:false,tilts:{},full:true,tcs:1,eb:7,cars:[0,3,7,8],paints:[0,1,2,3],names:['','','',''],group:'make',best:{},pts:0,earned:0,parts:{},career:{},last:{},wins:{},livs:{},wear:{},golds:{},dials:[],dial:{},run:1,purse:0,gear:[],fit:{},fin:false,at:0});
 const int=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,Math.floor(v))):d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   for(const k of['ghost','autoGas','tilt','full','fin'])if(typeof o[k]==='boolean')s[k]=o[k];
@@ -18,7 +18,7 @@ export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   s.pts=int(o.pts,0,1e9,0);s.at=int(o.at,0,1e14,0);
   for(const c of CARS){const p=obj(obj(o.parts)[c.id]),q={};for(const k in PARTS){const n=int(p[k],0,MAX,0);if(n)q[k]=n}if(total(q)>=ALL){const n=int(p.nitro,0,MAX,0);if(n)q.nitro=n}if(Object.keys(q).length)s.parts[c.id]=q}
   {let was=s.pts;for(const p of Object.values(s.parts))for(const k in p)for(let i=0;i<p[k];i++)was+=(PARTS[k]||NITRO).cost[i];s.earned=int(o.earned,0,1e10,was)} // older saves: what is left plus what was spent
-  for(const c of COURSES){const n=int(obj(o.career)[c.id],1,3,0);if(n)s.career[c.id]=n} // best place, top three only
+  for(const c of COURSES){const n=int(obj(o.career)[c.id],1,3,0);if(n)s.career[c.id]=n;const l=int(obj(o.last)[c.id],1,3,0);if(l)s.last[c.id]=l} // best place, top three only; last: the same for the run before this one
   for(const c of CARS){const w=int(obj(o.wins)[c.id],0,(1<<COURSES.length)-1,0);if(w)s.wins[c.id]=w; // stages won in each car, one bit per stage
     const h=obj(o.livs)[c.id],q=Array.isArray(h)?forCar(c.id).filter(k=>h.includes(k)):[];if(q.length)s.livs[c.id]=q;const k=obj(o.wear)[c.id];if(k==='gold'||q.includes(k))s.wear[c.id]=k;if(obj(o.golds)[c.id]===true)s.golds[c.id]=true} // golds: cars whose golden ceremony has been shown
   if(Array.isArray(o.dials))s.dials=Object.keys(DIALS).filter(k=>DIALS[k].cost&&o.dials.includes(k));for(const c of CARS){const k=obj(o.dial)[c.id];if(typeof k==='string'&&Object.hasOwn(DIALS,k)&&has(s,k))s.dial[c.id]=k} // gauges: bought ones, and which each car has
