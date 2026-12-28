@@ -2,7 +2,14 @@
 // songs in music.js.
 import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';import {TURBO,RATE,release,valve} from './turbo.js';
 let ac,master,mus,sfx,noiseBuf,voices=[],tm=null;export const vol={music:7,sfx:8}; // 0 to 10, the sliders in the settings
-const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5,ENG=.5; // ENG: engines against the other effects in a race
+const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5;
+// ---- the balance in a race ----
+// The engine leads. Tyres sit under it and grow with the slide; the turbo is a short accent just above it. test/mix.mjs measures
+// all three as the ear weighs them. ear: each car's engine and turbo, trimmed so that no car is louder than the rest.
+const slide=c=>c.drift?Math.min(1,Math.abs(c.slip)*1.5)*Math.min(1,c.spd/200):0;
+export const MIX={engine:.5,turbo:.5,q:5,tyre:c=>slide(c)**1.15*.235,pitch:c=>1050+c.spd*1.9+slide(c)*300,
+  ear:{ae86:[1.11],rps13:[1.49,1.01],s15:[1.29,0.82],fd3s:[1.3,0.85],ap1:[1.1],jza80:[1.32,1.09],r32:[0.85,1.3],r34:[0.87,0.99],evo6:[1.68,1.19],gc8:[1.1,0.77],ant10:[1.63,0.89],bk:[0.91],fox:[1.3],z28:[1.04],c6:[1.06],viper:[1.18],s550:[0.88],hcat:[1.16]}};
+const ear=(s,k)=>MIX.ear[s.id]?.[k]??1;
 let eng,world; // world: everything out on the road, so the demo can fade it in and out
 // Browsers keep a page silent until its visitor has touched it, unless they already trust the site. So this is called at load, in
 // case it is allowed, and again on every kind of input: a finger only counts once it lifts.
@@ -12,7 +19,7 @@ let asleep=false;
 export function sleep(on){if(on===asleep)return;asleep=on;if(!ac||ac.state==='closed')return;(on?ac.suspend():ac.resume()).catch(()=>{})}
 export function unlock(){if(document.hidden)return;asleep=false;if(ac){if(ac.state!=='running'&&ac.state!=='closed')ac.resume().catch(()=>{});return}
   const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({latencyHint:'interactive'})}catch{try{ac=new AC()}catch{return}}
-  master=ac.createDynamicsCompressor();master.connect(ac.destination);mus=ac.createGain();mus.gain.value=mg();mus.connect(master);sfx=ac.createGain();sfx.gain.value=sg();sfx.connect(master);world=G(1,sfx);eng=G(ENG,world);
+  master=ac.createDynamicsCompressor();master.connect(ac.destination);mus=ac.createGain();mus.gain.value=mg();mus.connect(master);sfx=ac.createGain();sfx.gain.value=sg();sfx.connect(master);world=G(1,sfx);eng=G(MIX.engine,world);
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;startMusic();loadMotors();if(ac.state!=='running')ac.resume().catch(()=>{})}
 export function setVol(){if(!ac)return;mus.gain.setTargetAtTime(mg(show?.7:1),ac.currentTime,.05);sfx.gain.setTargetAtTime(sg(),ac.currentTime,.05)}
 const G=(v,to)=>{const g=ac.createGain();g.gain.value=v;g.connect(to);return g};
@@ -27,21 +34,21 @@ const quality=n=>ready!==true||slow>1?'':small||n>2||slow?'lite':'full';
 export const motors=()=>voices.map(v=>v.q);
 // a car that can't be simulated in time steps down a level
 function tooSlow(load){if(load<.62/Math.max(1,voices.length)||slow>1)return;slow=Math.max(slow+1,small||now.length>2?2:1);build(now)}
-function tyres(n){const sq=ac.createBufferSource();sq.buffer=noiseBuf;sq.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=5;const sg=G(0,world);sq.connect(bp);bp.connect(sg);sq.start();
-  return{set(c,on,t){const sl=c.drift?Math.min(1,Math.abs(c.slip)*1.5)*Math.min(1,c.spd/200):0;sg.gain.setTargetAtTime(on?sl*.34/Math.sqrt(n):0,t,.05);bp.frequency.setTargetAtTime(1050+c.spd*1.9+sl*300,t,.06)},stop(){try{sq.stop()}catch{}sg.disconnect()}}}
+function tyres(n){const sq=ac.createBufferSource();sq.buffer=noiseBuf;sq.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=MIX.q;const sg=G(0,world);sq.connect(bp);bp.connect(sg);sq.start();
+  return{set(c,on,t){sg.gain.setTargetAtTime(on?MIX.tyre(c)/Math.sqrt(n):0,t,.05);bp.frequency.setTargetAtTime(MIX.pitch(c),t,.06)},stop(){try{sq.stop()}catch{}sg.disconnect()}}}
 // How hard the engine turns, as a part of its redline: road speed through the gears, a slipping clutch off the line, and
 // spinning rear wheels in a slide.
 export function revs(c){const g=GEARS[c.gear]||GEARS[1],free=c.spd<30?Math.max(0,(c.rpm-.2)/.8):0;
   return Math.min(1.03,Math.max(Math.abs(c.vf)/g*.985,free,c.gas>.3&&c.gear===1&&c.spd>1?.42:0)+(c.drift&&c.gas>.5?.17*Math.min(1,Math.abs(c.slip)/.8):0))}
 // The turbo letting go, for the cars that have one (turbo.js). Three takes of each car's are made the first time it is needed.
-const puffs={};const BOV=.5; // against the engine, tyres and bumps
+const puffs={};
 const puff=(id,k)=>(puffs[id]??=[])[k]??=(()=>{const d=release(id,RATE,k),b=ac.createBuffer(1,d.length,RATE);b.copyToChannel(d,0);return b})();
 function vent(s,n,solo){const id=s.id,step=valve(id);if(!TURBO[id])return()=>{};for(let k=0;k<3;k++)setTimeout(()=>ac.state!=='closed'&&puff(id,k),k*90);let last=ac.currentTime,k=0,cur=null,open=false;
   return(c,on)=>{const t=ac.currentTime,p=step(c,t-last);last=t;if(open&&cur&&(c.gas>.6||!on)){open=false;cur.gain.setTargetAtTime(0,t,.03)} // gas back on: it snaps shut
-    if(!p||!on||c.done)return;const[hard,hold]=p,at=t+.015,b=ac.createBufferSource(),g=G(BOV*(solo?1.5:1)*hard*hard/Math.sqrt(n),solo?sfx:world);if(cur)cur.gain.setTargetAtTime(0,t,.02);cur=g;open=hold>8;b.buffer=puff(id,k++%3);b.playbackRate.value=.95+.05*hard;b.connect(g);b.onended=()=>{g.disconnect();if(cur===g)cur=null};
+    if(!p||!on||c.done)return;const[hard,hold]=p,at=t+.015,b=ac.createBufferSource(),g=G(MIX.turbo*ear(s,1)*(solo?1.5:1)*hard*hard/Math.sqrt(n),solo?sfx:world);if(cur)cur.gain.setTargetAtTime(0,t,.02);cur=g;open=hold>8;b.buffer=puff(id,k++%3);b.playbackRate.value=.95+.05*hard;b.connect(g);b.onended=()=>{g.disconnect();if(cur===g)cur=null};
     b.start(at);if(hold<b.buffer.duration){g.gain.setValueAtTime(g.gain.value,at+hold);g.gain.setTargetAtTime(0,at+hold,.03);b.stop(at+hold+.25)}vents++}}
 export let vents=0; // how many so far, for the tests
-function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n),bov=vent(s,n,solo);w.connect(out);
+function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*ear(s,0)*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n),bov=vent(s,n,solo);w.connect(out);
   w.port.onmessage=solo?null:e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;build(now)};let gear=1,t0=-9,up=0;const base=out.gain.value;
   return{q,level(k){out.gain.setTargetAtTime(base*k,ac.currentTime,.4)},set(c,on){const t=ac.currentTime;if(c.gear!==gear){up=c.gear>gear;gear=c.gear;t0=t;w.port.postMessage('shift')}
     const d=t-t0,gas=d<.13?(up?0:.7):c.done?0:c.gas; // lift for an upshift, blip for a downshift
