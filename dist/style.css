@@ -152,3 +152,4 @@ input{font:inherit;color:var(--ink);background:var(--white);border:0;border-radi
 .shop>.slot{position:sticky;top:8px;align-self:start;z-index:2}
 @media(max-width:640px){.shop:not(:has(.gear))>.slot{position:static}.shop:has(.gear)>.slot{padding:6px;gap:2px}.shop:has(.gear)>.slot :is(#h-name,#h-mk){display:none}.shop:has(.gear) #sh-car{width:120px;height:auto}.part.gear{scroll-margin-top:170px}}
 #parts .shutn#w-note{grid-column:1/-1;background:var(--deep);border-radius:8px;padding:10px 14px;margin:6px 0 0;font-size:16px;line-height:1.4}
+#w-note summary,.cred summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:18px}:is(#w-note,.cred) summary::before{content:"+";width:14px}:is(#w-note,.cred)[open] summary::before{content:"-"}#parts #w-note{padding:0 14px}#w-note p{margin:0 0 12px}
