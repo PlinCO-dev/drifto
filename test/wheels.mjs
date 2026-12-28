@@ -1,5 +1,5 @@
 // The wheel and tyre shop: a save cannot fit what it has not bought, old saves still load, other players' choices are checked.
-import {levelFor,levelsOpen,byLevel,LEVEL_AT,WHEELS,SMOKES,ITEMS,item,worn,wear,mine,smokeAt,harder} from '../js/wheels.js';import {fresh,clean} from '../js/save.js';import {CARS,COURSES} from '../js/data.js';import {SHAPES} from '../js/shapes.js';import {Lobby,freshRoom} from '../worker/room.js';
+import {readFileSync} from 'node:fs';import {NOTICE,levelFor,levelsOpen,byLevel,LEVEL_AT,WHEELS,SMOKES,ITEMS,item,worn,wear,mine,smokeAt,harder} from '../js/wheels.js';import {fresh,clean} from '../js/save.js';import {CARS,COURSES} from '../js/data.js';import {SHAPES} from '../js/shapes.js';import {Lobby,freshRoom} from '../worker/room.js';
 let bad=0;const ck=(v,...a)=>{if(!v){bad++;console.log('FAIL',...a)}};
 for(const c of CARS)ck(SHAPES[c.id].rim?.length===2&&SHAPES[c.id].rim.every(v=>v>700&&v<1100),c.id,'wheel positions');
 const looks=new Set;for(const[k,w]of Object.entries(WHEELS)){let s='';for(let a=-3.1;a<3.1;a+=.05)for(let r=0;r<=1;r+=.05){const c=w.f(a,r);ck(c.length===3&&c.every(v=>v>=0&&v<=255),k,'colour',a,r,c);s+=c[0]>>5}looks.add(s)}ck(looks.size===Object.keys(WHEELS).length,'all different');
@@ -10,4 +10,5 @@ const old=clean({v:3,pts:5,career:{fuji:1}});ck(old.run===1&&!old.gear.length&&o
 ck(COURSES.every((_,k)=>harder(k,1)===k&&harder(k,2)>=k&&harder(k,2)<=13)&&harder(0,2)===4&&harder(13,2)===13,'second run');
 const out=[],L=new Lobby(freshRoom('ABCD',0),{now:()=>0,keep(){},send:(w,d)=>out.push(d),close(){}}),w={};L.join(w,'abcdefghijkl');for(const[f,x]of[['watanabe.pink.1','watanabe.pink.1'],['<b>.x.1',''],[7,'']]){L.text(w,JSON.stringify({t:'me',name:'A',car:0,paint:0,liv:'',fit:f,parts:{},ready:false}));ck(JSON.parse(out.filter(d=>typeof d==='string'&&d.includes('"room"')).at(-1)).players[0].fit===x,'room passes on',f)}
 ck([1,2,3].every(n=>byLevel(n).length>=15)&&byLevel(1).length+byLevel(2).length+byLevel(3).length===53,'three levels',[1,2,3].map(n=>byLevel(n).length));ck(levelsOpen(fresh())===1&&levelsOpen(clean({v:3,run:2,earned:9e6}))===1&&levelsOpen({purse:LEVEL_AT[1]})===2&&levelsOpen({purse:LEVEL_AT[2]})===3,'only the first at the start');ck(clean({v:3,run:2,purse:160000}).purse===160000&&clean({v:3,purse:160000}).purse===0,'purse kept');
+ck(readFileSync(new URL('../index.html',import.meta.url),'utf8').includes(NOTICE),'the same notice on the Controls screen');
 console.log(bad?'':`ok wheels (${ITEMS.length} items)`);process.exit(bad?1:0);

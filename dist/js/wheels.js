@@ -80,6 +80,8 @@ export const LEVEL_AT=[0,1500000,3500000];
 export const levelFor=id=>WHEELS[id].cost<=20000?1:WHEELS[id].cost<=28000?2:3;
 export const levelsOpen=save=>LEVEL_AT.filter(v=>(save.purse||0)>=v).length;
 export const byLevel=n=>Object.keys(WHEELS).filter(k=>levelFor(k)===n).sort((a,b)=>WHEELS[a].cost-WHEELS[b].cost);
+// Shown in the shop above the wheels and on the Controls screen.
+export const NOTICE='Wheel names and brands are trademarks of their respective owners and are used here only to identify the designs that inspired these drawings. Touge Drift is an independent fan-made game. It is not affiliated with, sponsored by or endorsed by any wheel maker. Wheels are sold for drift points only, never real money.';
 export const BIG={name:'Big smoke',info:'Soft tyres that burn up in huge rolling clouds, like the Ebisu regulars. Looks only: grip stays the same.',cost:60000};
 const C=(name,info,cost,...pal)=>({name,info,cost,pal});
 export const SMOKES={
