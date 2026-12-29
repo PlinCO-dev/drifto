@@ -118,7 +118,7 @@ const levelDot=$('#level i');let last=0,acc=0,recT=0,nosN=-1;
 let still=0;setInterval(()=>{if(++still>4)snd.sleep(true)},500);
 for(const n of['pagehide','freeze'])addEventListener(n,()=>snd.sleep(true),true);addEventListener('pageshow',()=>{if(!document.hidden)snd.sleep(false)});
 function frame(now){requestAnimationFrame(frame);still=0;if(!document.hidden)snd.sleep(false);const dt=Math.min(.05,(now-last)/1000||0);last=now;pollPads();keepAwake(now,note);
-  if(R&&!paused&&!loading){for(const p of R.humans)if(!R.attract){p.inp=R.online&&screen!=='race'?{steer:0,gas:0,brake:1,hb:false}:read(p.dev,solo());if(p.inp.lost&&!p.lost&&!R.over)pause(true);p.lost=p.inp.lost}
+  if(R&&!paused&&!loading){if(R.humans.length===1&&!R.attract)whoDrives(R.humans[0]);for(const p of R.humans)if(!R.attract){p.inp=R.online&&screen!=='race'?{steer:0,gas:0,brake:1,hb:false}:read(p.dev,solo());if(p.inp.lost&&!p.lost&&!R.over)pause(true);p.lost=p.inp.lost}
     if(R.online&&!R.over){const T1=(net.now()-R.online.at)/1000;if(T1-R.t>.6)R.t=T1-DT;acc=T1-R.t;for(let i=0;acc>=DT&&i<30;i++){simStep(DT);acc-=DT}acc=Math.max(0,Math.min(DT,acc)); // the room's clock drives the race
       const c=R.humans[0].car;if(R.t>0&&R.t-(R.sent||0)>=1/RATE-.004){R.sent=R.t;net.sendCar(c,R.t)}}
     else{acc+=dt;while(acc>=DT){simStep(DT);acc-=DT}}
@@ -143,11 +143,14 @@ function finish(){if(R.mode==='practice')return;R.over=true;bank();snd.engines([
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 function show(s){screen=s;if(s==='title')snd.mood(0);if(!['garage','shop','cars','online'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='loading'||s==='online'&&!!net.room()||s==='trophy'||s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,practice:rPractice,trophy:rTrophy,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,online:rOnline,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
-function focusFirst(){const e=$('.screen:not([hidden]) [data-first]')||items()[0];e?.focus({preventScroll:true,focusVisible:true})}
+const firstItem=()=>{const L=items();return L.find(e=>e.matches('[data-first]'))||L[0]}; // only what can be seen: a hidden part of the screen may have its own
+function focusFirst(){const e=firstItem();e?.focus({preventScroll:true,focusVisible:true})}
 function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))return focusFirst();if(a.type==='range'&&(dir==='left'||dir==='right')){a.value=+a.value+(dir==='left'?-1:1);a.oninput();return}const r=a.getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;let b=null,bs=1e9;
-  for(const e of L){if(e===a)continue;const q=e.getBoundingClientRect(),dx=q.left+q.width/2-X,dy=q.top+q.height/2-Y,[p,o]=dir==='left'?[-dx,dy]:dir==='right'?[dx,dy]:dir==='up'?[-dy,dx]:[dy,dx];if(p<6||(dir==='left'||dir==='right')&&(q.bottom<=r.top||q.top>=r.bottom))continue;const s=p+Math.abs(o)*(dir==='up'||dir==='down'?.7:3);if(s<bs){bs=s;b=e}}
-  if(!b&&a.type==='range'&&dir==='up')b=$('.screen:not([hidden]) [data-first]'); // left and right move the slider, so give it a way out
+  for(const wide of screen==='online'?[0,1]:[0]){if(b)break; // in a room, left and right also cross to the panel next door
+  for(const e of L){if(e===a)continue;const q=e.getBoundingClientRect(),dx=q.left+q.width/2-X,dy=q.top+q.height/2-Y,[p,o]=dir==='left'?[-dx,dy]:dir==='right'?[dx,dy]:dir==='up'?[-dy,dx]:[dy,dx];if(p<6||(dir==='left'||dir==='right')&&!wide&&(q.bottom<=r.top||q.top>=r.bottom))continue;const s=p+Math.abs(o)*(dir==='up'||dir==='down'?.7:3);if(s<bs){bs=s;b=e}}}
+  if(!b&&a.type==='range'&&dir==='up')b=firstItem(); // left and right move the slider, so give it a way out
   if(b){b.focus({focusVisible:true});b.scrollIntoView({block:'nearest',inline:'nearest'});snd.ui('mv')}}
+let leaveAt=-1e4; // B is the handbrake too: one press must not cost somebody their room
 setNav((dev,a,rep)=>{snd.unlock();if(loading||stir()&&!(a==='ok'&&document.activeElement.id==='t-set'))return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
   if(screen==='results'&&(rep||performance.now()-shownAt<900))return; // thumbs are still on the stick and gas
   if(screen==='race'){if((a==='start'||(a==='back'&&dev==='k1'))&&!rep)pause(true);return}
@@ -156,7 +159,7 @@ setNav((dev,a,rep)=>{snd.unlock();if(loading||stir()&&!(a==='ok'&&document.activ
   if(a==='tune'||a==='cars')return;
   if(dev[0]==='g'&&document.activeElement.matches('input:not([type=range])')&&a!=='start'&&a!=='back'){if(!rep||a!=='ok')padType(document.activeElement,a);return}
   if(a==='ok'||a==='start'){if(!rep){const e=document.activeElement;if(items().includes(e)){snd.ui('ok');e.click()}else focusFirst()}}
-  else if(a==='back'){const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='title'){if(!$('#t-tog').hidden){snd.ui('back');setOpen(false);$('#t-set').focus({focusVisible:true})}}else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
+  else if(a==='back'){if(screen==='online'&&net.room()&&dev[0]==='g'&&performance.now()-leaveAt>3000){leaveAt=performance.now();return note('Press again to leave the room')}const bk=$('.screen:not([hidden]) [data-back]');if(bk)bk.click();else if(screen==='title'){if(!$('#t-tog').hidden){snd.ui('back');setOpen(false);$('#t-set').focus({focusVisible:true})}}else if(screen==='setup'){snd.ui('back');show('title')}else if(screen==='results')$('#r-menu').click()}else move(a)});
 for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>snd.audible()||snd.unlock(),{capture:true,passive:true});
 addEventListener('pointerdown',e=>{snd.unlock();lastDev=e.pointerType==='touch'?'t':'k1'},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)snd.sleep(true);else snd.unlock();if(document.hidden&&screen==='race'&&!R?.online)pause(true)});
@@ -470,6 +473,12 @@ function rPause(){const o=!!R?.online;$('#pause h2').textContent=o?'Race menu':'
 function pReady(){const b=$('#p-ready'),on=drill==='room'&&!!lobby;b.hidden=!on;if(!on)return;rOnline();const g=$('#o-go');b.textContent=g.textContent;b.toggleAttribute('aria-disabled',g.hasAttribute('aria-disabled'))}
 $('#p-ready').onclick=()=>{$('#o-go').click();pReady()};
 function roomSign(){if(R)R.room=R.mode==='practice'&&drill==='room'&&lobby?(L=>{const n=L.players.length,r=L.players.filter(p=>p.ready||p.seat===L.host).length;return L.phase!=='lobby'?'RACE ON':n<2?'ROOM '+net.room():`${r}/${n} READY`})(lobby):''}
+// One player at the wheel: whatever they pick up drives, also in the middle of a race. A device takes over when it is first
+// used, so a stick that drifts or a pad left on the sofa cannot.
+const used=new Set();
+function whoDrives(p){for(const d of['k1',...(isMobile?[]:['k2']),...pads().map(q=>'g'+q.index)]){const i=read(d,false),on=Math.abs(i.steer)>.35||i.gas>.3||i.brake>.3||i.hb||i.nos;if(!on)used.delete(d);else if(!used.has(d)){used.add(d);if(p.dev!==d&&!(p.dev[0]==='k'&&d[0]==='k'))drives(p,d)}}}
+function drives(p,d){p.dev=d;p.lost=false;const t=d==='t'&&screen==='race';$('#touch').hidden=!t;if(t)$('#tnos').hidden=!nosMax(p.car.spec);else resetTouch()}
+addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&isTouch&&screen==='race'&&R&&!R.attract&&R.humans.length===1&&R.humans[0].dev!=='t')drives(R.humans[0],'t')},true);
 const hand=()=>isMobile&&lastDev[0]!=='g'?'t':lastDev; // phones always get the touch controls
 function practise(){const dev=hand();drill='room';stage=null;start([{dev,slot:0,car:mySeat.car,paint:mySeat.paint}]).then(()=>{if(dev==='t'&&screen==='race')tiltFor()})}
 // ---- online rooms ----
@@ -512,7 +521,7 @@ function rOnline(){const code=net.room(),L=lobby;$('#o-in').hidden=!!code;$('#o-
     $('#o-go').onclick=()=>{if(!host){imReady=!imReady;snd.ui(imReady?'ok':'back');rOnline();return}if(busy||!nr){snd.ui('back');note(busy?'Wait for the race to end':others.length?'Nobody else is ready yet':'Share the link or the code first');return}net.send({t:'go'})};
     if(host){if(!vs){const step=d=>{const i=(L.course+d+COURSES.length)%COURSES.length;save.course=i;persist();snd.ui('mv');setRoom({course:i})};$('#o-cp').onclick=()=>step(-1);$('#o-cn').onclick=()=>step(1)}$('#o-mode').onclick=()=>setRoom({mode:{race:'drift',drift:'duel',duel:'race'}[L.mode]});$('#o-tuned').onclick=()=>setRoom({tuned:!L.tuned})}}
   $('#o-prev').onclick=()=>pickCar(mySeat,-1);$('#o-next').onclick=()=>pickCar(mySeat,1);PAINTS.forEach((_,j)=>$('#o-p'+j).onclick=()=>pickPaint(mySeat,j));const away=f=>()=>{imReady=false;tellMe();f(mySeat,'online')};$('#o-all').onclick=away(openCars);$('#o-tune').onclick=away(openShop);
-  rChat();if(at&&/^o-/.test(at)&&document.activeElement?.id!==at)($('#'+at)||$('#o-go'))?.focus({preventScroll:true})}
+  rChat();if(at&&/^o-/.test(at)&&document.activeElement?.id!==at)($('#'+at)||$('#o-go'))?.focus({preventScroll:true});if(L&&screen==='online'&&lastDev!=='t'&&!items().includes(document.activeElement))focusFirst()}
 // the race itself
 const live=()=>R?.online&&!R.over?R:null;
 const tellDone=c=>net.send({t:'done',secs:c.done,score:Math.round(c.score)});
@@ -534,7 +543,7 @@ net.on({
       if(coming){if(m.phase==='lobby'&&m.n>=coming.n){calledOff();show('online')}}
       else if(r&&(m.phase==='lobby'||m.n>r.online.n)){r.online.over=true;if(r.duel)duelEnd()}else if(!r&&m.in&&m.phase!=='lobby')net.send({t:'out'}); // reloaded in the middle of a race
       if(drill==='room'){const h=m.players.filter(p=>p.seat!==m.host),all=m.you===m.host&&h.length&&h.every(p=>p.ready);if(all&&!allSet&&screen==='race')note('Everybody is ready. Pause to start the race');allSet=all;roomSign();if(screen==='pause')pReady()}
-      if(screen==='online')rOnline();else if(screen!=='loading')tellMe()}
+      if(screen==='online'){rOnline();if(!was&&lastDev!=='t')focusFirst()}else if(screen!=='loading')tellMe()}
     else if(m.t==='say')heardSay(m);
     else if(m.t==='load')startOnline(m);
     else if(m.t==='start'){if(coming?.n===m.n){coming.at=m.at;go()}}
