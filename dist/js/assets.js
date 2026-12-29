@@ -1,7 +1,7 @@
 import {ATLAS} from './atlas.js';
 import {CARS} from './data.js';
 import {tint} from './tint.js';import {WHEELS} from './wheels.js';
-import {LIVERIES,TEAMS} from './liveries.js';import {SHAPES} from './shapes.js';import {DIM,U,WIDE,spriteScale,KITTED,kit} from './dims.js';
+import {LIVERIES,TEAMS} from './liveries.js';import {SHAPES,TALL} from './shapes.js';import {DIM,U,WIDE,spriteScale,KITTED,kit} from './dims.js';
 import {mk} from './canvas.js';import {loadSprite} from './sprite.js';import {GLYPHS} from './glyphs.js';
 const K=.62;export const A={cars:{}};export const CELL=132,GRID=12,FR=96,AX=56,AY=67;
 export async function loadAssets(prog){let n=0;const tot=CARS.length+3,tick=v=>{prog?.(++n/tot);return v};
@@ -15,7 +15,7 @@ const cache=new Map(),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const lum=c=>c[0]*.3+c[1]*.59+c[2]*.11,ramps=new Map(),ramp=h=>{let r=ramps.get(h);if(!r)ramps.set(h,r=tint(rgb(h)));return r};
 // polished gold: far more contrast than paint, bronze to nearly white
 const GOLD=(()=>{const S=[[0,[58,30,8]],[34,[104,56,12]],[62,[158,92,16]],[92,[208,136,22]],[122,[242,184,40]],[166,[255,226,110]],[200,[255,246,190]],[222,[255,255,240]],[256,[255,255,248]]];return Array.from({length:256},(_,v)=>{let i=0;while(v>=S[i+1][0])i++;const[a,p]=S[i],[b,q]=S[i+1],t=(v-a)/(b-a);return p.map((c,n)=>Math.round(c+(q[n]-c)*t))})})();
-const shapes={},shape=id=>shapes[id]??=(()=>{const s=SHAPES[id];return{...s,h:Uint8Array.from(atob(s.s),c=>c.charCodeAt(0)),len:DIM[id].len,hw:DIM[id].wid/2,hgt:DIM[id].hgt}})();
+const shapes={},shape=id=>shapes[id]??=(()=>{const s=SHAPES[id];const h=Uint8Array.from(atob(s.s),c=>c.charCodeAt(0));return{...s,h,top:Math.max(...h)/TALL,len:DIM[id].len,hw:DIM[id].wid/2,hgt:DIM[id].hgt}})();
 // kind of sprite: heading steps, grid, cell size, anchor, tilt of the view, scale
 const RACE={n:FR,g:GRID,w:CELL,h:CELL,ax:AX,ay:AY,t:K,z:1},SHOW={n:32,g:8,w:204,h:216,ax:88,ay:120,t:.86,z:2.5/1.6},PODIUM={n:64,g:8,w:200,h:112,ax:100,ay:78,t:.95,q:.31,wide:1.06,z:2,step:.1}; // q: how flat the ground looks, 1 from above
 function dye(id,src,look,V,only=-1){const[hex,liv,wh]=look.split('|'),rim=WHEELS[wh]&&shape(id),rs=rim&&spriteScale(id)*V.z,L=LIVERIES[liv]||TEAMS[liv],paint=rgb(hex),w=only<0?src.w:V.w,h=only<0?src.h:V.h,im=new ImageData(w,h),d=new Uint32Array(im.data.buffer),p=ramp(hex),under=L?.base?rgb(L.c[0]):paint,under2=tint(under[0]+under[1]+under[2]<220?[214,170,60]:[42,44,54]);
@@ -27,11 +27,11 @@ function dye(id,src,look,V,only=-1){const[hex,liv,wh]=look.split('|'),rim=WHEELS
   for(let f=only<0?0:only;f<(only<0?V.n:only+1);f++){const fx=(f%V.g)*V.w,fy=(f/V.g|0)*V.h,ox=only<0?fx:0,oy=only<0?fy:0,ang=f/V.n*Math.PI*2,ca=Math.cos(ang),sa=Math.sin(ang);
     for(let y=0;y<V.h;y++)for(let x=0;x<V.w;x++){const ix=src.ix[(fy+y)*src.w+fx+x];let c=pal[ix];const b=step[ix]||bare?.[ix];
       if(L&&b&&(b>0||!L.metal||id!=='ae86')){ // walk down the line of sight to the body, as the art was drawn
-        const X=(x+.5-V.ax)/sc,Y=(y+.5-V.ay)/sc;let hit=0,px=0,py=0,z=0,dz=stride,fine=stride<.5;
-        for(z=s.hgt*U+1;z>0;z-=dz){const wy=(Y+V.t*z)/q;px=ca*X+sa*wy;py=(-sa*X+ca*wy)/wd;const i=Math.floor((px+s.w/2)*s.r),j=Math.floor((py+s.d/2)*s.r);if(i<0||j<0||i>=s.nx||j>=s.ny)continue;const H=s.h[j*s.nx+i]/20;if(z<=H){if(!fine){fine=1;z+=.5;dz=.1;continue} // strode in: step back and look closely
-          pt.side=H-z>.55;hit=1;break}}
+        const X=(x+.5-V.ax)/sc,Y=(y+.5-V.ay)/sc;let hit=0,drop=0,px=0,py=0,z=0,dz=stride,fine=stride<.5;
+        for(z=s.top+1;z>0;z-=dz){const wy=(Y+V.t*z)/q;px=ca*X+sa*wy;py=(-sa*X+ca*wy)/wd;const i=Math.floor((px+s.w/2)*s.r),j=Math.floor((py+s.d/2)*s.r);if(i<0||j<0||i>=s.nx||j>=s.ny)continue;const H=s.h[j*s.nx+i]/TALL;if(z<=H){if(!fine){fine=1;z+=.5;dz=.1;continue} // strode in: step back and look closely
+          pt.side=H-z>.55;drop=(H-z)/U;hit=1;break}}
         if(!hit){z=5;const wy=(Y+V.t*z)/q;px=ca*X+sa*wy;py=(-sa*X+ca*wy)/wd;pt.side=true}
-        pt.X=s.len/2-px/U;pt.Y=py/U;pt.Z=z/U;pt.x=pt.X/s.len;pt.y=pt.Y/s.hw;pt.a=Math.abs(pt.y);pt.z=pt.Z/s.hgt;if(pt.side&&(pt.x<.06||pt.x>.94))pt.side=false,pt.top=false;else pt.top=!pt.side;if(pt.a>.93)pt.side=true;
+        pt.X=s.len/2-px/U;pt.Y=py/U;pt.Z=z/U;pt.x=pt.X/s.len;pt.y=pt.Y/s.hw;pt.a=Math.abs(pt.y);pt.z=pt.Z/s.hgt;if(pt.side&&(pt.x<.06||pt.x>.94))pt.side=false,pt.top=false,pt.X+=pt.x<.5?-drop:drop; /* over the edge and down the bumper */ else pt.top=!pt.side;if(pt.a>.93)pt.side=true;
         pt.hood=pt.top&&pt.X<s.hood;pt.roof=pt.top&&pt.z>.88&&!pt.hood;pt.deck=pt.top&&pt.x>.86;
         const k=!step[ix]&&(pt.a>.5||pt.x<.07||pt.side)?0:L.f(pt)|0;if(k){let v=Math.abs(b);if(L.metal){const e=(X*.8+Y*1.3+f*(V.n===96?1.7:5.1))/23;const t=e-Math.floor(e);if(v>50)v=Math.min(255,v+(t<.1?96:t<.2?44:t>.6&&t<.78?-26:0))}c=R[Math.min(R.length,k)-1][v]}}
       d[(oy+y)*w+ox+x]=c}
