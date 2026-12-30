@@ -3,7 +3,7 @@
     python3 tools/cars3d/build.py            every car
     python3 tools/cars3d/build.py s15 r34    just these
 
-Needs Python 3.13 with: pip install bpy numpy scipy opencv-python-headless scikit-image numba
+Needs Python 3.13 with: pip install bpy numpy scipy opencv-python-headless scikit-image PyMaxflow
 Writes models/<id>.glb. See tools/cars3d/README.md for how it works and how to add a car.
 """
 import json
@@ -12,17 +12,21 @@ import sys
 import cv2
 import numpy as np
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from specs import CARS
 from sheet import Sheet, UP
 from shape import Body, H
 import parts
+import seams
 import view
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 OUT = os.path.join(ROOT, 'models')
 TRIS = 9000  # triangles in the body shell
 AT = 2048  # texture size
+LIMIT = 50  # the build fails when more of the joins show, in % (black on white scores high even when it looks right) ...
+GAIN = .7  # ... or when ties and cut bring it down to no less than this share of a plain split
 SW = 48  # colour swatches along the bottom of the texture
 
 COL = dict(black='#22242a', carbon='#3a3c42', tyre='#24262b', tread='#1b1c20', rimdark='#3f3b38', barrel='#1c1d21', disc='#3c3f45', hub='#2b2c31',
@@ -37,7 +41,10 @@ def sample(im, V, px, py):
     """Colour of an enlarged view at sheet pixel positions."""
     a = ((px - V['x'] + 0) * UP - .5).astype('float32')
     b = ((py - V['y'] + 0) * UP - .5).astype('float32')
-    return cv2.remap(im, a, b, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(float)
+    n, m = a.size, 4096  # OpenCV takes no side longer than 32767
+    a, b = (np.pad(q.ravel(), (0, -n % m), mode='edge').reshape(-1, m) for q in (a, b))
+    parts = [cv2.remap(im, a[i:i + 4096], b[i:i + 4096], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for i in range(0, len(a), 4096)]
+    return np.concatenate(parts).reshape(-1, 3)[:n].reshape(*px.shape, 3).astype(float)
 
 
 def ramp(v, a, b):
@@ -50,15 +57,36 @@ class Painter:
     def __init__(self, sh, body, cams):
         self.sh, self.b, self.cams = sh, body, cams
         self.im = sh.cleaned()
+        self.calm = {n: cv2.GaussianBlur(v, (0, 0), 10) for n, v in self.im.items()}
         s = sh.s
         a = sh.X(s['lamps'][1])
+        if s['wing']['kind'] == 'lip':  # a lip spoiler hides the boot only from its own front edge on
+            a = max(a, sh.X(s['wingx'][0]))
         self.hidden = (a - 40, a + 60)
         self.lamp = float(sh.tX(s['lamps'][0]))
         self.bonnet = float(sh.tX(s['bonnet']))
 
-    def __call__(self, P, N):
+    def project(self, n, P):
+        """Sheet pixel of every point (m, 3) on drawing n, before the ties."""
+        sh = self.sh
+        if n == 'side':
+            return np.stack([sh.sx(P[:, 0]), sh.sy(P[:, 2])], 1)
+        if n == 'top':
+            return np.stack([sh.tx(P[:, 1]), sh.ty(P[:, 0])], 1)
+        return np.stack(view.project(self.cams[n], P, n, sh.L), 1)
+
+    def colours(self, P, im=None):
+        """What each of the four drawings shows at points P (m, 3): (m, 4, 3)."""
+        got = []
+        for n in seams.VIEWS:
+            p = self.project(n, P) + self.ties(n, P)
+            got.append(sample((im or self.im)[n], self.sh.v[n], p[:, 0], p[:, 1]))
+        return np.stack(got, 1)
+
+    def suits(self, P, N):
+        """How well each drawing suits a spot, by which way the surface faces and what a drawing cannot see."""
         sh, s = self.sh, self.sh.s
-        X, Y, Z = P[..., 0], P[..., 1], P[..., 2]
+        X, Y, Z = P.T
         c0, c3 = self.b.cabX[0], self.b.cabX[3]
         # what a wing hides from above is taken from the rear view, and the sloping nose from the front one
         under = ramp(X, *self.hidden)
@@ -66,19 +94,61 @@ class Painter:
         nose = np.maximum(ramp(X, lamp + 160, lamp), under)
         front = ramp(X, *((c0, c0 * .97) if self.bonnet > c0 * .7 else (c0 * .80, c0 * .45)))
         rear = np.maximum(ramp(X, sh.L - (sh.L - c3) * .95, sh.L - (sh.L - c3) * .45), under)
-        w = np.stack([abs(N[..., 1]) ** 5,
-                      np.maximum(N[..., 2], 0) ** 5 * (1 - .8 * nose),
-                      1.25 * np.maximum(-N[..., 0] + .8 * N[..., 2] * nose, 0) ** 4 * front,
-                      1.25 * np.maximum(N[..., 0] + .45 * N[..., 2] * nose, 0) ** 4 * rear], -1) + 1e-9
-        w = w ** 2
-        w /= w.sum(-1, keepdims=True)
-        got = []
-        got.append(sample(self.im['side'], sh.v['side'], sh.sx(X), sh.sy(Z)))
-        got.append(sample(self.im['top'], sh.v['top'], sh.tx(Y), sh.ty(X)))
-        for n in ('front', 'rear'):
-            u, v = view.project(self.cams[n], P.reshape(-1, 3), n, sh.L)
-            got.append(sample(self.im[n], sh.v[n], u.reshape(X.shape), v.reshape(X.shape)))
-        c = sum(w[..., i:i + 1] * g for i, g in enumerate(got))
+        w = np.stack([abs(N[:, 1]) ** 5,
+                      np.maximum(N[:, 2], 0) ** 5 * (1 - .97 * nose),
+                      1.25 * np.maximum(-N[:, 0] + .8 * N[:, 2] * nose, 0) ** 4 * front,
+                      1.25 * np.maximum(N[:, 0] + .45 * N[:, 2] * nose, 0) ** 4 * rear], -1) + 1e-9
+        return w / w.sum(-1, keepdims=True)
+
+    def locate(self, V):
+        """Finder for the spot on the left flank that a sheet pixel shows."""
+        N = self.b.normals(V, True)
+        left = V[:, 1] < 0
+        face = {'side': -N[:, 1], 'top': N[:, 2], 'front': -N[:, 0], 'rear': N[:, 0]}
+        px = {n: self.project(n, V) for n in seams.VIEWS}
+
+        def find(n, x, y):
+            d = np.hypot(px[n][:, 0] - x, px[n][:, 1] - y) + 1e3 * (~left | (face[n] < .02))
+            # several layers of the body can lie behind one pixel: the drawing shows the nearest
+            c = np.where(d < d.min() + 2.5)[0]
+            see = {'side': -V[c, 1], 'top': V[c, 2], 'front': -V[c, 0], 'rear': V[c, 0]}[n]
+            c = c[np.linalg.norm(V[c] - V[c[see.argmax()]], axis=1) < 70]
+            i = c[np.argsort(d[c])[:6]]
+            w = 1 / (d[i] + .3)
+            return (V[i] * w[:, None]).sum(0) / w.sum()
+        return find
+
+    def plan(self, V, F):
+        """Decides which drawing paints which part of the body. Returns the seam score."""
+        self.ties = seams.Ties(self.sh.s['ties'], self.locate(V), self.project)
+        E = seams.edges(F)
+        twin = cKDTree(V).query(V * [1, -1, 1])[1]
+        col = self.colours(V)
+        N = self.b.normals(V, True)
+        lab = seams.cut(V, E, self.suits(V, N), col, twin)
+        # shade is compared on calm colours, so that a single ink line does not tint the paint around it
+        shade = seams.level(V, E, lab, self.colours(V, self.calm))
+        self.field = seams.Field(V, lab, shade, self.b.o, H, self.b.F.shape)
+        self.lab = lab
+        # joins inside the wheel wells and under the car do not count
+        W = np.interp(V[:, 0], self.b.wX, self.b.w)
+        well = np.any([(np.hypot(V[:, 0] - h, V[:, 2] - self.b.hz) < self.b.ra + 25) & (abs(V[:, 1]) < W - 20) for h in self.b.hubs], 0)
+        seen = ~well & (V[:, 2] > 230)
+        # the same number for a plain "whichever drawing faces it" split, to show what the ties and the cut are worth
+        want = self.suits(V, N)
+        plain, none = want.argmax(1), np.zeros_like(shade)
+        bent, self.ties = self.ties, seams.Ties([], None, None)
+        was, _ = seams.score(V, E, plain, self.colours(V), none, seen)
+        self.ties = bent
+        now, spots = seams.score(V, E, lab, col, shade, seen)
+        return dict(visible=now, plain=was, spots=spots, wrong=self.ties.wrong)
+
+    def __call__(self, P):
+        q = P.reshape(-1, 3)
+        w, shade = self.field(q)
+        c = ((self.colours(q) + shade) * w[..., None]).sum(1)
+        c = np.clip(c, 0, 255).reshape(P.shape)
+        X, Y, Z = P[..., 0], P[..., 1], P[..., 2]
         # wheel wells
         for hx in self.b.hubs:
             r = np.hypot(X - hx, Z - self.b.hz)
@@ -110,8 +180,7 @@ def atlas(sh, body, paint):
         g = nd.map_coordinates(d, [(A - body.o[a]) / H, (B - body.o[b]) / H], order=1, mode='nearest')
         P = np.empty((nv, nu, 3))
         P[..., a], P[..., b], P[..., ax] = A, B, g
-        N = body.normals(P.reshape(-1, 3), True).reshape(P.shape)
-        c = paint(P, N)
+        c = paint(P)
         tex[y0:y0 + nv, x0:x0 + nu] = c
         where[n] = (x0, y0, q, a, b)
     return tex, where, org
@@ -136,6 +205,7 @@ def build(cid):
     sh = Sheet(cid, s)
     body = Body(sh)
     V, F = body.solid()
+    V0, F0 = V, F
     # thin the shell out in Blender
     bpy.ops.wm.read_factory_settings(use_empty=True)
     me = bpy.data.meshes.new('shell')
@@ -180,6 +250,7 @@ def build(cid):
         cams[n], off[n] = view.fit(sh, body, n)
 
     paint = Painter(sh, body, cams)
+    seam = paint.plan(V0, F0)
     tex, where, org = atlas(sh, body, paint)
     px, py = s['paint']
     S = sh.v['side']
@@ -290,7 +361,7 @@ def build(cid):
     out = os.path.join(OUT, cid + '.glb')
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_image_format='JPEG', export_image_quality=90, export_yup=True, export_apply=False, export_animations=False)
     tris = len(F) + len(kit.f) + len(wing.f) + 4 * len(wheel.f)
-    info = dict(id=cid, name=s['name'], tris=tris, kb=round(os.path.getsize(out) / 1024), size=[round(v / 1000, 2) for v in (sh.L, 2 * body.w.max(), body.zroof)],
+    info = dict(id=cid, name=s['name'], tris=tris, seam=seam, kb=round(os.path.getsize(out) / 1024), size=[round(v / 1000, 2) for v in (sh.L, 2 * body.w.max(), body.zroof)],
                 wheels={n: [round(float(a), 3) for a in G(np.array([[x, y, z]]))[0]] for n, x, y, z, _ in hubs}, shift={k: round(v, 1) for k, v in off.items()})
     print(json.dumps({k: v for k, v in info.items() if k != 'wheels'}), flush=True)
     return info
@@ -298,5 +369,11 @@ def build(cid):
 
 if __name__ == '__main__':
     ids = sys.argv[1:] or list(CARS)
+    bad = []
     for i in ids:
-        build(i)
+        q = build(i)['seam']
+        if q['visible'] > LIMIT or q['visible'] > GAIN * q['plain'] or q['wrong']:
+            bad.append(i)
+            print(f"{i}: {q['visible']}% of the joins show (limit {LIMIT}%, {q['plain']}% for a plain split), worst near {q['spots']} mm (back, right, up). Suspicious ties: {q['wrong']}\n"
+                  f"  Look at it with flat.py {i}, then add or correct TIES in specs.py", file=sys.stderr)
+    sys.exit(1 if bad else 0)
