@@ -10,10 +10,10 @@ import {DurableObject} from 'cloudflare:workers';
 import {Lobby,freshRoom} from './room.js';
 import {Hub} from './hub.js';
 import {CODE,LEN,codeOk} from '../js/netcode.js';
-import {CARS,COURSES} from '../js/data.js';
+import {FLEET,COURSES} from '../js/data.js';
 import {nameOk,scoreOk,timeOk,msOf,TOP} from '../js/rules.js';
 import {unpack,drove} from '../js/trace.js';
-const cars=new Set(CARS.map(c=>c.id)),courses=new Map(COURSES.map(c=>[c.id,c]));
+const cars=new Set(FLEET.map(c=>c.id)),courses=new Map(COURSES.map(c=>[c.id,c]));
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class Board extends DurableObject{
   constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;this.seen=new Map();const q=s=>this.sql.exec(s);

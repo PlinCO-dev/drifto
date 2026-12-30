@@ -20,6 +20,7 @@ export const DIM={
  c6:   {len:4460,wid:1928,hgt:1236,wb:2685,fo:900,tyre:680,g:[1500,2200,2780,4060]},
  viper:{len:4488,wid:1923,hgt:1194,wb:2443,fo:990,tyre:660,g:[1760,2390,2900,3900]},
  s550: {len:4784,wid:1916,hgt:1381,wb:2720,fo:900,tyre:690,g:[1530,2280,3120,4200]},
+ a90:  {len:4379,wid:1854,hgt:1292,wb:2470,fo:940,tyre:680,g:[1500,2160,2820,3860]}, // the hidden one
  hcat: {len:5021,wid:1923,hgt:1450,wb:2946,fo:960,tyre:700,g:[1700,2420,3280,4100]},
 };
 // Cars with a body kit (tools/cars.mjs: KITS) share the size of the car under it.

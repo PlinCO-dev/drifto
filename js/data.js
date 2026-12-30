@@ -1,7 +1,7 @@
 // Cars and paints. Courses are in courses.js.
 // power: thrust px/s², top: px/s, grip: lateral px/s² before the tyres let go, slide: lateral grip while sliding,
 // real-world sizes are in dims.js. steer: yaw rate, awd: 0 (rear drive) .. 1 (pulls itself straight)
-import {DIM,body} from './dims.js';
+import {DIM,body,KITTED,kit} from './dims.js';
 export const CARS=[
  {id:'ae86',make:'Toyota',code:'AE86',name:'Hachi-Roku',jp:'ハチロク',power:262,top:400,grip:930,slide:560,steer:3.35,awd:0,mass:.86,cyl:4,turbo:0,note:'Light and loyal. The easiest slide on the mountain.'},
  {id:'rps13',make:'Nissan',code:'RPS13',name:'One-Eighty',jp:'ワンエイティ',power:282,top:410,grip:920,slide:540,steer:3.3,awd:0,mass:.95,cyl:4,turbo:.7,note:'Pop-up drift classic. Holds long, smoky angles.'},
@@ -22,9 +22,14 @@ export const CARS=[
  {id:'s550',make:'Ford',us:1,code:'S550',name:'Mustang GT',jp:'マスタング',power:322,top:448,grip:985,slide:555,steer:3.1,awd:0,mass:1.14,cyl:8,turbo:0,note:'Modern pony car. Predictable at big angles.'},
  {id:'hcat',make:'Dodge',us:1,code:'LC',name:'Challenger Hellcat',jp:'ヘルキャット',power:352,top:475,grip:930,slide:525,steer:2.8,awd:0,mass:1.25,cyl:8,turbo:.9,note:'Supercharged heavyweight. All the power, all the momentum.'},
 ];
-for(const c of CARS)Object.assign(c,body(c.id),{dim:DIM[c.id]});
+// Cars that have to be won (diehard.js). They come after the regular ones, whose places in the list are saved and sent about.
+// as: the regular car whose engine note and turbo they share.
+const OWN={ae86:'Raijin',rps13:'Kitsune Racing',s15:'Aoi Garage',fd3s:'Momiji Works',jza80:'Matcha Sliders',r34:'Yoru Drive'};
+export const FLEET=[...CARS,...KITTED.map(id=>{const c=CARS.find(c=>c.id===id);return{...c,id:kit(id),as:id,name:OWN[id],grip:c.grip*1.03,note:`One of the Ebisu regulars, on wide arches and a tall wing. Earned, never sold.`}}),
+ {id:'a90',as:'jza80',make:'Toyota',code:'A90',name:'Mk5 Carbon',jp:'スープラ',power:350,top:472,grip:1015,slide:565,steer:3.25,awd:0,mass:1.02,cyl:6,turbo:1,note:'Wide body in bare carbon fibre, with a Two-Jay under the bonnet. Keep moving forward.'}];
+for(const c of FLEET)Object.assign(c,body(c.id),{dim:DIM[c.id]});
 // The figures above are what a car is capable of. The faster it is, the more of that stays locked until it is upgraded
 // (tuner.js gives it back), so no car gets by on stock parts. pace: 0 the slowest car .. 1 the fastest.
-for(const c of CARS){c.pace=(c.power-262)/180+(c.top-400)/150;c.full={power:c.power,top:c.top};c.power*=1-.18*c.pace;c.top*=1-.105*c.pace}
+for(const c of FLEET){c.pace=(c.power-262)/180+(c.top-400)/150;c.full={power:c.power,top:c.top};c.power*=1-.18*c.pace;c.top*=1-.105*c.pace}
 export const PAINTS=[['Panda white','#f4f4f0'],['Touge red','#e23a2e'],['Midnight blue','#2446b4'],['Competition yellow','#f2c81e'],['Gunmetal','#565e70'],['Sunset orange','#f0701e'],['Mint','#58c8a8'],['Midnight purple','#5a3a94'],['Sakura pink','#f088b0'],['Black','#2c2e38']];
 export {COURSES,TIERS,EBISU} from './courses.js';

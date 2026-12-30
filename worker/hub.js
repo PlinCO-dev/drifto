@@ -4,7 +4,7 @@
 //   out: on {n,free} and, for whoever is looking at the online page, players [{p,name,car,up,busy}] and rooms [{code,host,course,mode,tuned,n,racing}]
 //        invite {p,name,code,course,mode,n} | sent {to,ok,why} | no {name}
 // A tab's id is its key to its seat in a room, so it never leaves here: other people only see a number, p.
-import {CARS} from '../js/data.js';
+import {FLEET} from '../js/data.js';
 import {cleanName,nameOk} from '../js/rules.js';
 import {SEATS} from '../js/netcode.js';
 const STALE=12*60e3,HOME=12,PLAYERS=40,ROOMS=20,MINUTE=60e3,ASKED=10e3,SHY=2*MINUTE; // ms a room is believed without news; tabs from one address; longest lists; ms between two invites to the same person; ms an invite that was turned down keeps the same person from asking again
@@ -29,7 +29,7 @@ export class Hub{
   flood(ws,m){const q=Math.floor(this.io.now()/10e3);if(m.q!==q){m.q=q;m.c=0}if(++m.c>30){this.io.close(ws,4003,'too fast');this.leave(ws);return true}return false}
   // returns the members whose details have changed
   text(ws,t){const m=this.on.get(ws);if(!m||t.length>1000||this.flood(ws,m))return;let o;try{o=obj(JSON.parse(t))}catch{return}const now=this.io.now();
-    if(o.t==='me'){const n=cleanName(o.name),was=JSON.stringify(m);m.name=n&&nameOk(n)?n:'PLAYER '+String(m.p).slice(-3);m.car=int(o.car,0,CARS.length-1,0);m.up=int(o.up,0,18,0);m.open=o.open===true;m.look=o.look===true;m.busy=o.busy===true;if(JSON.stringify(m)!==was)this.news();return[ws]}
+    if(o.t==='me'){const n=cleanName(o.name),was=JSON.stringify(m);m.name=n&&nameOk(n)?n:'PLAYER '+String(m.p).slice(-3);m.car=int(o.car,0,FLEET.length-1,0);m.up=int(o.up,0,18,0);m.open=o.open===true;m.look=o.look===true;m.busy=o.busy===true;if(JSON.stringify(m)!==was)this.news();return[ws]}
     if(o.t==='invite'){const q=[...this.on].find(([,q])=>q.p===o.to),no=why=>this.io.send(ws,JSON.stringify({t:'sent',to:o.to,ok:false,why})),r=this.roomOf(m.id);
       if(!r)return no('room');if(r.ids.length>=SEATS)return no('full');if(!q||q[1]===m||!q[1].open||this.roomOf(q[1].id))return no('gone');const y=q[1];if(y.busy)return no('busy');
       const k=m.id+y.id;for(const[s,at]of this.shy)if(now>at)this.shy.delete(s);m.sent=(m.sent||[]).filter(x=>now-x<MINUTE);
