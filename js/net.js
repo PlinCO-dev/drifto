@@ -4,6 +4,7 @@ import {packCar,unpackCar,codeOk} from './netcode.js';
 let id='';try{id=sessionStorage.getItem('touge-seat')||''}catch{}if(!/^[a-z0-9]{12,32}$/.test(id)){id=Array.from(crypto.getRandomValues(new Uint32Array(5)),v=>v.toString(36)).join('').slice(0,28).padEnd(12,'0');try{sessionStorage.setItem('touge-seat',id)}catch{}}
 const GIVEUP=30000,H={msg(){},car(){},up(){},down(){},end(){}};
 let ws=null,code='',off=0,seen=[],downAt=0,tries=0,timer=0,pinger=0,heardAt=0;
+export const seat=()=>id;
 export const on=h=>Object.assign(H,h);
 export const now=()=>performance.now()+off; // the room's clock, ms
 export const open=()=>ws?.readyState===1;

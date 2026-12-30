@@ -1,0 +1,21 @@
+// Who is online, without a network: counting, being available, open rooms, invites, and people trying to spoil it.
+import {Hub} from '../worker/hub.js';import {Lobby,freshRoom} from '../worker/room.js';import {SEATS} from '../js/netcode.js';
+let bad=0,now=1e6;const ck=(n,v,x='')=>{if(!v)bad++;console.log(v?'ok  ':'FAIL',n,x)};
+const kept=new Map(),sock=()=>({in:[]}),io={now:()=>now,keep:(c,r)=>r?kept.set(c,r):kept.delete(c),send:(w,d)=>w.in.push(JSON.parse(d)),close:(w,c)=>{w.shut=c},soon:f=>f()},last=(w,t)=>w.in.findLast(m=>m.t===t),say=(H,w,o)=>H.text(w,JSON.stringify(o));
+const H=new Hub(io),W=[0,1,2,3].map(sock),[a,b,c,d]=W;W.forEach((w,i)=>H.join(w,'secretid000'+i));ck('everybody is counted',last(a,'on').n===4&&last(d,'on').n===4&&last(a,'on').free===0);ck('no lists unless looking',!last(a,'on').players);
+say(H,a,{t:'me',name:'ann',car:2,up:15,open:false,look:true});say(H,b,{t:'me',name:'bob',car:3,up:4,open:true});say(H,c,{t:'me',name:'<b>',car:99,up:-4,open:'yes',look:true});
+const L=last(a,'on');ck('only those who said so are listed',L.free===1&&L.players.length===1&&L.players[0].name==='BOB'&&L.players[0].up===4);ck('names and cars are checked',[...H.on.values()][2].name.startsWith('PLAYER')&&[...H.on.values()][2].car===0&&![...H.on.values()][2].open);ck('ids stay here',!JSON.stringify(W.map(w=>w.in)).includes('secretid'));
+const bp=L.players[0].p;say(H,a,{t:'invite',to:bp});ck('no invite without a room',last(a,'sent').why==='room'&&!last(b,'invite'));
+// a real room, telling the hub about itself
+const mk=code=>{const R=new Lobby(freshRoom(code,now),{now:()=>now,keep(){},send(w,d){},close(w,c){w.shut=c},list:r=>H.room(JSON.parse(JSON.stringify(r)))});return R},R=mk('K7QP'),ra=sock();R.join(ra,'secretid0000');R.text(ra,JSON.stringify({t:'me',name:'ann'}));
+ck('rooms start private',last(a,'on').rooms.length===0&&H.rooms.size===1);R.text(ra,JSON.stringify({t:'set',course:3,open:true}));const r=last(a,'on').rooms[0];ck('the host can open it',r?.code==='K7QP'&&r.host==='ANN'&&r.course===3&&r.n===1&&!r.ids);
+say(H,a,{t:'invite',to:bp});const i=last(b,'invite');ck('an invite arrives',i?.code==='K7QP'&&i.name==='ANN'&&i.n===1&&last(a,'sent').ok);say(H,a,{t:'invite',to:bp});ck('not again at once',last(a,'sent').why==='wait'&&b.in.filter(m=>m.t==='invite').length===1);
+say(H,b,{t:'no',to:i.p});ck('a no is passed on',last(a,'no').name==='BOB');now+=60e3;say(H,a,{t:'invite',to:bp});ck('and respected for a while',last(a,'sent').why==='wait');now+=90e3;say(H,a,{t:'invite',to:bp});ck('then allowed again',last(a,'sent').ok);
+now+=30e3;say(H,b,{t:'me',name:'bob',car:3,up:4,open:true,busy:true});say(H,a,{t:'invite',to:bp});ck('never in the middle of a race',last(a,'sent').why==='busy'&&last(a,'on').players[0].busy);
+say(H,b,{t:'me',name:'bob',car:3,up:4,open:true});const rb=sock();R.join(rb,'secretid0001');ck('in a room means not available',last(a,'on').free===0&&last(a,'on').rooms[0].n===2);say(H,a,{t:'invite',to:bp});ck('nor to be invited',last(a,'sent').why==='gone');
+for(let k=0;k<SEATS-2;k++)R.join(sock(),'filler00000'+k);ck('a full room is not listed',R.on.size===SEATS&&last(a,'on').rooms.length===0);say(H,d,{t:'me',name:'dan',open:true});say(H,a,{t:'invite',to:[...H.on.values()][3].p});ck('or invited to',last(a,'sent').why==='full');
+ck('rooms survive a restart',(()=>{const h=new Hub(io,[...kept]);h.join(sock(),'secretid0001');return!!h.roomOf('secretid0001')})());for(const w of[...R.on.keys()])R.leave(w);ck('an empty room is gone',H.rooms.size===0&&!kept.size);
+R.join(sock(),'secretid0002');now+=13*60e3;H.tell();ck('and so is a silent one',H.rooms.size===0);
+const b2=sock();H.join(b2,'secretid0001');ck('the same tab counts once',b.shut===4001&&H.on.size===4);H.leave(b2);ck('leaving is counted',last(a,'on').n===3);
+for(let k=0;k<14;k++)H.join(sock(),'crowdmember'+k,'1.2.3.4');ck('one address cannot fake a crowd',H.on.size===15,H.on.size);for(const t of['','{','null','[]','{"t":"me","name":{}}','{"t":"invite","to":"x"}','{"t":"no"}','x'.repeat(3000)])H.text(d,t);ck('nonsense is harmless',!d.shut);for(let k=0;k<60;k++)say(H,d,{t:'me',up:k%2});ck('flooding is cut off',d.shut===4003);
+console.log(bad?'BAD '+bad:'ok hub');process.exit(bad?1:0);

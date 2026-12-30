@@ -3,7 +3,7 @@ import {mark} from './practice.js';import {tandemBonus,nosMax,beside} from './ph
 import {SMOKES} from './wheels.js';import {wrapText} from './crowd.js';
 import {A,ATLAS,carSheet,drawCar,glint,text,CELL} from './assets.js';
 import {N64,N16,N32,nz,hash} from './track.js';import {mk} from './canvas.js';
-export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870'];
+export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870','#ff7ad0','#9fe8ff'];
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 // ---- generated effect sprites ----
 const smoke={};export function smokeSet(k){if(smoke[k])return smoke[k];const pal={dry:[[250,250,252],[218,222,232],[176,182,200]],wet:[[190,214,240],[140,168,206],[96,120,166]],snow:[[255,255,255],[226,238,252],[186,204,232]]}[k]||SMOKES[k].pal;

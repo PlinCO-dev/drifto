@@ -16,7 +16,8 @@ import {loadAssets,drawBig,drawThumb,carSheet,loadFace,loadKits,glint,text} from
 import {setNav,read,pollPads,pads,padsBlocked,rumble,devName,isTouch,isMobile,touch,bindTouch,resetTouch} from './input.js';
 import {tilt,tiltOn,tiltOff,needsAsk} from './tilt.js';
 import {track,drone,aloft} from './camera.js';
-import * as net from './net.js';import {newRemote,heard,stepRemote,bump,cleanCode,codeOk,RATE} from './netcode.js';
+import * as net from './net.js';
+import {crowd,hubOn,iAm,invite,decline} from './hub.js';import {newRemote,heard,stepRemote,bump,cleanCode,codeOk,RATE,SEATS} from './netcode.js';
 import {makeView,sizeView,drawWorld,hud,fmt,PCOL,smokeSet} from './render.js';
 import * as snd from './audio.js';
 const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -49,7 +50,7 @@ function newRace(w,mode,humans,field,attract,online){
   for(const[q,g]of gridOrder(grid).entries()){const c=makeCar(grid[g],T,q,n);c.paint=PAINTS[(q*3+1+w.k)%PAINTS.length][1];c.ai=makeAI((attract?.75:lv.skill)+Math.random()*.08,q+1,attract?.3:lv.agg);c.name=c.spec.code;c.col='#dfe6f4';cars.push(c)}
   const pl=humans.map((h,q)=>{const c=makeCar(myCar(h.car),T,field+q,n);c.help=lv.help;if(free)c.bestLap=0;c.paint=look(h.car,h.paint);c.puff=worn(save,CARS[h.car].id);c.col=PCOL[h.slot];c.tag='P'+(h.slot+1);c.name='P'+(h.slot+1);c.dev=h.dev;cars.push(c);return{...h,dial:dialOf(save,CARS[h.car].id),carI:h.car,car:c,col:PCOL[h.slot],view:makeView(),talk:newTalk(),rec:[]}});
   if(online){cars.length=0;online.players.forEach((p,q)=>{const me=p.seat===online.you,k=CARS[p.car],c=me?pl[0].car:{};Object.assign(c,makeCar(me?myCar(p.car,online.tuned?p.parts:{}):tuned(k,online.tuned?p.parts:{}),T,q,online.players.length));c.paint=me?look(p.car,p.paint,p.liv):friendLook(p);c.name=c.tag=p.name;c.col=PCOL[p.seat];c.seat=p.seat;if(!me){c.net=newRemote();c.puff=fitOf(p.fit)}else c.puff=worn(save,k.id);cars.push(c)});pl[0].col=PCOL[online.you]}
-  if(!attract&&(!free||online)){for(const p of pl)p.car.tune=tuneOf(save.parts[p.car.spec.id]);if(online)for(const c of cars)c.tune=online.tuned?tuneOf(online.players.find(p=>p.seat===c.seat).parts):0;handicap(online?cars:pl.map(p=>p.car))}
+  if(!attract&&(!free||online)){for(const p of pl)p.car.tune=tuneOf(save.parts[p.car.spec.id]);if(online)for(const c of cars)c.tune=online.tuned?tuneOf(online.players.find(p=>p.seat===c.seat).parts):0;handicap(online?cars:pl.map(p=>p.car),online)}
   R={T,W,k:w.k,online,mode,cars,humans:pl,rank:[...cars],laps:T.loop?T.c.laps:1,t:attract||free?0:-3.6,time:0,state:attract||free?'run':'count',smoke:[],sparks:[],over:false,endT:0,attract,reduced,placed:0,showGhost:save.ghost&&!online,best:mode==='time'?save.best[recK]?.t:0,recK,top:attract||free?null:rec.top(T.c.id),quick:attract||free?null:rec.fastest(T.c.id),stage:attract?null:stage};
   if(attract){R.humans=[{car:cars[0],col:'#fff',view:makeView(),attract:1}];for(let i=0;i<120*7;i++)simStep(DT)}
   if(mode==='time'&&pl.length===1){try{R.ghost=JSON.parse(localStorage.getItem(KEY+'-ghost-'+w.k))}catch{}if(R.ghost&&!(R.ghost.f?.length>6))R.ghost=null}
@@ -141,7 +142,7 @@ function duelRun(){const d=R.duel;if(nextRun(d)){lineUp(d,R.T);R.t=-3.6;R.state=
 function finish(){if(R.mode==='practice')return;R.over=true;bank();snd.engines([]);if(R.prizes.length)award(R.prizes,'results');else show('results')}
 // ---- interface ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-function show(s){screen=s;if(s==='title')snd.mood(0);if(!['garage','shop','cars','online'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='loading'||s==='online'&&!!net.room()||s==='trophy'||s==='race'&&R&&!R.attract);holdTurn();({career:rCareer,practice:rPractice,trophy:rTrophy,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,online:rOnline,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
+function show(s){screen=s;if(s==='title')snd.mood(0);if(!['garage','shop','cars','online'].includes(s))snd.revStop();$('#note').hidden=true;shownAt=performance.now();for(const e of $$('.screen'))e.hidden=e.id!==s;document.body.dataset.s=s;const tp=R&&!R.attract&&s==='race'&&R.humans.some(h=>h.dev==='t');$('#touch').hidden=!tp;if(tp)$('#tnos').hidden=!nosMax(R.humans.find(h=>h.dev==='t').car.spec);if(!tp)resetTouch();awake(s==='loading'||s==='online'&&!!net.room()||s==='trophy'||s==='race'&&R&&!R.attract);holdTurn();aboutMe();({career:rCareer,practice:rPractice,trophy:rTrophy,savedata:rSave,title:rTitle,cars:rCars,shop:rShop,records:rRecords,setup:rSetup,online:rOnline,garage:rGarage,results:rResults,pause:rPause}[s]||(()=>{}))();focusFirst()}
 const items=()=>$$('.screen:not([hidden]) [data-n]').filter(e=>e.offsetParent&&!e.disabled);
 const firstItem=()=>{const L=items();return L.find(e=>e.matches('[data-first]'))||L[0]}; // only what can be seen: a hidden part of the screen may have its own
 function focusFirst(){const e=firstItem();e?.focus({preventScroll:true,focusVisible:true})}
@@ -151,7 +152,7 @@ function move(dir){const L=items(),a=document.activeElement;if(!L.includes(a))re
   if(!b&&a.type==='range'&&dir==='up')b=firstItem(); // left and right move the slider, so give it a way out
   if(b){b.focus({focusVisible:true});b.scrollIntoView({block:'nearest',inline:'nearest'});snd.ui('mv')}}
 let leaveAt=-1e4; // B is the handbrake too: one press must not cost somebody their room
-setNav((dev,a,rep)=>{snd.unlock();if(loading||stir()&&!(a==='ok'&&document.activeElement.id==='t-set'))return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
+setNav((dev,a,rep)=>{snd.unlock();if(asking&&a!=='typed'){askNav(dev,a,rep);return}if(loading||stir()&&!(a==='ok'&&document.activeElement.id==='t-set'))return;if(a==='typed')return screen==='results'?$('#r-again').focus({focusVisible:true}):screen==='online'?(document.activeElement.id==='o-key'?joinTyped():$('#o-make').focus({focusVisible:true})):0;lastDev=dev;
   if(screen==='results'&&(rep||performance.now()-shownAt<900))return; // thumbs are still on the stick and gas
   if(screen==='race'){if((a==='start'||(a==='back'&&dev==='k1'))&&!rep)pause(true);return}
   if(screen==='pause'&&(a==='start'||a==='back'))return pause(false);
@@ -486,42 +487,82 @@ function practise(){const dev=hand();drill='room';stage=null;start([{dev,slot:0,
 let mySeat=null,lobby=null,imReady=false,told='';
 const friendLook=p=>{const id=CARS[p.car].id;return look(p.car,p.paint,p.liv==='gold'||forCar(id).includes(p.liv)?p.liv:'',fitOf(p.fit).w)};
 const address=c=>{try{history.replaceState(null,'',c?'?room='+c:location.pathname)}catch{}}; // a reload comes back to the same room
-function joinRoom(c){chatter=[];chatOpen(false);drill='';lobby=null;imReady=false;told='';stage=null;mySeat={slot:0,car:save.cars[0],paint:save.paints[0]};address(c);show('online');net.join(c);rOnline()}
+function joinRoom(c){hideAsk();if(!making)wish=null;chatter=[];chatOpen(false);invOpen(false);drill='';lobby=null;imReady=false;told='';stage=null;mySeat={slot:0,car:save.cars[0],paint:save.paints[0]};address(c);show('online');net.join(c);rOnline()}
 // quick chat: ready-made lines and emotes only (chat.js). The last few stay on screen, and the newest sits beside its sender's name
 let chatter=[],saidAt=-1e9,sayT=0;
 $('#o-says').innerHTML=[EMOTES,PHRASES].map((L,i)=>`<div class="${i?'lines':'emos'}">${L.map((s,j)=>`<button data-n id="o-s${i*EMOTES.length+j}" data-s="${i*EMOTES.length+j}">${s}</button>`).join('')}</div>`).join('');
 for(const b of $$('#o-says button'))b.onclick=()=>{const t=performance.now();if(t-saidAt<SAY_GAP+60||!net.open())return;saidAt=t;net.send({t:'say',k:+b.dataset.s})};
 // on a wide screen the chat takes the place of the car panel, so nothing has to scroll
-function chatOpen(on){$('#o-room').classList.toggle('chat',on);const b=$('#o-talk');b.setAttribute('aria-expanded',on);b.textContent=on?'My car':'Chat'}
+function chatOpen(on){if(on)invOpen(false);$('#o-room').classList.toggle('chat',on);const b=$('#o-talk');b.setAttribute('aria-expanded',on);b.textContent=on?'My car':'Chat'}
 $('#o-talk').onclick=()=>{chatOpen(!$('#o-room').classList.contains('chat'));snd.ui('ok')};
 function heardSay(m){const s=SAYINGS[m.k],p=lobby?.players.find(p=>p.seat===m.seat);if(!s||!p)return;chatter.push({seat:m.seat,name:p.name,s,at:performance.now()});if(chatter.length>4)chatter.shift();
   if(screen==='online'){rChat();if(m.seat!==lobby.you)snd.ui('mv')}else if(m.seat!==lobby.you&&(drill==='room'||screen==='results'))note(`${p.name}: ${s}`)}
 function rChat(){$('#o-chat').hidden=!lobby;const u=$('#o-log');u.replaceChildren(...chatter.map(q=>{const li=document.createElement('li'),b=document.createElement('b');li.style.setProperty('--p',PCOL[q.seat]);b.textContent=q.name;li.append(b,' '+q.s);return li}));if(!chatter.length)u.innerHTML='<li class="dim">Nobody has said anything yet</li>';
   for(const e of $$('#o-set [data-say]')){const q=[...chatter].reverse().find(q=>q.seat===+e.dataset.say&&performance.now()-q.at<5000);e.textContent=q?q.s:'';e.hidden=!q}clearTimeout(sayT);if(chatter.length)sayT=setTimeout(()=>{if(screen==='online')rChat()},5100)}
-function leaveRoom(){chatter=[];net.leave();lobby=null;imReady=false;address('')}
+function leaveRoom(){wish=null;chatter=[];invOpen(false);net.leave();lobby=null;imReady=false;address('')}
 function joinTyped(){const c=cleanCode($('#o-key').value);if(!codeOk(c)){note('A room code has four letters or numbers');return}joinRoom(c)}
 $('#o-form').onsubmit=e=>{e.preventDefault();joinTyped()};$('#o-name').onchange=()=>{const e=$('#o-name');setName(0,e.value,e)};
-$('#o-make').onclick=async()=>{const b=$('#o-make');if(b.disabled)return;b.disabled=true;try{const c=await net.create();if(screen!=='online')return;making=true;joinRoom(c)}catch{note(navigator.onLine===false?'You are offline':'Rooms are not available here right now. Try again on drifto.plinco.us')}finally{b.disabled=false}};let making=false;
+$('#o-make').onclick=async()=>{const b=$('#o-make');if(b.disabled)return;b.disabled=true;try{const c=await net.create();if(screen!=='online')return;making=true;joinRoom(c)}catch{wish=null;note(navigator.onLine===false?'You are offline':'Rooms are not available here right now. Try again on drifto.plinco.us')}finally{b.disabled=false}};let making=false;
 $('#o-back').onclick=()=>{snd.ui('back');if(net.room()){leaveRoom();rOnline();focusFirst()}else show('title')};
 $('#o-share').onclick=async()=>{const url=`${location.origin}${location.pathname}?room=${net.room()}`;if(navigator.share&&isTouch)try{await navigator.share({title:'Touge Drift',text:`Race me on the touge. Room ${net.room()}`,url});return}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);note('Link copied. Send it to your friends')}catch{note(`Tell your friends the code: ${net.room()}`)}};
 function tellMe(){const id=CARS[mySeat.car].id,m=JSON.stringify({t:'me',name:save.names[0],car:mySeat.car,paint:mySeat.paint,liv:wearing(save,id,COURSES.length),fit:fitCode(id),parts:save.parts[id]||{},ready:imReady});if(net.open()&&m!==told){told=m;net.send(JSON.parse(m))}}
 const GOAL={race:['First home wins','First home wins'],drift:['Drift score wins','Highest drift score wins'],duel:['1v1 duel','1v1 duel, two at a time']};
-const setRoom=o=>net.send({t:'set',course:lobby.course,mode:lobby.mode,tuned:lobby.tuned,...o});
-function rOnline(){const code=net.room(),L=lobby;$('#o-in').hidden=!!code;$('#o-room').hidden=!code;for(const e of['#o-code','#o-share','#o-talk'])$(e).hidden=!code;$('#o-code').textContent=code;$('#o-back').textContent=code?'Leave':'Back';$('#online h2').textContent=code?'Room':'Play online';if(!code){$('#o-name').value=save.names[0];return}
+const setRoom=o=>net.send({t:'set',course:lobby.course,mode:lobby.mode,tuned:lobby.tuned,open:lobby.open,...o});
+// ---- who is online (hub.js), and invites ----
+const pinnedTo=()=>['race','loading','trophy','pause'].includes(screen)&&!(R?.attract&&screen==='race');
+function aboutMe(){const i=mySeat&&net.room()?mySeat.car:save.cars[0];iAm({name:save.names[0],car:i,up:tuneOf(save.parts[CARS[i].id]),open:save.avail,look:screen==='online',busy:!!pinnedTo()})}
+setInterval(aboutMe,1000);
+const upText=u=>u?`${u} upgrade${u>1?'s':''}`:'stock',plenty=(n,a,b)=>`${n} ${n===1?a:b}`;
+const availSwitch=id=>`<button data-n id="${id}" class="avail" role="switch" aria-checked="${save.avail}"><span>Available for races</span><b>${save.avail?'on':'off'}</b></button>`;
+function flipAvail(){save.avail=!save.avail;persist();snd.ui('ok');aboutMe();rWho();if(save.avail&&!save.names[0])note('Enter your name so friends can find you')}
+const personRow=q=>`<li><b>${esc(q.name)}</b><span>${CARS[q.car].code}, ${upText(q.up)}</span><button data-n id="o-i-${q.p}" data-p="${q.p}" ${q.busy||askedP.get(q.p)>performance.now()?'aria-disabled="true"':''} aria-label="Invite ${esc(q.name)}">${q.busy?'Racing':askedP.get(q.p)>performance.now()?'Invited':'Invite'}</button></li>`;
+const askedP=new Map(); // people just invited -> until when their button says so
+// both lists are drawn again whenever something changes; whatever was selected stays selected
+function redraw(el,html){const at=el.contains(document.activeElement)?document.activeElement.id:'';if(el.last===html)return;const y=el.scrollTop;el.innerHTML=el.last=html;el.scrollTop=y;for(const b of $$('[data-p]',el))b.onclick=()=>ask1(+b.dataset.p);if(at&&screen==='online')($('#'+at)||firstItem())?.focus({preventScroll:true})}
+function rWho(){const T=$('#t-on');T.hidden=!crowd.up;T.textContent=`${crowd.n} online`;T.classList.toggle('on',save.avail);if(screen!=='online')return;
+  if(net.room()){rInv();return}
+  const P=crowd.players,L=crowd.rooms;
+  redraw($('#o-who'),!crowd.up?'<h3>Who is online</h3><p>Not connected to the player list. Codes and links may still work.</p>':`<h3>${crowd.n} online <small>${crowd.free} available</small></h3>${availSwitch('o-av')}<p class="dim">${save.avail?'Others can see your name and car, and invite you.':'Switch this on to be listed and get invites.'}</p>
+   <h4>Open rooms</h4><ul>${L.map(r=>`<li><b>${esc(r.host)}</b><span>${r.mode==='duel'?'1v1 duel':COURSES[r.course].name}, ${r.n}/${SEATS}${r.racing?', racing':''}</span><button data-n id="o-j-${r.code}" data-room="${r.code}" aria-label="Join ${esc(r.host)}">Join</button></li>`).join('')||'<li class="none">None right now. Create one and open it to anyone</li>'}</ul>
+   <h4>Available players</h4><ul>${P.map(personRow).join('')||'<li class="none">Nobody else is available yet</li>'}</ul>`);
+  const s=$('#o-av');if(s)s.onclick=flipAvail;for(const b of $$('[data-room]',$('#o-who')))b.onclick=()=>{snd.ui('ok');joinRoom(b.dataset.room)}}
+const invShown=()=>$('#o-room').classList.contains('inv');
+function invOpen(on){$('#o-room').classList.toggle('inv',on);$('#o-inv').hidden=!on;if(on){chatOpen(false);rInv();$('#o-inv').scrollIntoView({block:'nearest'})}}
+function rInv(){const b=$('#o-find span');if(b)b.textContent=crowd.up?`${crowd.free} available`:'';if(!invShown())return;const P=crowd.players,full=lobby?.players.length>=SEATS;
+  redraw($('#o-inv'),`<h3>Invite players <small>${crowd.up?crowd.n+' online':'not connected'}</small></h3><ul>${full?'<li class="none">The room is full</li>':P.map(personRow).join('')||'<li class="none">Nobody is available right now. People appear here when they switch on Available for races</li>'}</ul><button data-n id="o-idone">Done</button>`);
+  $('#o-idone').onclick=()=>{invOpen(false);snd.ui('back');$('#o-find')?.focus({preventScroll:true})}}
+// an invite from outside a room makes one first. The hub hears about a new room a moment after we are in it, so try again for a while
+let wish=null;
+async function ask1(p){if(askedP.get(p)>performance.now())return;const q=crowd.players.find(q=>q.p===p);if(q?.busy){snd.ui('back');note(`${q.name} is racing. Try again in a while`);return}snd.ui('ok');askedP.set(p,performance.now()+15e3);setTimeout(rWho,15.1e3);wish={p,name:q?.name||'They',n:0};
+  if(net.room()){sendWish();rWho();return}$('#o-make').onclick()}
+function sendWish(){if(wish&&net.room()&&lobby&&!invite(wish.p))note('Not connected to the player list')}
+const NOGO={gone:'is not available any more',busy:'is racing. Try again in a while',wait:'has just had an invite. Try again in a while'};
+// the invite itself: a card at the top of whatever screen this is. It goes away by itself
+let asking=null,askT=0;
+function hideAsk(){asking=null;clearTimeout(askT);$('#ask').hidden=true}
+function showAsk(m){if(!save.avail||net.room()||pinnedTo()){decline(m.p);return}asking={...m,at:performance.now(),yes:false,was:document.activeElement};stir();document.body.classList.remove('idle');
+  $('#k-txt').textContent=`${m.name} invites you: ${m.mode==='duel'?'1v1 duel at Ebisu':COURSES[m.course]?.name||'a race'}, ${plenty(m.n,'driver','drivers')} in the room`;$('#ask').hidden=false;askMark();snd.ui('ok');rumble(lastDev,.3,.3,140);clearTimeout(askT);askT=setTimeout(hideAsk,20e3)}
+function askMark(){const c=lastDev!=='t';$('#k-yes').classList.toggle('cur',c&&asking.yes);$('#k-no').classList.toggle('cur',c&&!asking.yes)}
+function answer(yes){const m=asking;if(!m)return;hideAsk();if(yes){snd.ui('ok');loading||joinRoom(m.code)}else{snd.ui('back');decline(m.p)}}
+$('#k-yes').onclick=()=>answer(true);$('#k-no').onclick=()=>answer(false);
+// pads and keys: the card starts on Not now and ignores the first moment, so a press meant for the menu cannot accept it
+function askNav(dev,a,rep){if(rep)return;lastDev=dev;if(['left','right','up','down'].includes(a)){asking.yes=a==='left'||a==='up';askMark();snd.ui('mv')}else if(performance.now()-asking.at<900)return;else if(a==='back')answer(false);else if(a==='ok'||a==='start')answer(asking.yes)}
+
+function rOnline(){aboutMe();const code=net.room(),L=lobby;$('#o-in').hidden=!!code;$('#o-room').hidden=!code;for(const e of['#o-code','#o-share','#o-talk'])$(e).hidden=!code;$('#o-code').textContent=code;$('#o-back').textContent=code?'Leave':'Back';$('#online h2').textContent=code?'Room':'Play online';if(!code){if(document.activeElement!==$('#o-name'))$('#o-name').value=save.names[0];rWho();return}
   tellMe();const at=document.activeElement?.id,k=CARS[mySeat.car];
   $('#o-car').style.setProperty('--p',PCOL[L?.you??0]);$('#o-car').innerHTML=`<div class="stage"><button data-n id="o-prev" aria-label="Previous car">←</button><canvas id="o-me" width="204" height="216"></canvas><button data-n id="o-next" aria-label="Next car">→</button></div><h3>${k.code} <small>${k.name}</small></h3><span class="mk">${mkLine(mySeat.car)}</span><div class="chips">${PAINTS.map((q,j)=>`<button data-n id="o-p${j}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${j===mySeat.paint}"></button>`).join('')}</div><div class="two"><button data-n id="o-all">All cars</button><button data-n id="o-tune">Tune</button></div>`;
   if(!L)$('#o-set').innerHTML='<p>Joining the room</p>';else{const host=L.you===L.host,vs=L.mode==='duel',c=vs?EBISU:COURSES[L.course],busy=L.phase!=='lobby',others=L.players.filter(p=>p.seat!==L.you),nr=others.filter(p=>p.ready).length,who=L.players.find(p=>p.seat===L.host)?.name||'the host';
     const pr=(L.pair||[]).map(s=>L.players.find(p=>p.seat===s)?.name),next=pr.length===2?`${esc(pr[0])} against ${esc(pr[1])}${nr>1?'. After that, whoever has waited longest':''}.`:'';
     const st=p=>p.racing?'Racing':p.seat===L.host?'Host':p.ready?'Ready':'Choosing';
-    $('#o-set').innerHTML=`<ul>${L.players.map(p=>`<li style="--p:${PCOL[p.seat]}"><canvas width="132" height="132" data-seat="${p.seat}"></canvas><b>${esc(p.name)}</b><span>${CARS[p.car].code}</span><em data-say="${p.seat}" hidden></em><i class="${p.ready||p.seat===L.host?'on':''}">${st(p)}</i></li>`).join('')}${L.players.length<4?`<li class="free">${L.players.length<2?'Waiting for friends to join':'Room for '+(4-L.players.length)+' more'}</li>`:''}</ul>
+    $('#o-set').innerHTML=`<ul>${L.players.map(p=>`<li style="--p:${PCOL[p.seat]}"><canvas width="132" height="132" data-seat="${p.seat}"></canvas><b>${esc(p.name)}</b><span>${CARS[p.car].code}</span><em data-say="${p.seat}" hidden></em><i class="${p.ready||p.seat===L.host?'on':''}">${st(p)}</i></li>`).join('')}${L.players.length<SEATS?`<li class="free"><button data-n id="o-find">Invite players <span></span></button></li>`:''}</ul>
     <div class="pick">${host&&!vs?'<button data-n id="o-cp" aria-label="Previous course">←</button>':''}<div>${vs?'':`<img src="assets/courses/${c.id}.png" alt="" width="320" height="180">`}<p><strong>${c.name}</strong> <span>${vs?'Two runs of one lap. Lead one, chase one':`${TIERS[c.diff]}, ${KM(c)} km`}</span></p></div>${host&&!vs?'<button data-n id="o-cn" aria-label="Next course">→</button>':''}</div>
-    ${host?`<div class="two"><button data-n id="o-mode">${GOAL[L.mode][0]}</button><button data-n id="o-tuned">Upgrades <b>${L.tuned?'on':'off'}</b></button></div>`:`<p class="dim">${GOAL[L.mode][1]}. ${L.tuned?'Upgrades count':'All cars stock'}.</p>`}
+    ${host?`<div class="two"><button data-n id="o-mode">${GOAL[L.mode][0]}</button><button data-n id="o-tuned">Upgrades <b>${L.tuned?'on':'off'}</b></button><button data-n id="o-open" role="switch" aria-checked="${L.open}">Open to anyone <b>${L.open?'on':'off'}</b></button></div>`:`<p class="dim">${GOAL[L.mode][1]}. ${L.tuned?'Upgrades count':'All cars stock'}.</p>`}
     <div class="duo"><button data-n data-first id="o-go" class="go" ${host&&(busy||!nr)?'aria-disabled="true"':''}>${host?busy?vs?'Duel in progress':'Race in progress':nr?vs?'Start duel':`Start race, ${nr+1} cars`:others.length?'Waiting for Ready':'Waiting for friends':imReady?'Ready. Press to change':'Ready'}</button><button data-n id="o-prac">Practice while you wait</button></div><p class="dim o-tip">${host?nr&&vs?next:others.length&&nr<others.length&&nr?'Anyone not ready sits this one out.':'':busy?vs?'A duel is on.':'A race is on. You are in the next one.':imReady&&vs&&next?next:imReady?`${esc(who)} starts the race.`:''}</p>`;$('#o-prac').onclick=practise;
     for(const e of $$('#o-set li canvas')){const p=L.players.find(p=>p.seat==e.dataset.seat);drawThumb(e.getContext('2d'),CARS[p.car].id,friendLook(p),.7)}
     $('#o-go').onclick=()=>{if(!host){imReady=!imReady;snd.ui(imReady?'ok':'back');rOnline();return}if(busy||!nr){snd.ui('back');note(busy?'Wait for the race to end':others.length?'Nobody else is ready yet':'Share the link or the code first');return}net.send({t:'go'})};
-    if(host){if(!vs){const step=d=>{const i=(L.course+d+COURSES.length)%COURSES.length;save.course=i;persist();snd.ui('mv');setRoom({course:i})};$('#o-cp').onclick=()=>step(-1);$('#o-cn').onclick=()=>step(1)}$('#o-mode').onclick=()=>setRoom({mode:{race:'drift',drift:'duel',duel:'race'}[L.mode]});$('#o-tuned').onclick=()=>setRoom({tuned:!L.tuned})}}
+    if(host){if(!vs){const step=d=>{const i=(L.course+d+COURSES.length)%COURSES.length;save.course=i;persist();snd.ui('mv');setRoom({course:i})};$('#o-cp').onclick=()=>step(-1);$('#o-cn').onclick=()=>step(1)}$('#o-mode').onclick=()=>setRoom({mode:{race:'drift',drift:'duel',duel:'race'}[L.mode]});$('#o-tuned').onclick=()=>setRoom({tuned:!L.tuned});$('#o-open').onclick=()=>{setRoom({open:!L.open});note(L.open?'Private: only people with the code or link, or an invite':'Listed under Open rooms for everybody online')}}if($('#o-find'))$('#o-find').onclick=()=>{snd.ui('ok');invOpen(!invShown());$('#o-inv [data-n]')?.focus({preventScroll:true})}}
   $('#o-prev').onclick=()=>pickCar(mySeat,-1);$('#o-next').onclick=()=>pickCar(mySeat,1);PAINTS.forEach((_,j)=>$('#o-p'+j).onclick=()=>pickPaint(mySeat,j));const away=f=>()=>{imReady=false;tellMe();f(mySeat,'online')};$('#o-all').onclick=away(openCars);$('#o-tune').onclick=away(openShop);
-  rChat();if(at&&/^o-/.test(at)&&document.activeElement?.id!==at)($('#'+at)||$('#o-go'))?.focus({preventScroll:true});if(L&&screen==='online'&&lastDev!=='t'&&!items().includes(document.activeElement))focusFirst()}
+  rChat();rInv();if(at&&/^o-/.test(at)&&document.activeElement?.id!==at)($('#'+at)||$('#o-go'))?.focus({preventScroll:true});if(L&&screen==='online'&&lastDev!=='t'&&!items().includes(document.activeElement))focusFirst()}
 // the race itself
 const live=()=>R?.online&&!R.over?R:null;
 const tellDone=c=>net.send({t:'done',secs:c.done,score:Math.round(c.score)});
@@ -538,7 +579,7 @@ function calledOff(){coming=null;loading=false;snd.engines([]);if(world)newRace(
 net.on({
   car(p){const r=live();if(!r||p.t>r.t+1)return;const c=r.cars.find(c=>c.net&&c.seat===p.seat);if(c)heard(c,p,r.t)},
   msg(m){
-    if(m.t==='room'){const was=lobby;lobby=m;if(making){making=false;if(m.you===m.host)setRoom({course:save.course})}
+    if(m.t==='room'){const was=lobby;lobby=m;if(making){making=false;if(m.you===m.host)setRoom({course:save.course})}if(!was&&wish)setTimeout(sendWish,500)
       if(was&&m.players.length>was.players.length&&screen==='online')snd.ui('ok');const r=live();
       if(coming){if(m.phase==='lobby'&&m.n>=coming.n){calledOff();show('online')}}
       else if(r&&(m.phase==='lobby'||m.n>r.online.n)){r.online.over=true;if(r.duel)duelEnd()}else if(!r&&m.in&&m.phase!=='lobby')net.send({t:'out'}); // reloaded in the middle of a race
@@ -554,6 +595,9 @@ net.on({
   down(){note('Connection lost. Trying to get back in')},
   end(why){const r=live();if(drill==='room'){drill='solo';if(R)R.room='';if(screen==='pause')rPause()}lobby=null;imReady=false;address('');if(r?.duel)duelEnd();if(coming){calledOff();show('online')}else if(screen==='online'){rOnline();focusFirst()}
     note({none:'There is no room with that code. Check it, or ask for a new link',full:'That room is full',elsewhere:'This room is open in another tab',lost:r&&!r.duel?'Connection lost. You can still finish this race':'Connection lost'}[why])}});
+hubOn({news(){rWho()},invite(m){if(m.mode==='duel'||COURSES[m.course])showAsk(m);else decline(m.p)},
+  sent(m){const w=wish?.p===m.to?wish:null;if(m.ok){wish=null;note(`Invite sent to ${w?.name||'them'}`);return}if(!w)return;if(m.why==='room'&&w.n++<5&&net.room()){setTimeout(sendWish,700);return}wish=null;askedP.delete(m.to);rWho();note(m.why==='full'?'The room is full':NOGO[m.why]?`${w.name} ${NOGO[m.why]}`:'That did not work. Try again in a minute')},
+  no(m){note(`${m.name} cannot join right now`)}});
 // ---- boot ----
 bindTouch($('#touch'));$('#tgas').hidden=save.autoGas;
 (async()=>{layout();requestAnimationFrame(frame);const m=$('#b-bar');try{await loadAssets(p=>m.value=p*.4);await getWorld(2,p=>m.value=.4+p*.6)}catch(e){console.error(e);$('#b-msg').textContent=location.protocol==='file:'?'Open the game through a web server (npm start), not straight from disk.':'Some artwork did not load. Check your connection and reload.';return}

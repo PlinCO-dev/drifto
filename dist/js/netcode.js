@@ -3,7 +3,7 @@
 // along its curve from the last message, so it is shown where it is, not where it was, and any error is eased away.
 import {locate,lateral} from './track.js';
 import {collide} from './physics.js';
-export const SEATS=4,RATE=20,SIZE=48;
+export const SEATS=6,RATE=20,SIZE=48;
 export const CODE='BCDFGHJKLMNPQRSTVWXZ23456789',LEN=4; // no vowels: codes never spell anything, and nothing looks like 0, O, 1 or I
 export const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,LEN);
 export const codeOk=s=>s.length===LEN&&[...s].every(c=>CODE.includes(c));

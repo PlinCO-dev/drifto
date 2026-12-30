@@ -37,12 +37,15 @@ const CATCH=.08,rate=s=>s.top*Math.sqrt(s.slide);
 const DRAFT=.13,ZONE=5200,TOW=900,HANG=.9; // extra pace, px before the finish where it starts, how far back it can catch a tow, seconds it lasts once past
 // People racing each other in very differently tuned cars: whoever has the fewer upgrades gets a stronger pull when behind, and
 // gets it sooner. A gap of up to FAIR levels is left alone; at FAIR+8 the help is at its fullest. Whoever is in front gets none.
-const FAIR=3,PULL=.03;
-export function handicap(people){const m=Math.max(...people.map(c=>c.tune||0));for(const c of people){c.under=people.length>1?cl((m-(c.tune||0)-FAIR)/8,0,1):0;if(c.under)c.help=Math.max(c.help??0,.45)}}
+// In an online room (room) the help is stronger, and there is a draft as well: close behind a car with far more upgrades, the
+// lesser one is pulled along and keeps the pull for a moment once past.
+const FAIR=3,PULL=.03,ROOM={pull:.045,draft:.05,near:520};
+export function handicap(people,room){for(const c of people)c.room=!!room;const m=Math.max(...people.map(c=>c.tune||0));for(const c of people){c.under=people.length>1?cl((m-(c.tune||0)-FAIR)/8,0,1):0;if(c.under)c.help=Math.max(c.help??0,.45)}}
 export function catchUp(cars,dt,T){let l=null;for(const c of cars)if(!c.done&&!c.lost&&(!l||c.s>l.s))l=c;
   for(const c of cars){const u=c.under||0,far=l&&c!==l&&!c.done?cl((l.s-c.s-220+130*u)/(700-260*u),0,1):0,slow=far?cl((rate(l.spec)/rate(c.spec)-1)/.15,0,1):0;let tow=0;
     if(T&&c.spec.id==='ap1'){const left=((T.loop?T.n*T.c.laps:T.raceLen)-c.prog)*T.d;c.zone=!c.done&&left<ZONE;if(c.zone&&cars.some(o=>o!==c&&!o.done&&o.s>c.s&&o.s-c.s<TOW))c.towT=HANG;else c.towT=Math.max(0,(c.towT||0)-dt);tow=c.zone&&c.towT>0?DRAFT:0;c.draft=tow>0}
-    c.cu=(c.cu||0)+(Math.max(far*((.35+.65*slow)*CATCH*(c.help??1)+u*PULL),tow)-(c.cu||0))*Math.min(1,dt*(tow?2.2:.8))}}
+    if(u&&c.room&&!tow){if(!c.done&&c.spd>150&&cars.some(o=>o!==c&&!o.done&&!o.lost&&(o.tune||0)-c.tune>FAIR&&o.s-c.s>40&&o.s-c.s<ROOM.near))c.slipT=HANG;else c.slipT=Math.max(0,(c.slipT||0)-dt);tow=c.slipT>0?ROOM.draft*u:0;if(c.spec.id!=='ap1'||tow)c.draft=tow>0;tow+=tow?far*u*ROOM.pull:0}
+    c.cu=(c.cu||0)+(Math.max(far*((.35+.65*slow)*CATCH*(c.help??1)+u*(c.room?ROOM.pull:PULL)),tow)-(c.cu||0))*Math.min(1,dt*(tow?2.2:.8))}}
 // ---- nitrous ----
 // A shot is NOS seconds of extra power. Fire one and steer into the inside rail of a bend, and the car hops the rail, cuts
 // across the corner and lands back on the road further along. Sliding slowly refills the bottle.
