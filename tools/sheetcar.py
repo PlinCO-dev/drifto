@@ -74,14 +74,30 @@ def paintmask(a,c,k,b):
         lab,n=nd.label(~q);sz=np.bincount(lab.ravel());small=sz<14;small[0]=False;q=q|(small[lab]&(L>.5*np.median(L[q])))
     return q,L
 WHITES=np.round([[min(255,e*f*(1.08 if f<1 and n==2 else 1)) for n,e in enumerate((238,240,244))] for f in(.42,.62,.82,1)]).astype(np.float32)
+BROAD=1.22 # how much wider than life: what the first cars measure on their sheets
 KIT=dict(ae86=5,rps13=5.5,s15=6,fd3s=6,jza80=5.5,r34=5) # how far the arches stand out
 RIMS=dict(ae86=(238,240,242),rps13=(198,204,212),s15=(222,176,82),fd3s=(238,240,242),jza80=(222,176,82),r34=(104,108,120))
 GT=dict(ae86=(-1,5),jza80=(0,1),r34=(0,1)) # the RX-7's wing, moved along and up by this much
 class Car:
     def __init__(s,id):
-        s.bare=id.endswith('_c');s.id=id;id=id.replace('_c','');s.kit=KIT[id[:-2]] if id.endswith('_k') else 0;s.c=c=LINES[id.replace('_k','')];s.img=np.asarray(Image.open(f"{ROOT}/tools/sheets/{id.replace('_k','')}.jpg").convert('RGB')).astype(np.float32);BOX.update(c.get('box',{}));s.V={k:view(s.img,BOX[k]) for k in (*VIEWS,*(('tq',) if c.get('tq') else ()))}
+        s.bare=id.endswith('_c');s.id=id;id=id.replace('_c','');s.kit=KIT[id[:-2]] if id.endswith('_k') else 0;s.c=c=LINES[id.replace('_k','')];s.img=np.asarray(Image.open(f"{ROOT}/tools/sheets/{id.replace('_k','')}.jpg").convert('RGB')).astype(np.float32);s.broaden();c=s.c;BOX.update(c.get('box',{}));s.V={k:view(s.img,BOX[k]) for k in (*VIEWS,*(('tq',) if c.get('tq') else ()))}
         s.cut={};s.worn={};s.dark={k:nd.gaussian_filter(lum(s.V[k][2]),.8) for k in VIEWS};s.lines();s.textures()
         if s.kit:s.fit(id[:-2])
+    # The game draws every car wider than life (WIDE in js/dims.js), because its slanting view makes them look thin. The first sheets were drawn that
+    # way; a car with 'real', half its width on the sheet, comes from a sheet that is true to life and gets its width here. Its wheels and pipes keep their shape. Most lamps come out round: the sheets draw them a little tall. For the others see 'rigid'
+    def broaden(s):
+        global TS
+        c=s.c;s.broad=1
+        if not c.get('real'):return
+        d=dims(s.id);w=s.broad=BROAD*d['wid']/2/(d['len']/400)/c['real'];s.c=c=dict(c);TS=.8925/w;c['fs']/=w;c['rs']/=w
+        if c.get('band'):c['band']*=w
+        if c.get('wing'):g=c['wing']=dict(c['wing']);g['path']=tuple((q[0]*w,*q[1:]) for q in g['path'])
+        if c.get('bump'):b=c['bump'];c['bump']=(b[0],b[1],b[2]*w,b[3])
+        if c.get('falcon'):b=c['falcon'];c['falcon']=(b[0],b[1],b[2]*w**.5)
+    def round(s,u,y,k): # where the drawing is looked up, so that what is listed in 'rigid' does not widen with the car: the bare panel next to it does. Each is (inner end of the give, first and last column, outer end of the give, rows), columns from the middle out
+        for x0,x1,x2,x3,y0,y1 in s.c.get('rigid',{}).get(k,()):
+            m,h=(x1+x2)/2,(x2-x1)/2;h1=h*s.c['rigid'].get('to',1/s.broad);t=np.clip(np.minimum(y-y0,y1-y)/10+1,0,1);u=u+t*np.interp(u,(x0,m-h1,m+h1,x3),(0,h1-h,h-h1,0))
+        return u
     def fit(s,b): # what a kitted car gets from elsewhere
         W=s.c['wheel'];t=s.T['wside'];H,w=t.shape[:2];Y,X=np.mgrid[0:H,0:w];X=X/K;Y=Y/K+BOX['side'][1]
         for x in W[:2]:m=np.hypot(X-x,Y-W[2])<W[4]+.6;l=lum(t[...,2:])[m];t[m,1]=0;t[m,2:]=np.clip((l/np.percentile(l,96))[:,None]**.8*A(RIMS[b]),0,255)
@@ -161,7 +177,7 @@ class Car:
             if k=='rear': # the tailpipes are solid: behind them it is dark
                 Y,X=np.mgrid[0:L.shape[0],0:L.shape[1]];a,q=a.copy(),q.copy()
                 for x,y,r,_ in c.get('pipe',()):
-                    d=np.sign(mid-x)*r*.9;m=(np.hypot((X+b[0]-x)/c.get('oval',1),Y+b[1]-y)<r+3)|(np.hypot(X+b[0]-x-d,Y+b[1]-y-r*.25)<r+1.5);a[m]=(20,21,27);q[m]=False
+                    d=np.sign(mid-x)*r*.9;m=(np.hypot((X+b[0]-x)/c.get('oval',1),Y+b[1]-y)<r+3)|(np.hypot((X+b[0]-x-d*c.get('oval',1))/c.get('oval',1),Y+b[1]-y-r*.25)<r+1.5);a[m]=(20,21,27);q[m]=False
             if k in('side','rear'):a,q,L=s.nogap(a,q,L,k)
             s.T[k]=s.tex(*(s.unink(a,q,L,k,dict(side=s.crest,front=(np.concatenate(s.f),),rear=(s.r,))[k]) if k!='top' and k not in c.get('asdrawn',()) else (a,q,L)),base);g=a.copy()
             if k!='top':
@@ -271,7 +287,7 @@ class Car:
             for sg in((1,-1) if both else (1,)):
                 def f(k):
                     if k=='tq':return (P[...,11:13]-A(BOX['tq'][:2]))*K # it shows one side only: the other wears the same
-                    k=k if k in VIEWS else k[1:];i=3+2*VIEWS.index(k);u=P[...,i];return np.stack([(u if k=='side' else mid[k]+u*sg*(-1 if k=='front' else 1))-BOX[k][0],P[...,i+1]-BOX[k][1]],-1)*K
+                    k=k if k in VIEWS else k[1:];i=3+2*VIEWS.index(k);u=s.round(P[...,i],P[...,i+1],k);return np.stack([(u if k=='side' else mid[k]+u*sg*(-1 if k=='front' else 1))-BOX[k][0],P[...,i+1]-BOX[k][1]],-1)*K
                 Q=P[...,:3].copy();Q[...,1]*=sg;v=np.concatenate([Q,f(t),f(t2) if t2 else 0*Q[...,:2],(w if t2 else 0*Q[...,0])[...,None],*(() if not weave or t[0] in 'gwx' else (1+0*Q[...,:1],*((pq[0][...,None],pq[1][...,None]) if pq else (P[...,:1],P[...,1:2]*sg)))) ],-1);v=v.reshape(-1,v.shape[-1]).astype(np.float32);i=np.arange(n*m).reshape(n,m);a,b,d,e=(x.ravel() for x in(i[:-1,:-1],i[:-1,1:],i[1:,:-1],i[1:,1:]));I=np.r_[np.stack([a,b,d],1),np.stack([b,e,d],1)]
                 p=v[:,:3];N=np.cross(p[I[:,1]]-p[I[:,0]],p[I[:,2]]-p[I[:,0]]);o=(p[I].mean(1)-A([214,0,45])) if out is None else A(out)*A([1,sg,1]);I=I[:,[0,2,1]] if (N*o).sum()<0 else I;far=lambda n:ti('far'+n if sg>0 and 'far'+n in s.T else n);s.M.append((v,I,far(t),far(t2) if t2 else -1,flags))
         s.add=add;cr=s.crest
@@ -286,12 +302,12 @@ class Car:
             P=s.coons(F,B,s.centre(F[0],B[0]),S,50,50)
             if eye:p,q=np.mgrid[0:1:50j,0:1:50j];i=3+2*VIEWS.index(v);P[...,i]=q*((k0[0]-mid[v])*(1-p)+(k1[0]-mid[v])*p);P[...,i+1]=(1-p)*(r0+(k0[1]-r0)*q**2)+p*(r1+(k1[1]-r1)*q**2) # the same four corners in that view
             add(P,'g'+v if eye else 'gtop')
-        if c.get('open'):s.cockpit(add,eye);s.wall(add);s.wheels(add);s.solid=len(s.M);s.lines_of_ink();s.box(70,352,-60,60,G-float(np.interp(210,s.d['bot'][:,0],s.d['bot'][:,1]))+1,56);s.pipes();s.mirrors(add,eye);return s
+        if c.get('open'):s.cockpit(add,eye);s.wall(add);s.wheels(add);s.solid=len(s.M);s.lines_of_ink();s.box(70,352,-60*s.broad,60*s.broad,G-float(np.interp(210,s.d['bot'][:,0],s.d['bot'][:,1]))+1,56);s.pipes();s.mirrors(add,eye);return s
         # the side of the cabin, from the edge of the roof down to the foot of the windows
         R=np.concatenate([s.rail[0],s.rail[1][1:],s.rail[2][1:]]);x=np.linspace(R[0,0],R[-1,0],160);hi,lo=(np.stack([np.interp(x,q[:,0],q[:,e]) for e in range(11)],1) for q in(R,cr[1]));t=np.linspace(0,1,26)[None,:,None];P=hi[:,None]*(1-t)+lo[:,None]*t;P[...,1]+=12*(t*(1-t))[...,0]*np.clip((hi[:,2]-lo[:,2])/20,0,1)[:,None];P[...,6]+=1.2*t[...,0]**8+1.1*(1-t[...,0])**6;add(P,'cside',pq=(P[...,0],P[...,2]))
         s.wall(add);s.wheels(add)
         if s.kit:s.flares()
-        s.solid=len(s.M);s.lines_of_ink();s.box(70,352,-60,60,G-float(np.interp(210,s.d['bot'][:,0],s.d['bot'][:,1]))+1,56);s.pipes();s.mirrors(add,eye);n0=len(s.M);s.wing(add);s.M[n0:]=[(*m[:-1],m[-1]|32) for m in s.M[n0:]];return s # the box: something dark behind the wheels
+        s.solid=len(s.M);s.lines_of_ink();s.box(70,352,-60*s.broad,60*s.broad,G-float(np.interp(210,s.d['bot'][:,0],s.d['bot'][:,1]))+1,56);s.pipes();s.mirrors(add,eye);n0=len(s.M);s.wing(add);s.M[n0:]=[(*m[:-1],m[-1]|32) for m in s.M[n0:]];return s # the box: something dark behind the wheels
     def tube(s,P,r1,r2,col,both=True): # a bar along a line: r1 flat, r2 upright
         P=A(P)[:,:3];T=np.gradient(P,axis=0);T/=np.linalg.norm(T,axis=1)[:,None];a=np.cross(T,[0,0,1.]);a/=np.maximum(np.linalg.norm(a,axis=1),1e-6)[:,None];b=np.cross(a,T);n=len(P);m=12;w=np.arange(m)*2*np.pi/m;k=np.clip(np.minimum(np.arange(n),np.arange(n)[::-1])/2.+.5,0,1)[:,None,None]
         v=P[:,None]+(a[:,None]*np.cos(w)[None,:,None]*r1+b[:,None]*np.sin(w)[None,:,None]*r2)*k;I=[]
@@ -543,7 +559,7 @@ class Car:
             b=float(np.interp(x,s.OX(O[:,1]),(O[:,0]-TC)/TS))-4+s.kit*.85;s.wo.append(b);a=np.linspace(0,2*np.pi,49)[:,None];r=np.linspace(0,wr,9)[None];add(s.pt(x+r*np.cos(a),b,G-wy+r*np.sin(a)),'wside',flags=1)
             e=np.arange(48);w_=a[:-1,0]
             for sg in(1,-1):s.plain(np.r_[[(x,sg*(b-5),G-wy)],np.stack([x+(wr-1)*np.cos(w_),0*w_+sg*(b-5),G-wy+(wr-1)*np.sin(w_)],1)],np.stack([0*e,e+1,(e+1)%48+1],1)) # not to be seen from inside
-            w=np.linspace(0,24,4)[None];add(s.pt(x+wr*np.cos(a)+0*w,b-w+0*a,G-wy+wr*np.sin(a)+0*w,side=(x+(wr-3)*np.cos(a)+0*w,wy-(wr-3)*np.sin(a)+0*w)),'wside',flags=1)
+            w=np.linspace(0,24*s.broad,4)[None];add(s.pt(x+wr*np.cos(a)+0*w,b-w+0*a,G-wy+wr*np.sin(a)+0*w,side=(x+(wr-3)*np.cos(a)+0*w,wy-(wr-3)*np.sin(a)+0*w)),'wside',flags=1)
     def hollow(s): # in the picture of the corner the wheel is drawn too: there the model's own wheel is to be seen
         x,wy,wr=(s.c['wheel'][k] for k in(1,2,3));M=s.shot[0];T=s.T['tq'];H,W=T.shape[:2];Y,X=np.mgrid[0:H,0:W];b0=90.;h=np.linalg.inv(np.stack([M[:,0],M[:,2],M[:,3]-M[:,1]*b0],1));q=h@np.stack([(X.ravel()+.5)/K+BOX['tq'][0],(Y.ravel()+.5)/K+BOX['tq'][1],np.ones(H*W)]);x1=(q[0]/q[2]).reshape(H,W);z1=(q[1]/q[2]).reshape(H,W);r=np.hypot(x1-x,z1-(G-wy))/wr
         p=T[...,1]>.5;T[...,0]=np.where(~p&(nd.distance_transform_edt(~p)>1.6*K)&(r<1.3)&(x1<x+1.22*wr),0,T[...,0]);t=s.c['tq'].get('flat')
@@ -601,7 +617,7 @@ def render(car,st,frames=None,mul=1,**o):
         w=2*np.pi*a/st['n'];c,n=np.cos(w),np.sin(w);e=np.array([-t*n,t*c,q])/np.hypot(t,q);C.append([-U*c,-U*n,0,U*c*214+X,-U*q*n,U*q*c,-U*t,U*q*n*214+Y,0,0,0,1,*e,0,*e,0,*([-U*c,-U*n,-U*l[0]/l[2],U*c*214+X,-U*q*n,U*q*c,-U*q*l[1]/l[2],U*q*n*214+Y] if st.get('shadow',1) else [0]*8)])
     return draw(car,C,st['w']*k,st['h']*k,**o)
 def heights(car): # the body without wing and mirrors from above, on a grid of 2 units: decals and lights lie on it
-    nx,ny=211,104;h=np.zeros((ny,nx))
+    nx,ny=211,104 if car.broad==1 else 116;h=np.zeros((ny,nx))
     for v,I,*_ in car.M[:car.solid]:
         p=v[:,:3];a=p[I];q=np.concatenate([a.reshape(-1,3),*((a*A(w)[None,:,None]).sum(1) for w in((.5,.5,0),(0,.5,.5),(.5,0,.5),(1/3,1/3,1/3)))]);i=np.clip(((q[:,1]+ny)/2).astype(int),0,ny-1);j=np.clip(((q[:,0]+2)/2).astype(int),0,nx-1);np.maximum.at(h,(i,j),q[:,2])
     return nd.grey_closing(np.pad(h,2),(3,3))[2:-2,2:-2][:,::-1],(214-(-2+nx)) # columns run forward
