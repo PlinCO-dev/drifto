@@ -1,0 +1,9 @@
+// High def paint in a long race: eight cars turning for four minutes with a stand-in for the background painter. A car never goes missing once shown, and the pictures kept stay within bounds.
+const flush=[],made=[];globalThis.document={createElement:()=>{const c={width:0,height:0,getContext:()=>({putImageData(){}}),addEventListener(){}};made.push(c);return c}};globalThis.ImageData=class{constructor(a,b,c){if(typeof a==='number'){this.width=a;this.height=b;this.data=new Uint8ClampedArray(a*b*4)}else{this.data=a;this.width=b;this.height=c}}};
+import fs from 'node:fs';const R=new URL('../',import.meta.url).pathname;globalThis.fetch=async u=>({ok:true,arrayBuffer:async()=>{const b=fs.readFileSync(R+u);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}});
+let jobs=0;globalThis.Worker=class{postMessage({n,job}){jobs++;flush.push(()=>this.onmessage({data:{n,w:job.V.w,h:job.V.h,px:new ArrayBuffer(job.V.w*job.V.h*4)}}))}terminate(){}};
+const h=await import('../js/hd.js');await import('../js/assets.js');h.HD.on=true;const ids=['ae86','rps13','s15','fd3s','ap1','jza80','r34','hcat'];await Promise.all(ids.map(i=>h.load('cars',i)));
+const mk=(id,look,f)=>(src,x,y,w,hh,geo)=>({id,src,look,f,V:{w,h:hh,ax:0,ay:0,geo,n:96,t:.62,z:3,one:1,g:1,wide:1}});let blank=0,exact=0,n=0,maxjob=0;const a=ids.map(()=>Math.random()*96);
+for(let t=0;t<60*240;t++){h.newFrame();ids.forEach((id,i)=>{a[i]=(a[i]+(Math.sin(t/90+i*2)+.3)*.5+96)%96;const f=a[i]|0;const q=h.heading('cars',id,'#c01020',f,mk(id,'#c01020',f),true);n++;if(!q&&t>30)blank++;if(q?.c.width===0)blank+=1e6;exact+=q&&Math.abs(q.w)>0?1:0});if(t%2)flush.splice(0,2).forEach(f=>f())}
+const mb=made.reduce((a,c)=>a+c.width*c.height*4,0)/1048576,bad=blank||mb>70||jobs<100;
+console.log(`${bad?'FAIL':'ok  '} high def paint: ${n} draws, ${blank} without a picture, ${mb.toFixed(0)} MB kept`);process.exit(bad?1:0);
