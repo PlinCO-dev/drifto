@@ -398,10 +398,10 @@ class Car:
         for i in range(n0,len(s.M)):v,I,a,b,f=s.M[i];s.M[i]=(v,I[z],a,b,f)
     def plain(s,v,I,col=(24,24,30),flags=5):v=A(v);s.M.append((np.concatenate([v,np.broadcast_to(A(col),(len(v),3)),np.zeros((len(v),2))],1).astype(np.float32),A(I).astype(int),0,-1,flags))
     def box(s,x0,x1,b0,b1,z0,z1,col=(24,24,30)):F=A([(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]).astype(int);s.plain([(X,Y,Z) for X in(x0,x1) for Y in(b0,b1) for Z in(z0,z1)],np.r_[F[:,[0,1,2]],F[:,[0,2,3]]],col)
-    def pipes(s): # open tubes with a bright lip
+    def pipes(s): # open tubes with a bright lip. oval: wider than high, with flat sides
         for x,y,r,tip in s.c.get('pipe',()):
             z=float(s.lift1(y));b=(x-RM)/s.c['rs'];r=(r+1)/RS;n=20;o=s.out[len(s.out)//2:];tip=min(tip,float(np.interp((abs(b)+r*.6)*TS,o[::-1,0]-TC,s.OX(o[::-1,1])))) # no further out than the bumper above it
-            a=np.linspace(0,2*np.pi,n+1);ring=lambda x,r:np.stack([0*a+x,b+r*np.cos(a),z+r*np.sin(a)],1);h=np.sin((a[1:]+a[:-1])/2)
+            a=np.linspace(0,2*np.pi,n+1);ov=s.c.get('oval');e=lambda v:np.sign(v)*np.abs(v)**.55 if ov else v;ring=lambda x,r:np.stack([0*a+x,b+r*(ov or 1)*e(np.cos(a)),z+r*e(np.sin(a))],1);h=np.sin((a[1:]+a[:-1])/2)
             for (x0,r0),(x1,r1),col in(((tip-22,r*.9),(tip-9,r*.94),lambda h:38+14*h),((tip-9,r*.94),(tip-3,r),lambda h:58+26*h),((tip-3,r),(tip,r),lambda h:84+40*h),((tip,r),(tip+.25,r*.79),lambda h:178+34*h),((tip+.25,r*.79),(tip-6,r*.74),lambda h:26-8*h),((tip-6,r*.74),(tip-6,0),lambda h:14)):
                 P,Q=ring(x0,r0),ring(x1,r1)
                 for i in range(n):g=col(h[i]);s.plain([P[i],P[i+1],Q[i+1],Q[i]],[(0,1,2),(0,2,3)],(g*1.01,g,g*.99+3))
