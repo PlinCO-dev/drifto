@@ -2,7 +2,7 @@ import {ATLAS} from './atlas.js';
 import {CARS} from './data.js';
 import {tint} from './tint.js';import {WHEELS} from './wheels.js';
 import {livery,WEAVE,weaveOf} from './liveries.js';import {SHAPES,TALL} from './shapes.js';import {DIM,U,WIDE,spriteScale,KITTED,kit} from './dims.js';
-import {mk} from './canvas.js';import {loadSprite} from './sprite.js';import {HD,artOf,heading,put,load,fine} from './hd.js';import {GLYPHS} from './glyphs.js';
+import {mk} from './canvas.js';import {loadSprite} from './sprite.js';import {HD,artOf,heading,put,load,fine,palette} from './hd.js';import {GLYPHS} from './glyphs.js';
 const K=.62;export const A={cars:{}};export const CELL=132,GRID=12,FR=96,AX=56,AY=67;
 export async function loadAssets(prog){let n=0;const tot=CARS.length+3,tick=v=>{prog?.(++n/tot);return v};
   await Promise.all([loadSprite('assets/props.png',true).then(i=>{A.propPx=i;A.props=sheet(new ImageData(new Uint8ClampedArray(i.px),i.w,i.h));tick()}),(document.fonts?.load('16px DotGothic16','峠ア0')||Promise.resolve()).catch(()=>{}).then(tick),...CARS.map(c=>loadSprite(`assets/cars/${c.id}.png`).then(i=>{A.cars[c.id]=tick(i)}))])}
@@ -11,7 +11,7 @@ export const loadKits=()=>need(KITTED.map(kit));
 // art for cars that are not loaded at the start: the kitted ones and any that were won
 const coming={};export const need=ids=>Promise.all(ids.filter(k=>!A.cars[k]).map(k=>coming[k]??=loadSprite(`assets/cars/${k}.png`).then(i=>{A.cars[k]=i},e=>{delete coming[k];throw e})));
 // a phone short of memory can empty a canvas: fill it again
-function sheet(im){const c=mk(im.width,im.height),g=c.getContext('2d'),put=()=>g.putImageData(im,0,0);put();c.addEventListener('contextrestored',put);return c}
+export function sheet(im){const c=mk(im.width,im.height),g=c.getContext('2d'),put=()=>g.putImageData(im,0,0);put();c.addEventListener('contextrestored',put);return c}
 const cache=new Map(),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 // sprites store paint as brightness steps; give them a colour. look = '#paint', '#paint|livery' or '#paint|livery|wheels'
 const lum=c=>c[0]*.3+c[1]*.59+c[2]*.11,ramps=new Map(),ramp=h=>{let r=ramps.get(h);if(!r)ramps.set(h,r=tint(rgb(h)));return r};
@@ -26,7 +26,10 @@ const RACE={n:FR,g:GRID,w:CELL,h:CELL,ax:AX,ay:AY,t:K,z:1},SHOW={n:32,g:8,w:204,
 const carbon=(id,L,hex,mm,fine)=>{if(id!=='a90'||L?.base||L?.kit)return L;const c=L?.c||[],n=c.length;return{c:[...c,...weaveOf(rgb(hex),fine)],f:p=>L?.f(p)||n+WEAVE(p,mm)}};
 // one heading of the high definition art, in its paint
 const FINE={cars:[RACE,3],garage:[SHOW,2],podium:[PODIUM,2]};
-const hd=(set,id,look,f,hurry)=>{const[V,k]=FINE[set];return heading(set,artOf(id,look),look,f,(src,x,y,w,h,geo)=>dye(id,src,look,{...V,wide:WIDE,one:1,g:1,w,h,ax:V.ax*k-x,ay:V.ay*k-y,z:V.z*k,geo},f),hurry)};
+const hd=(set,id,look,f,hurry)=>{const[V,k]=FINE[set];return heading(set,artOf(id,look),look,f,(src,x,y,w,h,geo)=>({id,src,look,f,V:{...V,wide:WIDE,one:1,g:1,w,h,ax:V.ax*k-x,ay:V.ay*k-y,z:V.z*k,geo}}),hurry)};
+// one High def heading as plain pixels: called here, or by the background painter (js/dye-worker.js)
+export const stain=j=>dye(j.id,j.src,j.look,{...j.V,raw:1},j.f);
+palette(stain,sheet);
 const hdPut=(g,set,id,look,f,x,y,hurry)=>{const q=HD.on&&hd(set,id,look,f,hurry);if(!q)return false;const[V,k]=FINE[set];put(g,q,k,V.ax,V.ay,x,y);return true};
 // a car in a race
 export function paintCar(g,id,look,a,x,y){if(g.getTransform().a<2||!hdPut(g,'cars',id,look,frameOf(a),x,y,true))drawCar(g,carSheet(id,look),a,x,y)}
@@ -50,7 +53,7 @@ function dye(id,src,look,V,only=-1){const[hex,liv,wh]=look.split('|'),rim=WHEELS
         pt.tow=V.one&&id==='a90'?src.pal[ix][2]===255?2:1:0;const k=!step[ix]&&(pt.a>.5||!V.geo&&(pt.x<.07||pt.side))?0:L.f(pt)|0;if(k){let v=Math.abs(b);if(L.metal){const e=(X*.8+Y*1.3+f*(V.n===96?1.7:5.1))/23;const t=e-Math.floor(e);if(v>50)v=Math.min(255,v+(t<.1?96:t<.2?44:t>.6&&t<.78?-26:0))}c=R[Math.min(R.length,k)-1][v]}}
       d[(oy+y)*w+ox+x]=c}
     if(rim)wheels(f)}
-  return sheet(im);
+  return V.raw?im:sheet(im);
   // Fits other wheels: works out where the line of sight through each pixel meets the wheel faces on the near side.
   function wheels(f){const fx=V.one?0:(f%V.g)*V.w,fy=V.one?0:(f/V.g|0)*V.h,ox=only<0?fx:0,oy=only<0?fy:0,ang=f/V.n*Math.PI*2,ca=Math.cos(ang),sa=Math.sin(ang);if(Math.abs(ca)<.05)return;
     const D=DIM[id],q=V.q||1,wd=V.wide||WIDE,side=Math.sign(ca),J=V.geo,wr=J?J.wz:D.tyre/2,rr=J?J.rr*1.04:wr*.76,F=WHEELS[wh].f;

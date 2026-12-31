@@ -23,16 +23,18 @@ export function sizeView(v,dw,dh,more=1){const wide=dw>dh,s=Math.max(1,Math.roun
 export function drawWorld(v,R,alpha,scr,box){
   let g=v.cv.getContext('2d');const{T,W}=R,c=T.c,w=v.w,h=v.h,t=R.time;g.imageSmoothingEnabled=false;newFrame();
   const sh=R.reduced?0:v.shake*v.shake*5,cx=Math.round(v.cx+Math.sin(t*71)*sh),cy=Math.round(v.cy+Math.cos(t*83)*sh);
-  g.globalAlpha=1;g.globalCompositeOperation='source-over';W.draw(g,cx,cy,w,h);if(v.k>1){let X=0,Y=0;if(v.direct){g=scr;g.save();g.beginPath();g.rect(...box);g.clip();[X,Y]=box}else g=v.hd.getContext('2d');
-    g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;g.setTransform(1,0,0,1,X,Y);g.drawImage(v.cv,0,0,w*v.k,h*v.k);g.setTransform(v.k,0,0,v.k,X,Y)}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';W.draw(g,cx,cy,w,h);
   const vis=(x,y,m)=>x>cx-m&&y>cy-m&&x<cx+w+m&&y<cy+h+m;
-  // ghost car
-  const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;paintCar(g,R.ghost.car,'#8ad8ff',gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
-  const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;paintCar(g,R.leader.car,'#ffcc33',la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
+  // what lies under the cars is drawn with the scenery, at its own size: a quarter of the dots or fewer in High def
   const plain=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||lo&&!p.big||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=(p.col?smokeSet(p.col):plain)[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a*(lo?.5:1);g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
   parts(true); // big smoke lies on the road, under the cars
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
+  if(v.k>1){let X=0,Y=0;if(v.direct){g=scr;g.save();g.beginPath();g.rect(...box);g.clip();[X,Y]=box}else g=v.hd.getContext('2d');
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;g.setTransform(1,0,0,1,X,Y);g.drawImage(v.cv,0,0,w*v.k,h*v.k);g.setTransform(v.k,0,0,v.k,X,Y)}
+  // ghost car
+  const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;paintCar(g,R.ghost.car,'#8ad8ff',gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
+  const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;paintCar(g,R.leader.car,'#ffcc33',la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
   for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air||k.h>1){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}paintCar(g,k.spec.art||k.spec.id,k.paint,k.a+k.w*alpha,x,y);if(k.paint.split('|')[1]==='gold')glint(g,x,y,R.reduced?.2:R.time);
     if(k.brake>.1||k.hb){const ca=Math.cos(k.a),sa=Math.sin(k.a);g.globalCompositeOperation='lighter';const re=k.spec.hl-3,tw=k.spec.hwid-4;for(const s of[-tw,tw]){const X=Math.round(x-ca*re-sa*s),Y=Math.round(y-sa*re+ca*s-7);g.fillStyle='#a01410';g.fillRect(X-2,Y-1,5,3);g.fillStyle='#ff5030';g.fillRect(X-1,Y,3,1)}g.globalCompositeOperation='source-over'}}
