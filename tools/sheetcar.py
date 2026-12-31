@@ -143,6 +143,8 @@ class Car:
         if c.get('ends'):e=A(c['ends']);m=rows>=e[0,0];W[m]=np.where(rows[m]<e[-1,0],np.interp(rows[m],e[:,0],e[:,1]),-1) # the corners of the tail, where the wing covers them: (row, half width)
         if c.get('calm'):r0,r1,e=c['calm'];m=(rows>=r0)&(rows<=r1);k=np.polyfit(rows[m],W[m],4,w=np.where((rows[m]<r0+4)|(rows[m]>r1-4),6,1));W[m]=np.polyval(k,rows[m]) # a flank whose outline has steps from handles and mouldings: one smooth bow
         m=W>0;rows=rows[m];W=nd.gaussian_filter1d(W[m],1.2)-.3;P=np.r_[[[TC,rows[0]+.5]],np.stack([TC+W,rows+.0],1),[[TC,rows[-1]-.5]]];s.out=along(P,700)
+        if c.get('even'): # the outline spread evenly over the length of the car, not by okeys, which can squeeze the round corners flat where the top view and the side view disagree. The number: how deep the tail's corners are, of what the sheet has
+            x0,x1=ok[0,1],ok[-1,1];r=s.out[:,1];x=x0+(r-r[0])/(r.max()-r[0])*(x1-x0);d=(x1-x)/(x1-x0);t=np.clip((d-.12)/.25,0,1);x=x1-(x1-x)*(c['even']+(1-c['even'])*t*t*(3-2*t));s.out=along(np.stack([s.out[:,0],s.Orow(x)],1),700)
         # where the sheet has ink on the line, in the views that show it: panel gaps are drawn as lines of their own
         def inked(P,views): # how much darker the line is than what lies on both sides of it
             o=np.zeros(len(P));low=np.zeros(len(P));q=np.arange(-5,5.1,.5)
