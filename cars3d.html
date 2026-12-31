@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D cars</title>
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#dfe3e8;color:#1c1d24;font:16px/1.4 system-ui,sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:focus-visible,button:focus-visible{outline:3px solid #2446b4;outline-offset:-3px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;overflow-x:auto;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}button{flex:none;min-height:44px;padding:0 14px;border:1px solid #9aa3b0;border-radius:6px;background:#fff;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#1c1d24;color:#fff;border-color:#1c1d24}
+header{position:fixed;left:16px;top:14px;pointer-events:none}h1{font-size:20px;margin:0}p{margin:2px 0 0;font-size:14px;color:#4c5361}</style></head>
+<body><canvas id="c" tabindex="0" aria-label="3D car. Drag or use the arrow keys to turn it, scroll to zoom."></canvas><header><h1 id="n"></h1><p id="i"></p></header><nav id="l" aria-label="Cars"></nav>
+<script type="module">
+// Turntable for the 3D cars. A working page only: tools/build.mjs leaves it out of the game.
+import{createStage}from'./js/car3d.js';
+const CARS={ae86:'AE86 Trueno',rps13:'180SX',s15:'Silvia S15',fd3s:'RX-7 FD3S',ap1:'S2000',jza80:'Supra JZA80',r32:'Skyline R32 GT-R',r34:'Skyline R34 GT-R',bk:'Genesis Coupe',a90:'GR Supra A90',a90gt:'GR Supra A90, GT wing'};
+const $=i=>document.getElementById(i),c=$('c'),st=createStage(c),have={};let car,yaw=.72,pitch=.22,dist=8.4,dirty=1,want;
+async function show(id){want=id;for(const b of $('l').children){b.setAttribute('aria-pressed',b.dataset.id===id);if(b.dataset.id===id)b.scrollIntoView({inline:'center',block:'nearest'})}$('n').textContent=CARS[id];$('i').textContent='Loading';
+  try{const m=await(have[id]??=st.load(`models/${id}.glb`));if(want!==id)return;car=m;dirty=1;$('i').textContent=m.tris.toLocaleString('en')+' triangles. Drag to turn, scroll or pinch to zoom.'}catch(e){delete have[id];if(want===id)$('i').textContent='Could not load this car: '+e.message}history.replaceState(0,'','#'+id)}
+for(const id in CARS){const b=document.createElement('button');b.textContent=CARS[id];b.dataset.id=id;b.addEventListener('click',()=>show(id));$('l').append(b)}
+const at=new Map();let gap=0;const turn=(x,y)=>{yaw-=x;pitch=Math.max(-.05,Math.min(1.57,pitch+y));dirty=1},zoom=k=>{dist=Math.max(5,Math.min(24,dist*k));dirty=1};
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);at.set(e.pointerId,[e.clientX,e.clientY]);gap=0});
+c.addEventListener('pointermove',e=>{const o=at.get(e.pointerId);if(!o)return;at.set(e.pointerId,[e.clientX,e.clientY]);if(at.size===1)turn((e.clientX-o[0])*.008,(e.clientY-o[1])*.006);else{const[a,b]=[...at.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/d);gap=d}});
+for(const k of['pointerup','pointercancel'])c.addEventListener(k,e=>{at.delete(e.pointerId);gap=0});
+c.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+c.addEventListener('keydown',e=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k){turn(...k);e.preventDefault()}else if(e.key==='+'||e.key==='=')zoom(.9);else if(e.key==='-')zoom(1.1)});
+addEventListener('resize',()=>dirty=1);
+(function tick(){if(dirty&&car){dirty=0;const r=Math.min(2,devicePixelRatio||1),w=innerWidth*r|0,h=innerHeight*r|0;if(c.width!==w||c.height!==h){c.width=w;c.height=h}st.draw(car,{yaw,pitch,dist:dist*Math.max(1,.75*h/w),ink:1.3*r})}requestAnimationFrame(tick)})();
+show(CARS[location.hash.slice(1)]?location.hash.slice(1):'s15');
+</script></body></html>
