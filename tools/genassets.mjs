@@ -6,7 +6,8 @@ const C=132,AX=56,AY=67,N=96,G=12; // race sprites: cell px, anchor, headings, g
 const BW=204,BH=216,BX=88,BY=120,BN=32,BG=8,BS=2.5/1.6; // garage sprites: bigger and tilted towards the viewer
 // podium sprites: face-on, from a low camera, lit from the front (js/assets.js: PODIUM must match)
 const PW=200,PH=112,PX=100,PY=78,PN=64,PG=8,LOW={wide:1.06,tilt:.95,squash:.31,fine:3,shadow:0,light:[-.42,.42,.8].map(v=>v/Math.hypot(.42,.42,.8))};
-if(only!=='props'&&only!=='kits')for(const id in CARS){if(CARS[only]&&id!==only)continue;const v=buildCar(id);
+const ALL=[...Object.keys(CARS),...Object.keys(KITS).map(k=>k+'_k')]; // a kitted car is its car's id with _k behind it
+if(only!=='props')for(const id of ALL){if(only&&id!==only&&only!=='cars')continue;const b_=id.replace('_k',''),v=buildCar(b_,b_===id?undefined:KITS[b_]);
   const pd=new Uint8Array(PW*PG*PH*(PN/PG)*4);for(let a=0;a<PN;a++)blit(pd,PW*PG,v.cel(a/PN*Math.PI*2,PW,PH,PX,PY,{...LOW,scale:spriteScale(id)*2}),PW,PH,(a%PG)*PW,(a/PG|0)*PH);
   writePNG(root+`assets/podium/${id}.png`,PW*PG,PH*(PN/PG),pd);if(process.argv[3]==='podium'){console.log(id);continue}
   if(process.argv[3]!=='garage'){const o=new Uint8Array(C*G*C*(N/G)*4);
@@ -14,8 +15,6 @@ if(only!=='props'&&only!=='kits')for(const id in CARS){if(CARS[only]&&id!==only)
   writePNG(root+`assets/cars/${id}.png`,C*G,C*(N/G),o)}
   const b=new Uint8Array(BW*BG*BH*(BN/BG)*4);for(let a=0;a<BN;a++)blit(b,BW*BG,v.cel(a/BN*Math.PI*2,BW,BH,BX,BY,{wide,scale:spriteScale(id)*BS,tilt:.86}),BW,BH,(a%BG)*BW,(a/BG|0)*BH);
   writePNG(root+`assets/garage/${id}.png`,BW*BG,BH*(BN/BG),b);console.log(id)}
-// the same cars in their body kits, race sprites only: 'kits' redraws them all, 'kits s15' one
-if(!only||only==='kits')for(const id in KITS){if(process.argv[3]&&process.argv[3]!==id)continue;const v=buildCar(id,KITS[id]),o=new Uint8Array(C*G*C*(N/G)*4);for(let a=0;a<N;a++)blit(o,C*G,v.cel(a/N*Math.PI*2,C,C,AX,AY,{wide,scale:spriteScale(id)}),C,C,(a%G)*C,(a/G|0)*C);writePNG(root+`assets/cars/${id}_k.png`,C*G,C*(N/G),o);console.log(id,'kit')}
 if(!only||only==='props'){const list=[];
   for(const id in PROPS){const v=PROPS[id](),angs=FACING[id]||[0];angs.forEach((ang,i)=>{
     const R=Math.ceil(Math.hypot(v.w,v.d)/2)+2,hx=angs.length>1?R:Math.ceil(v.w/2)+2,hy=angs.length>1?R:Math.ceil(v.d/2)+2,up=Math.ceil(v.h*K);

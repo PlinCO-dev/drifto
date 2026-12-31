@@ -4,6 +4,7 @@
 // tacho sits on, big: the tacho is the larger dial, face / ink / needle / ring colours, lit: colour of the lettering at night,
 // hot: speed from which the numbers turn amber, kind: anything other than two round dials.
 const F=(unit,vmax,rmax,red,tach,o={})=>({unit,vmax,rmax,red,tach,face:'#14161d',ink:'#f2f2ea',needle:'#ff6a28',ring:'#3a3f4c',lit:'#a8f0b8',...o});
+import {KITTED,kit} from './dims.js';
 export const FACTORY={
  ae86:F('k',180,8,7.6,'r',{hot:100}),
  rps13:F('k',180,9,7.5,'r'),
@@ -22,8 +23,10 @@ export const FACTORY={
  c6:F('m',200,8,7,'r',{ring:'#8a909c',needle:'#ff3030',lit:'#c8f0ff'}),
  viper:F('m',200,7,6,'r',{face:'#eeeee6',ink:'#1c1e28',needle:'#e02820',ring:'#5a606c',lit:'#1c1e28'}),
  s550:F('m',160,8,6.8,'l',{ring:'#c8ccd4',lit:'#a8e0ff',needle:'#ff4030'}),
+ a90:F('k',200,8,7,'l',{big:1,ring:'#c8202c',needle:'#ff3a30',lit:'#e8f0ff'}),
  hcat:F('m',200,8,6.2,'l',{ring:'#a02420',needle:'#ff3028',ink:'#f2f2ea',lit:'#ff6a5a'}),
 };
+for(const id of KITTED)FACTORY[kit(id)]=FACTORY[id];
 // For sale. Bought once, they fit every car, and each car remembers which one it has. They keep the car's own redline and units.
 export const DIALS={
  bar:{name:'Pixel bar',info:'The plain readout the game started with.',cost:0,kind:'bar'},

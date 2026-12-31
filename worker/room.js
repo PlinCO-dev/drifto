@@ -2,7 +2,7 @@
 // never works them out. No Cloudflare in here, so test/room.mjs can run it: io = {send(ws,data), close(ws,code,why), keep(state), now(), list(what the hub may know)}.
 //   in:  me {name,car,paint,liv,parts,ready} | set {course,mode,tuned,open} (host) | go (host) | loaded | done {secs,score} | mark {run,m} (duel) | out | say {k} | ping {c} | 48 bytes: my car
 //   out: room | load | start {at} | done | run {run,at,marks} and marks {marks,left} (duel) | over | say {seat,k} | pong | full | 48 bytes with the sender's seat in front
-import {CARS,COURSES,PAINTS} from '../js/data.js';
+import {FLEET,COURSES,PAINTS} from '../js/data.js';
 import {cleanParts,tuneOf} from '../js/tuner.js';
 import {cleanName,nameOk} from '../js/rules.js';
 import {SEATS,SIZE} from '../js/netcode.js';
@@ -44,8 +44,8 @@ export class Lobby{
   // returns true when what is known about the member has changed
   text(ws,t){const m=this.on.get(ws);if(!m||t.length>2000||this.flood(ws,m))return;let o;try{o=obj(JSON.parse(t))}catch{return}const s=this.s,me=s.race.find(r=>r.id===m.id&&!r.out),boss=this.host===m;let ch=false;
     if(o.t==='ping')this.io.send(ws,JSON.stringify({t:'pong',c:o.c,s:this.io.now()}));
-    else if(o.t==='me'){const n=cleanName(o.name);m.name=n&&nameOk(n)?n:'PLAYER '+(m.seat+1);m.car=int(o.car,0,CARS.length-1,0);m.paint=int(o.paint,0,PAINTS.length-1,0);m.liv=/^[a-z0-9_-]{0,24}$/i.test(o.liv)?o.liv:'';m.fit=/^[a-z]{0,12}\.[a-z]{0,12}\.[01]$/.test(o.fit)?o.fit:'';
-      m.parts=cleanParts(CARS[m.car].id,Object.fromEntries(Object.entries(obj(o.parts)).filter(([,v])=>int(v,0,3,0))));m.ready=!!o.ready;ch=true;this.news()}
+    else if(o.t==='me'){const n=cleanName(o.name);m.name=n&&nameOk(n)?n:'PLAYER '+(m.seat+1);m.car=int(o.car,0,FLEET.length-1,0);m.paint=int(o.paint,0,PAINTS.length-1,0);m.liv=/^[a-z0-9_-]{0,24}$/i.test(o.liv)?o.liv:'';m.fit=/^[a-z]{0,12}\.[a-z]{0,12}\.[01]$/.test(o.fit)?o.fit:'';
+      m.parts=cleanParts(FLEET[m.car].id,Object.fromEntries(Object.entries(obj(o.parts)).filter(([,v])=>int(v,0,3,0))));m.ready=!!o.ready;ch=true;this.news()}
     else if(o.t==='set'&&boss&&s.phase==='lobby'){s.course=int(o.course,0,COURSES.length-1,s.course);if(o.mode==='race'||o.mode==='drift'||o.mode==='duel')s.mode=o.mode;if(typeof o.tuned==='boolean')s.tuned=o.tuned;if(typeof o.open==='boolean')s.open=o.open;this.io.keep(s);this.news()}
     else if(o.t==='go'&&boss&&s.phase==='lobby'){const vs=s.mode==='duel',L=vs?this.pair:this.all.filter(q=>q.ready||q===m);if(L.length>1){for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
         if(!vs&&s.tuned)L.sort((a,b)=>tuneOf(a.parts)-tuneOf(b.parts)); // fewest upgrades at the front; between equals it is the luck of the draw

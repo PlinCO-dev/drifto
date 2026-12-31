@@ -160,6 +160,15 @@ export const CARS={
   top:(X,Y)=>poly(X,Y,[620,-9,620,150,1000,190,1000,-9])?(edge(X,Y,[620,-20,620,150,1000,190,1000,-20],16)&&Y>8?LN:X<720?INK:CF):poly(X,Y,[820,340,1090,360,1090,500,840,470])?(edge(X,Y,[820,340,1090,360,1090,500,840,470],15)?LN:louvre(X,90)):0,
   front:(Y,Z)=>box(Y,Z,-1,860,590,750)?(Z<604||Z>736||Y>846?INK:ell(Y,Z,720,670,70)?(ell(Y,Z,720,670,30)?LW:LC):ell(Y,Z,545,670,62)?(ell(Y,Z,545,670,28)?INK:LG):MESH):box(Y,Z,-1,620,260,440)?(Z<276||Z>424||Y>604?INK:Z>360?MESH:IC):ell(Y,Z,750,350,56)?(ell(Y,Z,750,350,34)?LW:INK):plate(Y,Z,470),
   rear:(Y,Z)=>box(Y,Z,-1,870,780,930)?(Z<794||Z>916||Y>856?INK:Y>140?(Math.abs(Z-855)<34&&Y>250&&Y<780?RP:RD):INK):plate(Y,Z,560)||(Z<300&&BK)},
+ // Mk5 Supra in a wide body, every panel woven carbon (the game lays the weave over the paint: js/liveries.js, WEAVE).
+ // Long bonnet with a duct either side of the bulge, pointed nose, six-lens lamps, double-bubble roof, ducktail with a high-kick wing over it.
+ a90:{lhd:1,fin:1,arch:88,bulge:[340,34],nose:1,gill:1,skirt:1,diff:1,curvyTail:150,prof:[[0,500],[50,610],[200,700],[700,830],[1500,900],[2600,900],[3300,985],[3900,985],[4200,1010],[4330,985],[4379,860]],
+  plan:[[0,420],[40,600],[150,750],[380,865],[700,905],[940,915],[1400,868],[2100,852],[2700,880],[3410,927],[3850,900],[4180,810],[4379,650]],fend:[58,66],roof:[550,760],rim:[SV,5],lip:130,
+  hood:[330,560,1460,740],door:[1740,2820],sg:[1740,3180],pil:[],boot:[3920,640,4330],wing:['kick',CF,300],
+  top:(X,Y)=>{const p=[240,560,380,480,640,720,690,850,520,860,310,770];return poly(X,Y,p)?(edge(X,Y,p,16)?INK:lamp(X,Y,390,610,58)||lamp(X,Y,480,700,54)||lamp(X,Y,570,790,48)||(X<330?AM:LC)):(poly(X,Y,[820,430,1120,480,1120,610,850,580])?(edge(X,Y,[820,430,1120,480,1120,610,850,580],15)?LN:louvre(X,85)):0)||(ln(X,Y,[340,230,900,300,1450,420])&&PD)||0},
+  front:(Y,Z)=>poly(Y,Z,[0,420,0,190,330,190,250,420])?(edge(Y,Z,[0,420,0,190,330,190,250,420],15)?INK:Z<330?IC:MESH):poly(Y,Z,[430,200,780,230,760,410,520,400])?(edge(Y,Z,[430,200,780,230,760,410,520,400],15)?INK:MESH):plate(Y,Z,440),
+  rear:(Y,Z)=>poly(Y,Z,[360,840,340,760,640,690,850,720,830,820,620,830])?(edge(Y,Z,[360,840,340,760,640,690,850,720,830,820,620,830],15)?INK:Z>775?RP:RD):plate(Y,Z,520)||(box(Y,Z,-1,640,170,330)&&(Z>300?RDd:BK)),
+  side:(X,Z)=>poly(X,Z,[2760,470,3000,600,3010,350,2880,330])?INK:0},
 };
 // Body kits for the cars that practise at Ebisu: bolt-on arches, deep lips and skirts, bigger wings, bonnet vents, a diffuser.
 // arch: how far the wheels and arches stand out, mm. wh: wing height. ww: how much wider than usual the wing is.
@@ -243,7 +252,7 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
   for(const s of[-1,1]){ // door mirrors, wheels
     const mx=g0+270,my=s*(half(mx)+75),mz=prof(mx)+45;v.ball(h2-mx*U,my*U,mz*U,75*U,105*U,68*U,(x)=>x<h2-(mx+48)*U?BK:P);mm(mx-10,Math.min(s*(half(mx)-90),my),mz-40,mx+40,Math.max(s*(half(mx)-90),my),mz-5,P);
     for(const w of ax){const yo=plan(w)+14+arch*.8;v.fill((x,y,z)=>{const X=(h2-x)/U-w,Z=z/U-wr,Y=y*s/U,r=Math.hypot(X,Z);if(r>wr||Y<yo-245||Y>yo)return 0;if(r>wr*.76)return TY;if(Y<yo-26&&r<wr*.72)return Y>yo-60?(Math.atan2(Z,X)>.5&&Math.atan2(Z,X)<2?CAL:BK):TY;
-      const a=Math.atan2(Z,X)*c.rim[1]/2;return r<wr*.52&&Math.abs(Math.sin(a))>=.42&&Y<=yo-26?DISC:r>wr*.64||r<wr*.2||Math.abs(Math.sin(a))<.42?c.rim[0]:Y>yo-26?0:BK},[h2-(w+wr)*U,-(W2+40)*U,0,h2-(w-wr)*U,(W2+40)*U,(wr*2+4)*U])}}
+      const a=Math.atan2(Z,X)*c.rim[1]/2;return r<wr*.52&&Math.abs(Math.sin(a))>=.42&&Y<=yo-26?DISC:r>wr*.64||r<wr*.2||Math.abs(Math.sin(a))<.42?c.rim[0]:Y>yo-26?0:BK},[h2-(w+wr)*U,-(W2+40+arch)*U,0,h2-(w-wr)*U,(W2+40+arch)*U,(wr*2+4)*U])}}
   // wings
   const[wk,wm,wh=0]=c.wing,bz=prof(len-150),e=len;
   const plane=(x0,x1,z,t,hw,m,ends)=>{v.fill((x,y,z1)=>{const X=(h2-x)/U,Z=z1/U,q=(X-x0)/(x1-x0),lift=z+30*q+(ends==='arc'?-30*(Math.abs(y)/U/hw)**4:0);return Z>lift&&Z<lift+t?(q<.12&&m===P?PD:m):0},[h2-x1*U,-hw*U,(z-50)*U,h2-x0*U,hw*U,(z+130)*U]);if(ends===1)for(const s of[-1,1])mm(x0-35,s*hw-16,z-95,x1+35,s*hw+16,z+t+75,m===P?P:BK)};
@@ -254,6 +263,9 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
   if(wk==='gt'){plane(e-290,e+20,bz+wh+60,42,W2-60+(c.ww||0),wm,1);legs(430,e-230,e-110,bz+wh+60,BK)}
   if(wk==='blade'){plane(e-310,e-10,bz+wh-40,46,W2-55,wm,0);for(const s of[-1,1]){mm(e-330,s*(W2-55)-24,bz+wh-110,e,s*(W2-55)+24,bz+wh+45,P)}legs(520,e-260,e-110,bz+wh-40,P)}
   if(wk==='twin'){plane(e-300,e-10,bz+wh-40,44,W2-60,wm,1);plane(e-260,e-60,bz+wh-210,32,W2-90,BK,0);for(const s of[-1,1])mm(e-280,s*(W2-60)-22,bz-60,e-40,s*(W2-60)+22,bz+wh,P);mm(e-240,-25,bz-40,e-90,25,bz+wh-30,P)}
+  if(wk==='kick'){ // ducktail, then an arched blade on two swept stands, its trailing edge kicked up hard
+    plane(e-190,e+10,bz+30,60,W2-190,P,'arc');const hw=W2+30;v.fill((x,y,z)=>{const X=(h2-x)/U,Z=z/U,q=(X-(e-330))/370,t=Math.abs(y)/U/hw,lift=bz+wh+70*q*q*1.6-85*t**3;return Z>lift&&Z<lift+46?(q>.86?INK:wm):0},[h2-(e+40)*U,-hw*U,(bz+wh-110)*U,h2-(e-330)*U,hw*U,(bz+wh+190)*U]);
+    for(const s of[-1,1]){mm(e-330,s*hw-16,bz+wh-150,e+45,s*hw+16,bz+wh+80,BK);for(let i=0;i<8;i++)mm(e-300+i*14,s*470-20,bz-40+i*(wh+20)/8,e-150+i*12,s*470+20,bz-40+(i+1)*(wh+20)/8+8,BK)}}
   if(wk==='stand'){plane(e-310,e-10,bz+wh-60,46,W2-60,wm,1);legs(480,e-270,e-90,bz+wh-60,P)}
   if(wk==='hoop')v.fill((x,y,z)=>{const X=(h2-x)/U,Y=Math.abs(y)/U,Z=z/U,a=Y/(W2-70),t=bz+wh*Math.sqrt(cl(1-a**5));return a<1&&Z>bz-60&&Z<t&&Z>t-58-(a>.88?500:0)?(X<e-330?PD:P):0},[h2-(e-50)*U,-W2*U,(bz-60)*U,h2-(e-350)*U,W2*U,(bz+wh+20)*U]);
   if(c.diff)for(const y of[-330,-165,0,165,330])mm(e-160,y-14,150,e+8,y+14,255,BK);
@@ -261,5 +273,5 @@ if(X<g0+40&&hoodLine(X,Y))return LN;
   if(!c.fin&&!c.open)for(let q=0;q<9;q++)mm(g2-60+q*14,s0*(rw-150)-9,Hr-40+q*24,g2-40+q*14,s0*(rw-150)+9,Hr-10+q*24,BK); // whip aerial
   // exhaust
   const ex=(y,r)=>v.fill((x,yy,z)=>{const q=Math.hypot(yy/U-y,z/U-245);return q<r?(q<r*.55?INK:CH):0},[h2-(e+45)*U,(y-r)*U,(245-r)*U,h2-(e-90)*U,(y+r)*U,(245+r)*U]);
-  if(id==='c6')for(const y of[-190,-70,70,190])ex(y,56);else if(id==='bk'||id==='ap1'||(c.lhd&&id!=='ant10'&&id!=='viper')){ex(520,58);ex(-520,58)}else ex(430,64);
+  if(id==='a90'){ex(0,86)}else if(id==='c6')for(const y of[-190,-70,70,190])ex(y,56);else if(id==='bk'||id==='ap1'||(c.lhd&&id!=='ant10'&&id!=='viper')){ex(520,58);ex(-520,58)}else ex(430,64);
   return v}

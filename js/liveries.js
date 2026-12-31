@@ -10,6 +10,7 @@ const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2
 const band=(v,c,w)=>Math.abs(v-c)<w;
 const DIG={0:'757557',1:'262227',2:'717477',3:'717177',4:'557111',5:'747177',6:'747577',7:'711111',8:'757577',9:'757177'};
 const dig=(ch,c,r)=>c>=0&&c<3&&r>=0&&r<6&&(+DIG[ch][r]>>(2-c)&1);
+Object.assign(DIG,{D:'655556',I:'722227',E:'747447',H:'557555',A:'255755',R:'656555',X:'552255',' ':'000000'});
 const num=(n,u,v,s)=>{n=String(n);const w=n.length*4-1,c=Math.floor(u/s+w/2),r=Math.floor(v/s+3);if(c<0||c>=w||c%4===3)return 0;return dig(n[c>>2],c%4,r)};
 const kan=(ch,u,v,s)=>{const c=Math.floor(u/s+8),r=Math.floor(v/s+8);return c>=0&&c<17&&r>=0&&r<18&&GLYPHS[ch]?.[1][r]>>(c+1)&1};
 // lettering reads the right way up from whichever side it is seen
@@ -69,9 +70,23 @@ export const LIVERIES={
  neon:L('Neon sign','Glowing outline on flat black.',45000,['#20222c','#ff4a5a','#ffd0a0'],p=>p.side?band(p.Z,730,42)?2:band(p.Z,330,30)?3:1:band(p.a,.74,.055)||p.hood&&band(p.X,p.s.hood-90,50)?2:1,{only:'s550'}),
  plum:L('Plum crazy','Purple with a white bumblebee tail stripe.',50000,['#6c2ca8',W,K],p=>band(p.X,4080,150)?2:band(p.X,4320,60)?2:p.hood&&p.a<.42?3:1,{only:'hcat'}),
  inferno:L('Inferno','Fire from the grille to the doors.',58000,['#201c24',R,O,Y],p=>flame(p,1500,4)?4:flame(p,2150,4)?3:flame(p,2700,4)?2:1,{only:'hcat'}),
+ // ---- a car that arrives in team colours can go plain ----
+ plain:L('Plain paint','Just your paint colour, no team colours.',0,[''],()=>0,{kit:true}),
  // ---- the career reward ----
  gold:L('Golden','Solid gold. Won with first place on all fourteen stages in this car.',0,['#e8b020'],()=>1,{metal:true,prize:true}),
 };
+// Only heard of once it has been won (diehard.js). n: how many times; the car says so.
+const SKULL=['..#######..','.#########.','###########','#..#####..#','#...###...#','##..###..##','#####.#####','.###...###.','..#######..','..#.#.#.#..','..#.#.#.#..'];
+const DIE=n=>L(n>1?`Diehard x${n}`:'Diehard',n>1?`Skull, red claw marks and a count of ${n} on the roof.`:'A skull on the bonnet, red claw marks behind it.',0,['#181920','#e0262c',W,'#343742'],p=>{
+  if(p.side){if(num('DIE HARD',doorU(p),655-p.Z,58))return 3;const j=430-p.Z+40*Math.sin(p.X/70);return p.Z<330+150*h2(Math.floor(p.X/130),4)*(.4+p.x)?2:band(p.Z,470,14)?2:1}
+  if(p.hood){const c=Math.floor(p.Y/58+5.5),r=Math.floor((p.X-p.hoodC)/58+5.5);if(SKULL[r]?.[c]==='#')return 3;return p.a>.62&&p.a<.7?2:1}
+  if(p.roof&&n>1){const u=-(p.X-p.roofC);if(Math.abs(p.Y)<330&&Math.abs(u)<520)return num('X'+n,u,p.Y,88)?3:Math.abs(p.Y)>290?2:1}
+  const v=p.Y+(p.X-2000)*.16;return p.X>1500&&[-420,-140,140,420].some((c,i)=>Math.abs(v-c)<62*Math.sin(Math.min(1,Math.max(0,(p.X-1500-i*130)/2300))*Math.PI))?2:p.deck&&fr(p.Y/150)<.12?4:1},{base:true,prize:true});
+const dies=[];export const livery=k=>LIVERIES[k]||TEAMS[k]||(/^diehard[1-6]$/.test(k)?dies[k.at(-1)]??=DIE(+k.at(-1)):undefined);
+// The Mk5 is bare carbon: a twill weave, tinted by the paint colour, wherever a livery leaves the body alone. The High def art has the strands drawn in (tow).
+// It can be painted instead ('plain'): the body and the stands of the wing take the colour, the blade stays carbon.
+export const WEAVE=(p,mm=88)=>{if(p.tow)return p.tow;const u=Math.floor(p.X/mm),v=Math.floor((p.side?p.Z:p.Y+4400)/mm);return(u+v>>1&1)?1:2};
+export const weaveOf=(rgb,fine)=>(fine?[[32,33,36],[58,59,62]]:[[36,39,48],[74,79,94]]).map((c,i)=>'#'+c.map((v,n)=>Math.round(v+(rgb[n]-v)*(.1+.06*i)).toString(16).padStart(2,'0')).join(''));
 for(const k in LIVERIES)LIVERIES[k].base=(LIVERIES[k].only||k==='gold');
 // ---- the teams that practise at Ebisu. Not for sale, and not in the shop. ----
 export const TEAMS={
@@ -82,10 +97,15 @@ export const TEAMS={
  matcha:L('Matcha Sliders','Green and cream blocks, black nose.',0,['#4cb050',C,K,'#1f6a3a'],p=>plate(p,3,2,4)||(p.x<.09?3:p.side&&band(p.Z,520,70)?2:p.hood&&band(p.a,.45,.12)?2:p.x>.7&&fr((p.X+(p.side?p.Z:p.Y))/260)<.5?4:1),{base:true}),
  yoru:L('Yoru Drive','Violet checks fading into the night.',0,['#2a1c56','#8a4ae0','#f060c0',W],p=>{const u=Math.floor(p.X/150),v=Math.floor((p.side?p.Z:p.Y+3400)/150);return plate(p,52,4,1)||(h2(u,v)<p.x*.9-.12?h2(v,u)<.35?3:2:1)},{base:true}),
 };
-export const fits=(k,car)=>LIVERIES[k]&&(!LIVERIES[k].only||LIVERIES[k].only===car);
-export const forCar=car=>Object.keys(LIVERIES).filter(k=>k!=='gold'&&fits(k,car)).sort((a,b)=>!!LIVERIES[b].only-!!LIVERIES[a].only);
+// the team colours a won Ebisu car arrives in, and wears unless it is given something else
+export const TEAM={ae86_k:'raijin',rps13_k:'kitsune',s15_k:'aoi',fd3s_k:'momiji',jza80_k:'matcha',r34_k:'yoru'};
+export const coat=(car,k)=>k||TEAM[car]||'';
+const under=car=>car==='a90'?'jza80':car.replace(/_k$/,''); // whose own liveries it can wear
+export const canPlain=car=>!!TEAM[car]||car==='a90';
+export const fits=(k,car)=>k==='diehard'||LIVERIES[k]&&(LIVERIES[k].kit?canPlain(car):!LIVERIES[k].only||LIVERIES[k].only===under(car));
+export const forCar=car=>Object.keys(LIVERIES).filter(k=>k!=='gold'&&!LIVERIES[k].kit&&fits(k,car)).sort((a,b)=>!!LIVERIES[b].only-!!LIVERIES[a].only);
 // first places by car: one bit per career stage. All of them turns the car gold.
 export const goldWins=(m,n)=>{let c=0;for(let i=0;i<n;i++)c+=(m||0)>>i&1;return c};
 export const isGold=(save,car,n)=>goldWins(save.wins[car],n)>=n;
-export const owns=(save,car,k,n)=>k==='gold'?isGold(save,car,n):!!save.livs[car]?.includes(k);
+export const owns=(save,car,k,n)=>k==='gold'?isGold(save,car,n):k==='diehard'?save.kits.length>0:k==='plain'?canPlain(car):!!save.livs[car]?.includes(k);
 export const wearing=(save,car,n)=>{const k=save.wear[car];return k&&fits(k,car)&&owns(save,car,k,n)?k:''};

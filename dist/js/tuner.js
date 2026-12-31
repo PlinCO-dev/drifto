@@ -1,5 +1,5 @@
 // Tuning, speed levels, and how strong the rivals are on each course level. No DOM.
-import {CARS} from './data.js';
+import {CARS,FLEET} from './data.js';
 const rate=c=>c.pace; // 0 the slowest car, 1 the fastest
 export const LEVELS=['Street','Sport','Super','Hyper'];
 export const levelOf=c=>{const r=rate(c);return r<.25?0:r<.47?1:r<.72?2:3};
@@ -38,7 +38,7 @@ const lv=(o,k)=>Math.max(0,Math.min(MAX,o?.[k]|0));
 export function tuned(c,o){const e=lv(o,'engine'),g=lv(o,'gear'),t=lv(o,'tyres'),a=lv(o,'angle'),w=lv(o,'weight'),b=lv(o,'boost');if(!(e+g+t+a+w+b))return c;
   const r={...c,power:c.power*(1+ENG(c)*e)*(1+.015*w),top:c.top*(1+TOP(c)*g),grip:c.grip*(1+.03*t),slide:c.slide*(1+.03*t),steer:c.steer*(1+.02*w),mass:c.mass*(1-.03*w),angle:.052*a,nitro:total(o)>=ALL?lv(o,'nitro'):0};if(b&&total(o)>=ALL){r.power=push(c,r.power,PAR.power,b);r.top=push(c,r.top,PAR.top,b)}if(b&&kitted(c)){r.turbo=.7;r.kit=true}return r}
 // Upgrades from a save or from another player, checked: only real levels, and the last ones only on a car that has all the rest.
-export function cleanParts(id,p){const c=CARS.find(c=>c.id===id),q={};for(const k in PARTS)if(lv(p,k))q[k]=lv(p,k);const all=total(q)>=ALL;if(all&&lv(p,'nitro'))q.nitro=lv(p,'nitro');if(lv(p,'boost')&&(all||!kitted(c)&&!blown(c)))q.boost=lv(p,'boost');return q}
+export function cleanParts(id,p){const c=FLEET.find(c=>c.id===id),q={};for(const k in PARTS)if(lv(p,k))q[k]=lv(p,k);const all=total(q)>=ALL;if(all&&lv(p,'nitro'))q.nitro=lv(p,'nitro');if(lv(p,'boost')&&(all||!kitted(c)&&!blown(c)))q.boost=lv(p,'boost');return q}
 // how far along a car is, for evening out friends in different cars: the boost upgrade counts once it adds power
 export const tuneOf=o=>total(o)+(total(o)>=ALL?lv(o,'boost'):0);
 // n upgrade levels spread evenly over the parts

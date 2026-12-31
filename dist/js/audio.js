@@ -9,7 +9,7 @@ const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5;
 const slide=c=>c.drift?Math.min(1,Math.abs(c.slip)*1.5)*Math.min(1,c.spd/200):0;
 export const MIX={engine:.5,turbo:.5,q:5,tyre:c=>slide(c)**1.15*.235,pitch:c=>1050+c.spd*1.9+slide(c)*300,
   ear:{ae86:[1.11],rps13:[1.49,1.01],s15:[1.29,0.82],fd3s:[1.3,0.85],ap1:[1.1],jza80:[1.32,1.09],r32:[0.85,1.3],r34:[0.87,0.99],evo6:[1.68,1.19],gc8:[1.1,0.77],ant10:[1.63,0.89],bk:[0.91],fox:[1.3],z28:[1.04],c6:[1.06],viper:[1.18],s550:[0.88],hcat:[1.16],roar:[,0.7]}};
-const ear=s=>MIX.ear[s.id]?.[0]??1,lets=s=>s.gate??(TURBO[s.id]?s.id:''); // lets: which turbo sound the car has, '' for none
+const as=s=>s.as||s.id,ear=s=>MIX.ear[as(s)]?.[0]??1,lets=s=>s.gate??(TURBO[as(s)]?as(s):''); // lets: which turbo sound the car has, '' for none
 let eng,world; // world: everything out on the road, so the demo can fade it in and out
 // Browsers keep a page silent until its visitor has touched it, unless they already trust the site. So this is called at load, in
 // case it is allowed, and again on every kind of input: a finger only counts once it lifts.
@@ -49,7 +49,7 @@ function vent(s,n,solo){const id=lets(s),step=valve(id);if(!TURBO[id])return()=>
     b.start(at);if(hold<b.buffer.duration){g.gain.setValueAtTime(g.gain.value,at+hold);g.gain.setTargetAtTime(0,at+hold,.03);b.stop(at+hold+.25)}vents++;vented=id};
   run.stop=()=>{try{wh?.stop()}catch{}wg?.disconnect()};return run}
 export let vented='',vents=0; // how many so far, for the tests
-function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===s.id),gains:GAINS[q][CARS.findIndex(c=>c.id===s.id)].slice(0,3)}}),out=G(.8*ear(s)*GAINS[q][CARS.findIndex(c=>c.id===s.id)][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n),bov=vent(s,n,solo);w.connect(out);
+function motor(s,n,q,solo){const w=new AudioWorkletNode(ac,'motor',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{code:code[q],car:CARS.findIndex(c=>c.id===as(s)),gains:GAINS[q][CARS.findIndex(c=>c.id===as(s))].slice(0,3)}}),out=G(.8*ear(s)*GAINS[q][CARS.findIndex(c=>c.id===as(s))][3]/Math.sqrt(n),solo?sfx:eng),ty=tyres(n),bov=vent(s,n,solo);w.connect(out);
   w.port.onmessage=solo?null:e=>tooSlow(e.data);w.onprocessorerror=()=>{slow=2;build(now)};let gear=1,t0=-9,up=0;const base=out.gain.value;
   return{q,level(k){out.gain.setTargetAtTime(base*k,ac.currentTime,.4)},set(c,on){const t=ac.currentTime;if(c.gear!==gear){up=c.gear>gear;gear=c.gear;t0=t;w.port.postMessage('shift')}
     const d=t-t0,gas=d<.13?(up?0:.7):c.done?0:c.gas; // lift for an upshift, blip for a downshift
