@@ -33,8 +33,8 @@ export function paintCar(g,id,look,a,x,y){if(g.getTransform().a<2||!hdPut(g,'car
 function dye(id,src,look,V,only=-1){const[hex,liv,wh]=look.split('|'),rim=WHEELS[wh]&&shape(id),rs=rim&&spriteScale(id)*V.z,L=carbon(id,livery(liv),hex,V.one?44:88,V.one),paint=rgb(hex),w=only<0?src.w:V.w,h=only<0?src.h:V.h,im=new ImageData(w,h),d=new Uint32Array(im.data.buffer),shades=V.one?fineRamp:ramp,p=shades(hex),under=L?.base?rgb(L.c[0]):paint,under2=tint(under[0]+under[1]+under[2]<220?[214,170,60]:[42,44,54]);
   const u32=c=>(255<<24|c[2]<<16|c[1]<<8|c[0])>>>0,pal=src.pal.map(v=>{const t=v[3]<255?null:v[1]===0?p[v[0]]:v[0]===0?under2[v[1]]:null;return t?u32(t):(v[3]<<24|v[2]<<16|v[1]<<8|v[0])>>>0});
   const step=src.pal.map(v=>v[3]===255&&v[1]===0?v[0]:v[3]===255&&v[0]===0&&v[1]!==96?-v[1]:0); // >0 paint, <0 second colour (not lettering)
-  // the Viper's factory stripes are part of its art: a livery that covers the whole car goes over them too
-  const bare=id==='viper'&&L?.base?src.pal.map(v=>{const F=[.42,.62,.82,1],i=F.findIndex(f=>[238,240,244].every((c,n)=>Math.abs(v[n]-Math.min(255,c*f*(f<1&&n===2?1.08:1)))<2));return v[3]===255?i<0?v[0]===255&&v[1]===255&&v[2]===255?166:0:[34,62,92,122][i]:0}):null;
+  // the Viper's factory stripes are part of its art, and so are the Camaro's in High def: a livery that covers the whole car goes over them too
+  const bare=(id==='viper'||id==='z28'&&V.geo)&&L?.base?src.pal.map(v=>{const F=[.42,.62,.82,1],i=F.findIndex(f=>[238,240,244].every((c,n)=>Math.abs(v[n]-Math.min(255,c*f*(f<1&&n===2?1.08:1)))<2));return v[3]===255?i<0?v[0]===255&&v[1]===255&&v[2]===255?166:0:[34,62,92,122][i]:0}):null;
   const R=L&&(L.metal?[GOLD.map(u32)]:L.c.map(c=>shades(c||(lum(paint)>150?'#20242e':'#f4f4f0')).map(u32))),s=L&&(V.geo?{...shape(id),...V.geo}:shape(id)),mid=V.geo?.mid||0,sc=L&&spriteScale(id)*V.z,pt=L&&{s,hoodC:s.hood*.6,roofC:(s.door[0]+s.door[1])/2+250,deckC:s.len*.93},q=V.q||1,wd=V.wide||WIDE,stride=V.step?.6:.25;
   // Every dot in an upright line of the picture looks through the same slice of the car, so each starts its walk where the one below it met the body
   const air=new Float64Array(V.w),rise=sc?1/(sc*V.t):0,sky=s?s.top+1:0;
@@ -47,7 +47,7 @@ function dye(id,src,look,V,only=-1){const[hex,liv,wh]=look.split('|'),rim=WHEELS
         if(!hit){z=5;const wy=(Y+V.t*z)/q;px=ca*X+sa*wy;py=(-sa*X+ca*wy)/wd;pt.side=true}
         pt.X=s.len/2-px/U;pt.Y=py/U;pt.Z=z/U;pt.x=pt.X/s.len;pt.y=pt.Y/s.hw;pt.a=Math.abs(pt.y);pt.z=pt.Z/s.hgt;if(pt.side&&(pt.x<.06||pt.x>.94))pt.side=false,pt.top=false,pt.X+=pt.x<.5?-drop:drop; /* over the edge and down the bumper */ else pt.top=!pt.side;if(pt.a>.93)pt.side=true;
         pt.hood=pt.top&&pt.X<s.hood;pt.roof=pt.top&&pt.z>.88&&!pt.hood;pt.deck=pt.top&&pt.x>.86;
-        pt.tow=V.one&&id==='a90'?src.pal[ix][2]===255?2:1:0;const k=!step[ix]&&(pt.a>.5||pt.x<.07||pt.side)?0:L.f(pt)|0;if(k){let v=Math.abs(b);if(L.metal){const e=(X*.8+Y*1.3+f*(V.n===96?1.7:5.1))/23;const t=e-Math.floor(e);if(v>50)v=Math.min(255,v+(t<.1?96:t<.2?44:t>.6&&t<.78?-26:0))}c=R[Math.min(R.length,k)-1][v]}}
+        pt.tow=V.one&&id==='a90'?src.pal[ix][2]===255?2:1:0;const k=!step[ix]&&(pt.a>.5||!V.geo&&(pt.x<.07||pt.side))?0:L.f(pt)|0;if(k){let v=Math.abs(b);if(L.metal){const e=(X*.8+Y*1.3+f*(V.n===96?1.7:5.1))/23;const t=e-Math.floor(e);if(v>50)v=Math.min(255,v+(t<.1?96:t<.2?44:t>.6&&t<.78?-26:0))}c=R[Math.min(R.length,k)-1][v]}}
       d[(oy+y)*w+ox+x]=c}
     if(rim)wheels(f)}
   return sheet(im);

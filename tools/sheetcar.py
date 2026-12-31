@@ -73,12 +73,13 @@ def paintmask(a,c,k,b):
         if p[0]=='white':q|=nd.binary_dilation(q,iterations=1)&(s<.24)&(L>48)&~no
         lab,n=nd.label(~q);sz=np.bincount(lab.ravel());small=sz<14;small[0]=False;q=q|(small[lab]&(L>.5*np.median(L[q])))
     return q,L
+WHITES=np.round([[min(255,e*f*(1.08 if f<1 and n==2 else 1)) for n,e in enumerate((238,240,244))] for f in(.42,.62,.82,1)]).astype(np.float32)
 KIT=dict(ae86=5,rps13=5.5,s15=6,fd3s=6,jza80=5.5,r34=5) # how far the arches stand out
 RIMS=dict(ae86=(238,240,242),rps13=(198,204,212),s15=(222,176,82),fd3s=(238,240,242),jza80=(222,176,82),r34=(104,108,120))
 GT=dict(ae86=(-1,5),jza80=(0,1),r34=(0,1)) # the RX-7's wing, moved along and up by this much
 class Car:
     def __init__(s,id):
-        s.bare=id.endswith('_c');s.id=id;id=id.replace('_c','');s.kit=KIT[id[:-2]] if id.endswith('_k') else 0;s.c=c=LINES[id.replace('_k','')];s.img=np.asarray(Image.open(f"{ROOT}/tools/sheets/{id.replace('_k','')}.jpg").convert('RGB')).astype(np.float32);s.V={k:view(s.img,BOX[k]) for k in (*VIEWS,*(('tq',) if c.get('tq') else ()))}
+        s.bare=id.endswith('_c');s.id=id;id=id.replace('_c','');s.kit=KIT[id[:-2]] if id.endswith('_k') else 0;s.c=c=LINES[id.replace('_k','')];s.img=np.asarray(Image.open(f"{ROOT}/tools/sheets/{id.replace('_k','')}.jpg").convert('RGB')).astype(np.float32);BOX.update(c.get('box',{}));s.V={k:view(s.img,BOX[k]) for k in (*VIEWS,*(('tq',) if c.get('tq') else ()))}
         s.cut={};s.worn={};s.dark={k:nd.gaussian_filter(lum(s.V[k][2]),.8) for k in VIEWS};s.lines();s.textures()
         if s.kit:s.fit(id[:-2])
     def fit(s,b): # what a kitted car gets from elsewhere
@@ -123,6 +124,8 @@ class Car:
         _,sil,_=s.V['top'];b0=BOX['top'];rows=np.arange(b0[1],b0[3]);W=np.array([min(np.flatnonzero(q)[-1]+b0[0]-TC,TC-np.flatnonzero(q)[0]-b0[0]) if q.any() else -1 for q in sil],float)
         a,b=t['ws0'][0][1]+12,t['ws1'][0][1]+12;bad=(rows>a)&(rows<b);W[bad]=np.interp(rows[bad],rows[~bad],W[~bad]);g=c.get('wing')
         if g and g.get('rows'):bad=(rows>=g['rows'][0]-8)&(rows<=g['rows'][1]+4);W[bad]=np.minimum(W[bad],np.interp(rows[bad],rows[~bad],W[~bad])+1)
+        if c.get('ends'):e=A(c['ends']);m=rows>=e[0,0];W[m]=np.where(rows[m]<e[-1,0],np.interp(rows[m],e[:,0],e[:,1]),-1) # the corners of the tail, where the wing covers them: (row, half width)
+        if c.get('calm'):r0,r1,e=c['calm'];m=(rows>=r0)&(rows<=r1);k=np.polyfit(rows[m],W[m],4,w=np.where((rows[m]<r0+4)|(rows[m]>r1-4),6,1));W[m]=np.polyval(k,rows[m]) # a flank whose outline has steps from handles and mouldings: one smooth bow
         m=W>0;rows=rows[m];W=nd.gaussian_filter1d(W[m],1.2)-.3;P=np.r_[[[TC,rows[0]+.5]],np.stack([TC+W,rows+.0],1),[[TC,rows[-1]-.5]]];s.out=along(P,700)
         # where the sheet has ink on the line, in the views that show it: panel gaps are drawn as lines of their own
         def inked(P,views): # how much darker the line is than what lies on both sides of it
@@ -149,7 +152,7 @@ class Car:
                 a,q,L=s.wipe(a,q,L,z,b,mid)
             if k=='top':
                 a,q,L=s.gaps(a,q,L);s.seen=q,L
-                r0,r1=(840,870) if c.get('open') else (int(c['top']['ws1'][0][1]+12),int(c['top']['rg1'][0][1]-8));base=float(np.median(L[r0-b[1]:r1-b[1],int(TC-b[0])-34:int(TC-b[0])+34]));w=c.get('wing')
+                r0,r1=(840,870) if c.get('open') else (int(c['top']['ws1'][0][1]+12),int(c['top']['rg1'][0][1]-8));base=float(np.median(L[r0-b[1]:r1-b[1],int(TC-b[0])-34:int(TC-b[0])+34])) if not c.get('base') else c['base'];w=c.get('wing')
                 q2,L2=paintmask(raw,c,k,b);s.T['wtop']=s.tex(raw,q2,L2,base)
                 if w and w.get('rows'): # the wing hides some of the boot lid: carry the paint in front of it on underneath
                     r0,r1=w['rows'][0]-(12 if w['stays'] else 5)-b[1],b[3]-b[1];x0,x1=int(TC-w['hw']-4-b[0]),int(TC+w['hw']+4-b[0]);a=a.copy();q=q.copy();L=L.copy();a[r0:r1,x0:x1]=np.median(raw[q],0);L[r0:r1,x0:x1]=base*.93;q[r0:r1,x0:x1]=True
@@ -158,7 +161,7 @@ class Car:
             if k=='rear': # the tailpipes are solid: behind them it is dark
                 Y,X=np.mgrid[0:L.shape[0],0:L.shape[1]];a,q=a.copy(),q.copy()
                 for x,y,r,_ in c.get('pipe',()):
-                    d=np.sign(mid-x)*r*.9;m=(np.hypot(X+b[0]-x,Y+b[1]-y)<r+3)|(np.hypot(X+b[0]-x-d,Y+b[1]-y-r*.25)<r+1.5);a[m]=(20,21,27);q[m]=False
+                    d=np.sign(mid-x)*r*.9;m=(np.hypot((X+b[0]-x)/c.get('oval',1),Y+b[1]-y)<r+3)|(np.hypot(X+b[0]-x-d,Y+b[1]-y-r*.25)<r+1.5);a[m]=(20,21,27);q[m]=False
             if k in('side','rear'):a,q,L=s.nogap(a,q,L,k)
             s.T[k]=s.tex(*(s.unink(a,q,L,k,dict(side=s.crest,front=(np.concatenate(s.f),),rear=(s.r,))[k]) if k!='top' and k not in c.get('asdrawn',()) else (a,q,L)),base);g=a.copy()
             if k!='top':
@@ -180,9 +183,22 @@ class Car:
         import drawn
         for k in('rear','grear','wrear'):drawn.names(s.T[k],s.id.split('_')[0],'rear',BOX['rear'],K)
         if 'wstand' in s.T:drawn.names(s.T['wstand'],s.id.split('_')[0],'side',BOX['side'],K)
+        if c.get('neutral'): # flecks of the sheet's own paint in the trim and round the glass: they would stay that colour on a car of another one
+            for t in s.T.values():
+                v=t[...,2:].max(-1);on=(t[...,1]<.5)&(t[...,4]>t[...,2]+12)&(v-t[...,2:].min(-1)>.3*v);t[on,2:]=lum(t[on,2:])[:,None]
+        if c.get('band'): # white stripes that a livery over the whole car has to cover: exactly the whites js/assets.js looks for
+            for k,mid,u in(('top',TC,TS),('front',FM,c['fs']),('rear',RM,c['rs']),*((('wtop',TC,TS),('wrear',RM,c['rs'])) if c.get('wing') else ())):
+                t=s.T[k];x=(np.arange(t.shape[1])+.5)/K+BOX[k[1:] if k[0]=='w' else k][0];v=t[...,2:].max(-1);on=(t[...,1]<.5)&(v>112)&(v-t[...,2:].min(-1)<30)&(np.abs(x-mid)[None]<c['band']*u);i=np.searchsorted((125,172,212),v[on]);t[on,2:]=WHITES[i]
+        if c.get('falcon'):s.falcon(*c['falcon'])
         s.base=base;H,W=s.T['side'].shape[:2];Y,X=np.mgrid[0:H,0:W];X=(X+.5)/K;Y=(Y+.5)/K+BOX['side'][1]
         for (x0,x1,y0),ax in zip(c['arch'],c['wheel']): # the openings for the wheels
             m=(x0+x1)/2;h=(x1-x0)/2;cy=c['wheel'][2];u=np.abs(X-m)/h;v=np.clip((cy-Y)/(cy-y0),0,None);s.T['side'][...,0]*=~((u<1)&(u**2.2+v**2.2<1))
+        if c.get('letters'):
+            s.T['farside']=s.T['side'].copy()
+            for x0,y0,x1,y1 in c['letters']:x0,x1=int((x0-BOX['side'][0])*K),int((x1-BOX['side'][0])*K);y0,y1=int((y0-BOX['side'][1])*K),int((y1-BOX['side'][1])*K);s.T['farside'][y0:y1,x0:x1]=s.T['side'][y0:y1,x0:x1][:,::-1]
+    def falcon(s,x0,x1,half): # the brushed character on the bonnet, as on the ordinary art (tools/decals.mjs): read from in front of the car
+        n=300;m=np.array(json.loads(subprocess.check_output(['node','-e',f"import('{ROOT}/tools/decals.mjs').then(m=>{{const o=[];for(let y=0;y<{n};y++)for(let x=0;x<{n};x++)o.push(m.hayabusa((x+.5)/{n},(y+.5)/{n})?1:0);console.log(JSON.stringify(o))}})"])),np.float32).reshape(n,n);m=nd.gaussian_filter(m,1.6)
+        t=s.T['top'];H,W=t.shape[:2];y,x=np.mgrid[0:H,0:W];b=((x+.5)/K+BOX['top'][0]-TC)/TS;X=np.interp((y+.5)/K+BOX['top'][1],(s.nose[0,4],s.ws0[0,4]),(s.nose[0,0],s.ws0[0,0]));on=nd.map_coordinates(m,[(x1-X)/(x1-x0)*n-.5,(half-b)/(2*half)*n-.5],order=1)>.5;t[on,1]=0;t[on,2:]=(26,25,31)
     def byhand(s): # what is traced by hand takes the place of what trace.py makes of it
         import drawn
         a,b=(drawn.tex(BOX['rear'],K,w,RM) for w in(False,True));s.T['rear']=a;s.T['grear']=a.copy();s.T['wrear']=b;s.T['wstand']=drawn.side(BOX['side'],K);s.T['plains']=np.ones((2,2,5),np.float32);s.T['plains'][...,2]=trace.TONES[1]
@@ -212,7 +228,7 @@ class Car:
         ix=nd.distance_transform_edt(m|~q,sampling=(3,1),return_distances=False,return_indices=True);a,q,L=a.copy(),q.copy(),L.copy();j=(ix[0][m],ix[1][m]);a[m],q[m],L[m]=a[j],True,L[j];e=nd.gaussian_filter(L,(2.2,1));L[m]=e[m];return a,q,L
     def rim(s,a,q,L):
         a,q,L=a.copy(),q.copy(),L.copy();H,W=L.shape;b=BOX['side'];R=np.concatenate([p[:,5:7] for p in s.rail]);z=[(x-b[0],y-b[1]) for x,y in R];i=Image.new('L',(W,H));ImageDraw.Draw(i).line(z,fill=1);d=nd.distance_transform_edt(np.asarray(i)==0)
-        src=q&(d>2.6)&(L>.72*np.median(L[q]));e,ix=nd.distance_transform_edt(~src,return_indices=True);m=(d<3.2)&(e<5.5);j=(ix[0][m],ix[1][m]);a[m],q[m],L[m]=a[j],True,L[j];return a,q,L
+        src=q&(d>2.6)&(L>.72*np.median(L[q]));e,ix=nd.distance_transform_edt(~src,return_indices=True);m=(d<3.2)&(e<5.5);m[:,int(s.c.get('rimto',W)):]=False;j=(ix[0][m],ix[1][m]);a[m],q[m],L[m]=a[j],True,L[j];return a,q,L
     def unink(s,a,q,L,k,lines): # the ink of a seam gives way to what is drawn just below it, but for lamps that reach up to it
         H,W=L.shape;b=BOX[k];keep=np.zeros((H,W),bool)
         for z in s.c.get('solid',{}).get(k,()) if k=='side' else ():
@@ -248,7 +264,7 @@ class Car:
     def centre(s,a,b,n=80): # along the middle of the car
         x=np.linspace(a[0],b[0],n);w=np.linspace(0,1,n)[:,None];o=a*(1-w)+b*w;z=s.zmid(x);z=z+(a[2]-z[0])*(1-w[:,0])**6+(b[2]-z[-1])*w[:,0]**6;q=s.pt(x,0*x,z,top=(0*x,o[:,4]));q[0]=a;q[-1]=b;return q
     def build(s,eye=False): # eye: seen from eye level, so the glass wears the front and rear views
-        c=s.c;s.M=[];s.names=[*VIEWS,*('w'+k for k in VIEWS),*(('x'+k for k in VIEWS) if s.kit and hasattr(s,'gt') else ()),*(('flare',) if s.kit else ()),'gtop','gfront','grear','cside',*(('tq','plainp') if c.get('tq') else ()),*(('plains',) if c.get('cel') else ()),*(('wstand',) if c.get('stands') else ())];ti=s.names.index;mid=dict(top=TC,side=0,front=FM,rear=RM)
+        c=s.c;s.M=[];s.names=[*VIEWS,*('w'+k for k in VIEWS),*(('x'+k for k in VIEWS) if s.kit and hasattr(s,'gt') else ()),*(('flare',) if s.kit else ()),'gtop','gfront','grear','cside',*(('farside',) if c.get('letters') else ()),*(('tq','plainp') if c.get('tq') else ()),*(('plains',) if c.get('cel') else ()),*(('wstand',) if c.get('stands') else ())];ti=s.names.index;mid=dict(top=TC,side=0,front=FM,rear=RM)
         weave=c.get('weave')
         def add(P,t,t2=None,w=None,flags=0,out=None,both=True,pq=None): # pq: place on the weave, for a body of bare carbon
             n,m=P.shape[:2]
@@ -257,11 +273,13 @@ class Car:
                     if k=='tq':return (P[...,11:13]-A(BOX['tq'][:2]))*K # it shows one side only: the other wears the same
                     k=k if k in VIEWS else k[1:];i=3+2*VIEWS.index(k);u=P[...,i];return np.stack([(u if k=='side' else mid[k]+u*sg*(-1 if k=='front' else 1))-BOX[k][0],P[...,i+1]-BOX[k][1]],-1)*K
                 Q=P[...,:3].copy();Q[...,1]*=sg;v=np.concatenate([Q,f(t),f(t2) if t2 else 0*Q[...,:2],(w if t2 else 0*Q[...,0])[...,None],*(() if not weave or t[0] in 'gwx' else (1+0*Q[...,:1],*((pq[0][...,None],pq[1][...,None]) if pq else (P[...,:1],P[...,1:2]*sg)))) ],-1);v=v.reshape(-1,v.shape[-1]).astype(np.float32);i=np.arange(n*m).reshape(n,m);a,b,d,e=(x.ravel() for x in(i[:-1,:-1],i[:-1,1:],i[1:,:-1],i[1:,1:]));I=np.r_[np.stack([a,b,d],1),np.stack([b,e,d],1)]
-                p=v[:,:3];N=np.cross(p[I[:,1]]-p[I[:,0]],p[I[:,2]]-p[I[:,0]]);o=(p[I].mean(1)-A([214,0,45])) if out is None else A(out)*A([1,sg,1]);I=I[:,[0,2,1]] if (N*o).sum()<0 else I;s.M.append((v,I,ti(t),ti(t2) if t2 else -1,flags))
+                p=v[:,:3];N=np.cross(p[I[:,1]]-p[I[:,0]],p[I[:,2]]-p[I[:,0]]);o=(p[I].mean(1)-A([214,0,45])) if out is None else A(out)*A([1,sg,1]);I=I[:,[0,2,1]] if (N*o).sum()<0 else I;far=lambda n:ti('far'+n if sg>0 and 'far'+n in s.T else n);s.M.append((v,I,far(t),far(t2) if t2 else -1,flags))
         s.add=add;cr=s.crest
-        def lid(F,B,S,n,m,e,crown=1): # e: how far over its own edge line it reaches: outward and forward
-            P=s.coons(F,B,s.centre(F[0],B[0]),S,n,m,crown);p,q=np.mgrid[0:1:n*1j,0:1:m*1j];P[...,3]+=e*q**12;P[...,4]-=e*(1-p)**20;add(P,'top')
-        lid(s.nose,s.ws0,cr[0],90,60,c.get('lap',.7),c.get('crown',1));
+        def lid(F,B,S,n,m,e,crown=1,bump=None): # e: how far over its own edge line it reaches: outward and forward
+            P=s.coons(F,B,s.centre(F[0],B[0]),S,n,m,crown);p,q=np.mgrid[0:1:n*1j,0:1:m*1j];P[...,3]+=e*q**12;P[...,4]-=e*(1-p)**20
+            if bump:x0,x1,w,h=bump;f=lambda t:np.clip(t,0,1);P[...,2]+=h*f((P[...,0]-x0)/1.5)*f((x1-P[...,0])/(x1-x0)*1.6)*f((w-P[...,1])/2)
+            add(P,'top')
+        lid(s.nose,s.ws0,cr[0],90,60,c.get('lap',.7),c.get('crown',1),c.get('bump'));
         if not c.get('open'):lid(s.ws1,s.rg1,s.rail[1],60,50,0)
         lid(s.rg0,s.tail[::-1],cr[2],50,60,.7,c.get('fall',1))
         for F,B,S,v,(r0,k0,r1,k1) in((s.ws0,s.ws1,s.rail[0],'front',c['front']['ws']),*(() if c.get('open') else ((s.rg1,s.rg0,s.rail[2],'rear',c['rear']['rg']),))):
@@ -301,11 +319,11 @@ class Car:
             D=P[...,:3].copy();D[...,2]=D[:1,:,2]*(1-p)+c['high'][0][0]*p-1.5;i=np.arange(2500).reshape(50,50);a,b,d,e=(x.ravel() for x in(i[:-1,:-1],i[:-1,1:],i[1:,:-1],i[1:,1:])) # the top of the dashboard, seen under the screen
             for sg in(1,-1):s.plain(D.reshape(-1,3)*A([1,sg,1]),np.r_[np.stack([a,b,d],1),np.stack([b,e,d],1)],(47,49,57))
     def lines_of_ink(s,r=.5): # thin rods along the panel gaps, so that they are as even as on the sheet from every side
-        for name,(P,m,k,low) in s.ink.items():
+        for name,(P,m,much,low) in s.ink.items():
             f=s.c.get('thin',{}).get(name,(0,1))[1];m=m&(P[:,0]<s.c.get('cutink',{}).get(name,999));up=A([0,0,.25*f]);lab,n=nd.label(m)
             for e in range(1,n+1):
                 shade=np.clip((nd.gaussian_filter1d(nd.percentile_filter(low[lab==e],40,9,mode='nearest'),3,mode='nearest')-18)/(s.base-18),0,.8) # as dark as it is drawn: brown on yellow paint, grey on white
-                p=P[lab==e];p=nd.gaussian_filter1d(p,1,axis=0,mode='nearest');T=np.gradient(p,axis=0);T/=np.linalg.norm(T,axis=1)[:,None];a=np.cross(T,[0,0,1.]);a/=np.maximum(np.linalg.norm(a,axis=1),1e-6)[:,None];b=np.cross(a,T);w=(r*f*np.clip(nd.gaussian_filter1d(k[lab==e],3)*1.8,.55,1.1)*np.clip(np.minimum(np.arange(len(p)),np.arange(len(p))[::-1])/3.,.3,1))[:,None]
+                p=P[lab==e];p=nd.gaussian_filter1d(p,1,axis=0,mode='nearest');T=np.gradient(p,axis=0);T/=np.linalg.norm(T,axis=1)[:,None];a=np.cross(T,[0,0,1.]);a/=np.maximum(np.linalg.norm(a,axis=1),1e-6)[:,None];b=np.cross(a,T);w=(r*f*np.clip(nd.gaussian_filter1d(much[lab==e],3)*1.8,.55,1.1)*np.clip(np.minimum(np.arange(len(p)),np.arange(len(p))[::-1])/3.,.3,1))[:,None]
                 for sg in(1,-1):
                     v=np.stack([p+a*w,p+b*w+up,p-a*w,p-b*w],1).reshape(-1,3)*A([1,sg,1]);I=[[],[]]
                     for i in range(len(p)-1):
@@ -321,7 +339,10 @@ class Car:
         yb=lambda y,f:np.interp(y,O[:i0,1],D[:i0]) if f else D[-1]-np.interp(y,O[i1:,1][::-1],(D[-1]-D[i1:])[::-1]);u=np.arange(len(ring));L=np.where(u<=inner,yb(ring[:,1],True),np.where(u>=n2-1,yb(ring[:,1],False),atx(ring[:,0]))) # each place on the ring over its place on the outline
         t=(u[inner:n1]-inner)/(n1-1-inner);L[inner:n1]=L[inner]*(1-t)+atx(ring[n1-1,0])*t;k=np.arange(n2-1,min(n2+24,len(ring)));t=(k-n2+1)/(len(k)-1);L[k]=atx(ring[n2-1,0])*(1-t)+L[k[-1]]*t;L=np.maximum.accumulate(nd.gaussian_filter1d(L,2,mode='nearest'));L[0]=0;L[-1]=D[-1]
         ox=np.interp(L,D,O[:,0]);ob=np.interp(L,D,O[:,1]);T=np.stack([np.gradient(nd.gaussian_filter1d(ox,3)),np.gradient(nd.gaussian_filter1d(ob,3))],1);T/=np.maximum(np.hypot(*T.T),1e-6)[:,None];nx,nb=-T[:,1],T[:,0] # outward: forward is -x
-        zs=ring[:,2];zb=G-np.interp(ox,d['bot'][:,0],d['bot'][:,1]);zf=np.minimum(G-np.interp(ox,d['full'][:,0],d['full'][:,1]),zs-3)
+        zs=ring[:,2];zb=G-np.interp(ox,d['bot'][:,0],d['bot'][:,1]);
+        if c.get('under'): # the lower edge of the tail as the rear view has it, from the middle out: (column, row). The black panel hangs lower between the wheels than the corners do
+            q=A(c['under']);h=np.interp(ob[n2-1:],(q[:,0]-RM)/c['rs'],s.lift1(q[:,1]));zb[n2-1:]=h;k=np.arange(max(n2-1-14,0),n2-1);t=(k-k[0]+1)/(len(k)+1);zb[k]=zb[k]*(1-t)+h[0]*t
+        zf=np.minimum(G-np.interp(ox,d['full'][:,0],d['full'][:,1]),zs-3)
         a=np.linspace(0,np.pi/2,24);t=np.linspace(0,1,34)[1:];z=np.c_[zf[:,None]+(zs-zf)[:,None]*np.cos(a)[None],zf[:,None]+(zb-zf)[:,None]*t[None]];rd=c.get('round',.7);g=np.r_[rd*(1-np.sin(a))+(1-rd)*np.cos(a)**1.3,0*t][None]
         le,tr=d['lead'],d['trail'];wf=np.clip(-nx*1.5,0,1);wr=np.clip(nx*1.5,0,1);o1=np.argsort(-le[:,1]);o2=np.argsort(-tr[:,1]);lead=np.interp(z,G-le[o1,1],le[o1,0])-O[0,0];trail=O[-1,0]-np.interp(z,G-tr[o2,1],tr[o2,0]);df=np.maximum(0,lead)*wf[:,None]+np.maximum(0,trail)*wr[:,None]
         o=s.pt(ox,ob,zf,top=(ob*TS,np.interp(L,D,s.out[:,1])));P=o[:,None]*(1-g[...,None])+ring[:,None]*g[...,None];P[...,2]=z;P[...,0]-=nx[:,None]*df*(1-g);P[...,1]=np.maximum(0,P[...,1]-nb[:,None]*df*(1-g)*.6);P[0,:,1]=0;P[-1,:,1]=0;e=1-g # rows by height, columns as they were matched
@@ -380,10 +401,10 @@ class Car:
         for i in range(n0,len(s.M)):v,I,a,b,f=s.M[i];s.M[i]=(v,I[z],a,b,f)
     def plain(s,v,I,col=(24,24,30),flags=5):v=A(v);s.M.append((np.concatenate([v,np.broadcast_to(A(col),(len(v),3)),np.zeros((len(v),2))],1).astype(np.float32),A(I).astype(int),0,-1,flags))
     def box(s,x0,x1,b0,b1,z0,z1,col=(24,24,30)):F=A([(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]).astype(int);s.plain([(X,Y,Z) for X in(x0,x1) for Y in(b0,b1) for Z in(z0,z1)],np.r_[F[:,[0,1,2]],F[:,[0,2,3]]],col)
-    def pipes(s): # open tubes with a bright lip
+    def pipes(s): # open tubes with a bright lip. oval: wider than high, with flat sides
         for x,y,r,tip in s.c.get('pipe',()):
-            z=float(s.lift1(y));b=(x-RM)/s.c['rs'];r=(r+1)/RS;n=20;o=s.out[len(s.out)//2:];tip=min(tip,float(np.interp((abs(b)+r*.6)*TS,o[::-1,0]-TC,s.OX(o[::-1,1])))) # no further out than the bumper above it
-            a=np.linspace(0,2*np.pi,n+1);ring=lambda x,r:np.stack([0*a+x,b+r*np.cos(a),z+r*np.sin(a)],1);h=np.sin((a[1:]+a[:-1])/2)
+            z=float(s.lift1(y));b=(x-RM)/s.c['rs'];r=(r+1)/RS;n=20;o=s.out[len(s.out)//2:];tip=min(tip,float(np.interp((abs(b)+r*.6)*TS,o[::-1,0]-TC,s.OX(o[::-1,1]))))+s.c.get('proud',0) # no further out than the bumper above it, unless its sheet has it proud
+            a=np.linspace(0,2*np.pi,n+1);ov=s.c.get('oval');e=lambda v:np.sign(v)*np.abs(v)**.55 if ov else v;ring=lambda x,r:np.stack([0*a+x,b+r*(ov or 1)*e(np.cos(a)),z+r*e(np.sin(a))],1);h=np.sin((a[1:]+a[:-1])/2)
             for (x0,r0),(x1,r1),col in(((tip-22,r*.9),(tip-9,r*.94),lambda h:38+14*h),((tip-9,r*.94),(tip-3,r),lambda h:58+26*h),((tip-3,r),(tip,r),lambda h:84+40*h),((tip,r),(tip+.25,r*.79),lambda h:178+34*h),((tip+.25,r*.79),(tip-6,r*.74),lambda h:26-8*h),((tip-6,r*.74),(tip-6,0),lambda h:14)):
                 P,Q=ring(x0,r0),ring(x1,r1)
                 for i in range(n):g=col(h[i]);s.plain([P[i],P[i+1],Q[i+1],Q[i]],[(0,1,2),(0,2,3)],(g*1.01,g,g*.99+3))
@@ -588,6 +609,8 @@ def pack(car,name):
     st=SETS[name];up=24*(name=='podium');st={**st,'h':st['h']+up,'y':st['y']+up};a=render(car,st);n=len(a);d=dims(car.id);A_=a[...,3];paint=(A_==255)&(a[...,1]==0)&(a[...,0]>0);solid=(A_==255)&~paint;ink=solid&(a==np.array([15,13,19,255],np.uint8)).all(-1);col=solid&~ink
     pv=a[paint][:,0].astype(int)*2+(a[paint][:,2]==255);lv=np.unique(pv);half=(A_>0)&(A_<255);pal=[(0,0,0,0),(0,0,0,int(A_[half][0]) if half.any() else 1),(5,6,7,255) if car.bare else (15,13,19,255)]+[(int(l>>1),0,255 if l&1 else int(l>>1),255) for l in lv];room=240 if car.bare else min(140,253-len(lv))
     c=a[col][:,:3];im=Image.fromarray(c[np.random.default_rng(1).choice(len(c),min(len(c),400000),False)].reshape(-1,1,3));q=im.quantize(room,Image.Quantize.MEDIANCUT,kmeans=3);p=np.array(q.getpalette()[:room*3],np.uint8).reshape(-1,3);p=np.maximum(p,1)
+    if car.c.get('band'): # those whites keep their exact place in the palette
+        for w in WHITES:p[np.abs(p-w).sum(1).argmin()]=w
     from scipy.spatial import cKDTree
     ix=np.zeros(A_.shape,np.uint8);ix[half]=1;ix[ink]=2;t=np.zeros(512,np.uint8);t[lv]=np.arange(len(lv))+3;ix[paint]=t[pv];ix[col]=cKDTree(p).query(c)[1]+len(pal);pal+=[(*map(int,x),255) for x in p]
     box=[];px=[]
