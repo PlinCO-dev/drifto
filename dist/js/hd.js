@@ -2,8 +2,8 @@
 // Each heading is coloured the first time it is seen, and only so many are kept, so a phone's memory stays in hand.
 import {mk} from './canvas.js';
 export const HD={on:false};export const canHD='DecompressionStream' in globalThis;
-// the cars that have a reference sheet; the others keep their ordinary art until they get one
-export const FINE_CARS=new Set(['ae86','rps13','s15','fd3s','ap1','jza80','r32','r34','bk','a90','a90_c','ae86_k','rps13_k','s15_k','fd3s_k','jza80_k','r34_k']);
+// the cars that have a reference sheet; any other keeps its ordinary art until it gets one
+export const FINE_CARS=new Set(['ae86','rps13','s15','fd3s','ap1','jza80','r32','r34','bk','a90','a90_c','gc8','evo6','ant10','viper','s550','hcat','c6','z28','fox','ae86_k','rps13_k','s15_k','fd3s_k','jza80_k','r34_k']);
 // which art a car wears: the Mk5 in bare carbon has drawings of its own, from its own sheet
 export const artOf=(id,look='')=>id==='a90'&&!look.split('|')[1]?'a90_c':id;
 const files={cars:new Map(),garage:new Map(),podium:new Map()},ROOM={cars:8,garage:4,podium:2},queue=[];let busy=0;

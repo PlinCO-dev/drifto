@@ -183,9 +183,12 @@ class Car:
         import drawn
         for k in('rear','grear','wrear'):drawn.names(s.T[k],s.id.split('_')[0],'rear',BOX['rear'],K)
         if 'wstand' in s.T:drawn.names(s.T['wstand'],s.id.split('_')[0],'side',BOX['side'],K)
+        if c.get('neutral'): # flecks of the sheet's own paint in the trim and round the glass: they would stay that colour on a car of another one
+            for t in s.T.values():
+                v=t[...,2:].max(-1);on=(t[...,1]<.5)&(t[...,4]>t[...,2]+12)&(v-t[...,2:].min(-1)>.3*v);t[on,2:]=lum(t[on,2:])[:,None]
         if c.get('band'): # white stripes that a livery over the whole car has to cover: exactly the whites js/assets.js looks for
-            for k,mid,u in(('top',TC,TS),('front',FM,c['fs']),('rear',RM,c['rs'])):
-                t=s.T[k];x=(np.arange(t.shape[1])+.5)/K+BOX[k][0];v=t[...,2:].max(-1);on=(t[...,1]<.5)&(v>112)&(v-t[...,2:].min(-1)<30)&(np.abs(x-mid)[None]<c['band']*u);i=np.searchsorted((125,172,212),v[on]);t[on,2:]=WHITES[i]
+            for k,mid,u in(('top',TC,TS),('front',FM,c['fs']),('rear',RM,c['rs']),*((('wtop',TC,TS),('wrear',RM,c['rs'])) if c.get('wing') else ())):
+                t=s.T[k];x=(np.arange(t.shape[1])+.5)/K+BOX[k[1:] if k[0]=='w' else k][0];v=t[...,2:].max(-1);on=(t[...,1]<.5)&(v>112)&(v-t[...,2:].min(-1)<30)&(np.abs(x-mid)[None]<c['band']*u);i=np.searchsorted((125,172,212),v[on]);t[on,2:]=WHITES[i]
         if c.get('falcon'):s.falcon(*c['falcon'])
         s.base=base;H,W=s.T['side'].shape[:2];Y,X=np.mgrid[0:H,0:W];X=(X+.5)/K;Y=(Y+.5)/K+BOX['side'][1]
         for (x0,x1,y0),ax in zip(c['arch'],c['wheel']): # the openings for the wheels
@@ -195,7 +198,7 @@ class Car:
             for x0,y0,x1,y1 in c['letters']:x0,x1=int((x0-BOX['side'][0])*K),int((x1-BOX['side'][0])*K);y0,y1=int((y0-BOX['side'][1])*K),int((y1-BOX['side'][1])*K);s.T['farside'][y0:y1,x0:x1]=s.T['side'][y0:y1,x0:x1][:,::-1]
     def falcon(s,x0,x1,half): # the brushed character on the bonnet, as on the ordinary art (tools/decals.mjs): read from in front of the car
         n=300;m=np.array(json.loads(subprocess.check_output(['node','-e',f"import('{ROOT}/tools/decals.mjs').then(m=>{{const o=[];for(let y=0;y<{n};y++)for(let x=0;x<{n};x++)o.push(m.hayabusa((x+.5)/{n},(y+.5)/{n})?1:0);console.log(JSON.stringify(o))}})"])),np.float32).reshape(n,n);m=nd.gaussian_filter(m,1.6)
-        t=s.T['top'];H,W=t.shape[:2];y,x=np.mgrid[0:H,0:W];b=((x+.5)/K+BOX['top'][0]-TC)/TS;X=s.OX((y+.5)/K+BOX['top'][1]);on=nd.map_coordinates(m,[(x1-X)/(x1-x0)*n-.5,(half-b)/(2*half)*n-.5],order=1)>.5;t[on,1]=0;t[on,2:]=(26,25,31)
+        t=s.T['top'];H,W=t.shape[:2];y,x=np.mgrid[0:H,0:W];b=((x+.5)/K+BOX['top'][0]-TC)/TS;X=np.interp((y+.5)/K+BOX['top'][1],(s.nose[0,4],s.ws0[0,4]),(s.nose[0,0],s.ws0[0,0]));on=nd.map_coordinates(m,[(x1-X)/(x1-x0)*n-.5,(half-b)/(2*half)*n-.5],order=1)>.5;t[on,1]=0;t[on,2:]=(26,25,31)
     def byhand(s): # what is traced by hand takes the place of what trace.py makes of it
         import drawn
         a,b=(drawn.tex(BOX['rear'],K,w,RM) for w in(False,True));s.T['rear']=a;s.T['grear']=a.copy();s.T['wrear']=b;s.T['wstand']=drawn.side(BOX['side'],K);s.T['plains']=np.ones((2,2,5),np.float32);s.T['plains'][...,2]=trace.TONES[1]
