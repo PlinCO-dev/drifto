@@ -24,7 +24,7 @@ const BODY={
  fd3s_k:['Bolt-on arches, 78 mm wider on each side, the widest of the six','Deep lip, side skirts and diffuser','Tall, wide carbon GT wing','White five-spoke drift wheels'],
  jza80_k:['Bolt-on arches, 72 mm wider on each side','Vented bonnet, deep lip, side skirts and diffuser','The tallest carbon GT wing of the six','Gold five-spoke drift wheels'],
  r34_k:['Bolt-on arches, 64 mm wider on each side','Vented bonnet, deep lip, side skirts and diffuser','Tall carbon GT wing','Gunmetal six-spoke drift wheels'],
- a90:['Every body panel in woven carbon fibre. Your paint colour tints the lacquer','Wide body, 88 mm wider on each side','Street Hunter style wing: an arched, high-kick blade on two stands, over a ducktail','Bonnet ducts, deep splitter, side skirts and diffuser','2JZ engine swap with one big turbo'],
+ a90:['Every body panel in woven carbon fibre, under clear lacquer','Wide body, 88 mm wider on each side','Street Hunter style wing: an arched, high-kick blade on two stands, over a ducktail','Bonnet ducts, deep splitter, side skirts and diffuser','2JZ engine swap with one big turbo'],
 };
 const up=(a,b)=>`${b>a?'+':''}${Math.round(100*(b/a-1))}%`;
 export function mods(id){const c=FLEET.find(c=>c.id===id),t=tuned(c,FULL),b=FLEET.find(q=>q.id===c.as);

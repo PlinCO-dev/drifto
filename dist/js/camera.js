@@ -36,4 +36,4 @@ export function drone(v,cars,dt,T,on){const d=v.dr||(v.dr={n:0,t:0,z:1,b:0,vx:0,
 // how far a picture k times the size of the screen can lean before a corner shows (radians)
 export function bankRoom(w,h,k){let a=0,b=.09;const fits=t=>w*Math.cos(t)+h*Math.sin(t)<=w*k-2&&w*Math.sin(t)+h*Math.cos(t)<=h*k-2;if(!fits(0))return 0;for(let i=0;i<9;i++){const m=(a+b)/2;if(fits(m))a=m;else b=m}return a}
 // Put the drone's picture on the screen: closer or further, and leaning.
-export function aloft(g,v,[x,y,w,h]){const d=v.dr,k=v.s*Math.max(d.z,1.001/1.18);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x+w/2,y+h/2);g.rotate(d.b);g.scale(k,k);g.drawImage(v.cv,-v.w/2-(v.cx-Math.round(v.cx)),-v.h/2-(v.cy-Math.round(v.cy)));g.restore()}
+export function aloft(g,v,[x,y,w,h]){const d=v.dr,k=v.s*Math.max(d.z,1.001/1.18);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x+w/2,y+h/2);g.rotate(d.b);g.scale(k,k);g.drawImage(v.out,-v.w/2-(v.cx-Math.round(v.cx)),-v.h/2-(v.cy-Math.round(v.cy)),v.w,v.h);g.restore()}

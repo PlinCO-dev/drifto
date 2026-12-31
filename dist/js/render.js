@@ -1,7 +1,7 @@
 import {spec} from './dials.js';import {sizeOf,drawGauge} from './gauges.js';
 import {mark} from './practice.js';import {tandemBonus,nosMax,beside} from './physics.js';
 import {SMOKES} from './wheels.js';import {wrapText} from './crowd.js';
-import {A,ATLAS,carSheet,drawCar,glint,text,CELL} from './assets.js';
+import {A,ATLAS,paintCar,glint,text,CELL} from './assets.js';import {HD,newFrame} from './hd.js';
 import {N64,N16,N32,nz,hash} from './track.js';import {mk} from './canvas.js';
 export const PCOL=['#ff5040','#3ea0ff','#ffd21e','#4cd870','#ff7ad0','#9fe8ff'];
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
@@ -16,21 +16,25 @@ function fog(){if(mist)return mist;mist=mk(256,256);const g=mist.getContext('2d'
 // ---- one viewport ----
 export function makeView(){return{cv:mk(2,2),lm:mk(2,2),cx:0,cy:0,shake:0,init:false}}
 // more: how much wider than the screen to draw, for a camera that climbs and banks
-export function sizeView(v,dw,dh,more=1){const wide=dw>dh,s=Math.max(1,Math.round(Math.min(dw/(wide?620:420),dh/(wide?370:420))));const w=Math.ceil(dw/s*more),h=Math.ceil(dh/s*more);if(v.cv.width!==w||v.cv.height!==h){v.cv.width=w;v.cv.height=h;v.lm.width=(w>>1)+1;v.lm.height=(h>>1)+1}v.s=s;v.w=w;v.h=h}
-export function drawWorld(v,R,alpha){
-  const g=v.cv.getContext('2d'),{T,W}=R,c=T.c,w=v.w,h=v.h,t=R.time;g.imageSmoothingEnabled=false;
+export function sizeView(v,dw,dh,more=1){const wide=dw>dh,s=Math.max(1,Math.round(Math.min(dw/(wide?620:420),dh/(wide?370:420))));const w=Math.ceil(dw/s*more),h=Math.ceil(dh/s*more);if(v.cv.width!==w||v.cv.height!==h){v.cv.width=w;v.cv.height=h;v.lm.width=(w>>1)+1;v.lm.height=(h>>1)+1}v.s=s;v.w=w;v.h=h;
+  // High def: the scenery keeps its pixels and the cars go straight onto the screen, at its own resolution. Only the demo's moving camera needs its picture on a canvas first
+  v.direct=HD.on&&s>1&&more===1;const k=v.k=v.direct?s:HD.on&&s>1?s%3?2:3:1;if(k>1&&!v.direct){v.hd??=mk(2,2);if(v.hd.width!==w*k||v.hd.height!==h*k){v.hd.width=w*k;v.hd.height=h*k}}else v.hd=null;v.out=v.hd||v.cv}
+// scr, box: the screen and this player's part of it. A direct view is left open there for the dials; restore it when they are drawn
+export function drawWorld(v,R,alpha,scr,box){
+  let g=v.cv.getContext('2d');const{T,W}=R,c=T.c,w=v.w,h=v.h,t=R.time;g.imageSmoothingEnabled=false;newFrame();
   const sh=R.reduced?0:v.shake*v.shake*5,cx=Math.round(v.cx+Math.sin(t*71)*sh),cy=Math.round(v.cy+Math.cos(t*83)*sh);
-  g.globalAlpha=1;g.globalCompositeOperation='source-over';W.draw(g,cx,cy,w,h);
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';W.draw(g,cx,cy,w,h);if(v.k>1){let X=0,Y=0;if(v.direct){g=scr;g.save();g.beginPath();g.rect(...box);g.clip();[X,Y]=box}else g=v.hd.getContext('2d');
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;g.setTransform(1,0,0,1,X,Y);g.drawImage(v.cv,0,0,w*v.k,h*v.k);g.setTransform(v.k,0,0,v.k,X,Y)}
   const vis=(x,y,m)=>x>cx-m&&y>cy-m&&x<cx+w+m&&y<cy+h+m;
   // ghost car
-  const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;drawCar(g,carSheet(R.ghost.car,'#8ad8ff'),gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
-  const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;drawCar(g,carSheet(R.leader.car,'#ffcc33'),la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
+  const gh=R.ghost&&R.ghostAt;if(gh){g.globalAlpha=.42;paintCar(g,R.ghost.car,'#8ad8ff',gh[2],gh[0]-cx,gh[1]-cy);g.globalAlpha=1}
+  const la=R.showGhost&&R.leader&&R.leadAt;if(la){g.globalAlpha=.55;paintCar(g,R.leader.car,'#ffcc33',la[2],la[0]-cx,la[1]-cy);g.globalAlpha=1}
   const plain=smokeSet(c.wet?'wet':c.snow?'snow':'dry');const parts=lo=>{for(const p of R.smoke){if((p.z>0)===lo||lo&&!p.big||!vis(p.x,p.y,40))continue;const q=p.t/p.l,s=(p.col?smokeSet(p.col):plain)[Math.min(p.big?29:11,(p.s+q*p.g)|0)];g.globalAlpha=(p.big?1-q*q:1-q)*p.a*(lo?.5:1);g.drawImage(s,Math.round(p.x-cx-s.width/2),Math.round(p.y-cy-s.height/2-q*p.up))}g.globalAlpha=1};
   parts(true); // big smoke lies on the road, under the cars
   // spectators hop when a car comes by
   for(const f of W.fans){if(!vis(f.x,f.y,24))continue;const a=ATLAS[f.id];let near=0;for(const k of R.cars)if((k.x-f.x)**2+(k.y-f.y)**2<48400&&k.spd>90)near=1;const up=near&&!R.reduced?Math.max(0,Math.round(Math.sin(t*11+f.k*1.7)*3)):0;g.drawImage(A.props,a[0],a[1],a[2],a[3],f.x-a[4]-cx,f.y-a[5]-cy-up,a[2],a[3])}
   const order=[...R.cars].sort((a,b)=>a.y-b.y);
-  for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air||k.h>1){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}drawCar(g,carSheet(k.spec.art||k.spec.id,k.paint),k.a+k.w*alpha,x,y);if(k.paint.split('|')[1]==='gold')glint(g,x,y,R.reduced?.2:R.time);
+  for(const k of order){if(k.lost||!vis(k.x,k.y,70))continue;const x=k.x+k.vx*alpha-cx,gy=k.y+k.vy*alpha-cy,y=gy-(k.h||0);if(k.air||k.h>1){g.globalAlpha=.4;g.fillStyle='#0a0e1c';g.beginPath();g.ellipse(Math.round(x),Math.round(gy)+4,k.spec.hl*.8,k.spec.hwid*.9,k.a,0,7);g.fill();g.globalAlpha=1}paintCar(g,k.spec.art||k.spec.id,k.paint,k.a+k.w*alpha,x,y);if(k.paint.split('|')[1]==='gold')glint(g,x,y,R.reduced?.2:R.time);
     if(k.brake>.1||k.hb){const ca=Math.cos(k.a),sa=Math.sin(k.a);g.globalCompositeOperation='lighter';const re=k.spec.hl-3,tw=k.spec.hwid-4;for(const s of[-tw,tw]){const X=Math.round(x-ca*re-sa*s),Y=Math.round(y-sa*re+ca*s-7);g.fillStyle='#a01410';g.fillRect(X-2,Y-1,5,3);g.fillStyle='#ff5030';g.fillRect(X-1,Y,3,1)}g.globalCompositeOperation='source-over'}}
   parts(false);
   // start / finish gantries stand over the cars

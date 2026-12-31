@@ -83,9 +83,10 @@ const DIE=n=>L(n>1?`Diehard x${n}`:'Diehard',n>1?`Skull, red claw marks and a co
   if(p.roof&&n>1){const u=-(p.X-p.roofC);if(Math.abs(p.Y)<330&&Math.abs(u)<520)return num('X'+n,u,p.Y,88)?3:Math.abs(p.Y)>290?2:1}
   const v=p.Y+(p.X-2000)*.16;return p.X>1500&&[-420,-140,140,420].some((c,i)=>Math.abs(v-c)<62*Math.sin(Math.min(1,Math.max(0,(p.X-1500-i*130)/2300))*Math.PI))?2:p.deck&&fr(p.Y/150)<.12?4:1},{base:true,prize:true});
 const dies=[];export const livery=k=>LIVERIES[k]||TEAMS[k]||(/^diehard[1-6]$/.test(k)?dies[k.at(-1)]??=DIE(+k.at(-1)):undefined);
-// The Mk5 is bare carbon: a twill weave, tinted by the paint colour, wherever a livery leaves the body alone.
-export const WEAVE=p=>{const u=Math.floor(p.X/88),v=Math.floor((p.side?p.Z:p.Y+4400)/88);return(u+v>>1&1)?1:2};
-export const weaveOf=rgb=>[[36,39,48],[74,79,94]].map((c,i)=>'#'+c.map((v,n)=>Math.round(v+(rgb[n]-v)*(.1+.06*i)).toString(16).padStart(2,'0')).join(''));
+// The Mk5 is bare carbon: a twill weave, tinted by the paint colour, wherever a livery leaves the body alone. The High def art has the strands drawn in (tow).
+// It can be painted instead ('plain'): the body and the stands of the wing take the colour, the blade stays carbon.
+export const WEAVE=(p,mm=88)=>{if(p.tow)return p.tow;const u=Math.floor(p.X/mm),v=Math.floor((p.side?p.Z:p.Y+4400)/mm);return(u+v>>1&1)?1:2};
+export const weaveOf=(rgb,fine)=>(fine?[[32,33,36],[58,59,62]]:[[36,39,48],[74,79,94]]).map((c,i)=>'#'+c.map((v,n)=>Math.round(v+(rgb[n]-v)*(.1+.06*i)).toString(16).padStart(2,'0')).join(''));
 for(const k in LIVERIES)LIVERIES[k].base=(LIVERIES[k].only||k==='gold');
 // ---- the teams that practise at Ebisu. Not for sale, and not in the shop. ----
 export const TEAMS={
@@ -100,10 +101,11 @@ export const TEAMS={
 export const TEAM={ae86_k:'raijin',rps13_k:'kitsune',s15_k:'aoi',fd3s_k:'momiji',jza80_k:'matcha',r34_k:'yoru'};
 export const coat=(car,k)=>k||TEAM[car]||'';
 const under=car=>car==='a90'?'jza80':car.replace(/_k$/,''); // whose own liveries it can wear
-export const fits=(k,car)=>k==='diehard'||LIVERIES[k]&&(LIVERIES[k].kit?!!TEAM[car]:!LIVERIES[k].only||LIVERIES[k].only===under(car));
+export const canPlain=car=>!!TEAM[car]||car==='a90';
+export const fits=(k,car)=>k==='diehard'||LIVERIES[k]&&(LIVERIES[k].kit?canPlain(car):!LIVERIES[k].only||LIVERIES[k].only===under(car));
 export const forCar=car=>Object.keys(LIVERIES).filter(k=>k!=='gold'&&!LIVERIES[k].kit&&fits(k,car)).sort((a,b)=>!!LIVERIES[b].only-!!LIVERIES[a].only);
 // first places by car: one bit per career stage. All of them turns the car gold.
 export const goldWins=(m,n)=>{let c=0;for(let i=0;i<n;i++)c+=(m||0)>>i&1;return c};
 export const isGold=(save,car,n)=>goldWins(save.wins[car],n)>=n;
-export const owns=(save,car,k,n)=>k==='gold'?isGold(save,car,n):k==='diehard'?save.kits.length>0:k==='plain'?!!TEAM[car]:!!save.livs[car]?.includes(k);
+export const owns=(save,car,k,n)=>k==='gold'?isGold(save,car,n):k==='diehard'?save.kits.length>0:k==='plain'?canPlain(car):!!save.livs[car]?.includes(k);
 export const wearing=(save,car,n)=>{const k=save.wear[car];return k&&fits(k,car)&&owns(save,car,k,n)?k:''};
