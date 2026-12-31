@@ -11,7 +11,7 @@ from scipy import ndimage as nd
 from scipy import sparse
 from scipy.sparse.linalg import cg
 
-VIEWS = ('side', 'top', 'front', 'rear')
+VIEWS = ('side', 'top', 'front', 'rear', 'hero', 'twin')  # hero: the front three-quarter drawing; twin: the same, mirrored for the far side
 VISIBLE = 32.  # a step in colour (0 to 255) that the eye catches
 APART = 260.  # mm
 REACH = 260.  # mm over which a tie bends a drawing
@@ -27,11 +27,14 @@ class Ties:
         for t in ties:
             spots = np.array([locate(v, *p) for v, p in t.items()])
             # the front and rear drawings show lamps and badges face-on: they hardly give way, the others meet half-way
-            lead = np.array([8. if v in ('front', 'rear') else 1. for v in t])
+            # and the three-quarter drawing never does
+            lead = np.array([1e4 if v == 'hero' else 8. if v in ('front', 'rear') else 1. for v in t])
             spot = lead @ spots / lead.sum()
             if np.linalg.norm(spots - spots.mean(0), axis=1).max() > APART:
                 self.wrong.append(t)
             for v, p in t.items():
+                if v == 'hero':
+                    continue
                 rows[v].append((spot, np.array(p) - project(v, spot[None])[0]))
         for v, r in rows.items():
             if r:
@@ -70,13 +73,12 @@ def edges(F):
     return np.unique(e, axis=0)
 
 
-def cut(V, E, want, col, twin, strength=16., rounds=4):
-    """One drawing per vertex. want: how well each drawing suits a spot (n, 4); col: its colours there (n, 4, 3); twin: mirrored vertex."""
+def cut(V, E, want, col, strength=16., rounds=4):
+    """One drawing per vertex. want: how well each drawing suits a spot (n, 4); col: its colours there (n, 4, 3)."""
     n = len(V)
     # a poor view costs a little, so that a join may wander to where the drawings agree; a blind one is out of the question
     D = .6 * -np.log(want + 1e-5) + np.where(want < .004, 40., 0.)
     D -= D.min(1, keepdims=True)
-    D = (D + D[twin]) / 2
     c = col / 255.
     lab = D.argmin(1)
     i, j = E.T
@@ -86,8 +88,8 @@ def cut(V, E, want, col, twin, strength=16., rounds=4):
     for a in range(k):
         for b in range(a):
             m = np.linalg.norm(c[:, a] - c[:, b], axis=1)
-            M[:, a, b] = M[:, b, a] = np.maximum(m, m[twin])
-    cost = lambda a, b: np.where(a == b, 0, strength * (M[i, a, b] + M[j, a, b]) + .12)
+            M[:, a, b] = M[:, b, a] = m
+    cost = lambda a, b: np.where(a == b, 0, strength * (M[i, a, b] + M[j, a, b]) + .5)
     energy = lambda l: D[np.arange(n), l].sum() + cost(l[i], l[j]).sum()
     best = energy(lab)
     for _ in range(rounds):
@@ -118,7 +120,7 @@ def cut(V, E, want, col, twin, strength=16., rounds=4):
     return lab
 
 
-def level(V, E, lab, col, keep=.004, most=70.):
+def level(V, E, lab, col, keep=.004, most=36.):
     """A smooth change of shade per vertex that closes the step at every join (after Waechter et al., Let There Be Color)."""
     n = len(V)
     i, j = E.T
@@ -129,7 +131,8 @@ def level(V, E, lab, col, keep=.004, most=70.):
     gap[s] = ((col[a, lab[b]] - col[a, lab[a]]) + (col[b, lab[b]] - col[b, lab[a]])) / 2
     m, one = np.arange(len(E)), np.ones(len(E))
     A = sparse.csr_matrix((np.r_[one, -one], (np.r_[m, m], np.r_[i, j])), (len(E), n))
-    M = A.T @ A + keep * sparse.eye(n)
+    # paint from the three-quarter drawing keeps its shade: the others come to meet it
+    M = A.T @ A + sparse.diags(np.where(lab >= 4, 1., keep))
     out = np.stack([cg(M, A.T @ gap[:, q], rtol=1e-4, maxiter=2000)[0] for q in range(3)], 1)
     return np.clip(out, -most, most)
 

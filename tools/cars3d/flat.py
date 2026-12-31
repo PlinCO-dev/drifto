@@ -2,8 +2,9 @@
 
     python3 tools/cars3d/flat.py s15 [folder]
 
-Top row: front half of the car, bottom row: rear half. Columns: what the top, side and front (or rear) drawing say about
-the same surface, before the ties; then the finished paint; then who paints what (green side, blue top, red front, purple rear).
+Top row: front half of the car, bottom row: rear half. Columns: what the top, side, front (or rear) and three-quarter
+drawing say about the same surface, before the ties; then the finished paint; then who paints what (green side, blue top,
+red front, purple rear, yellow three-quarter).
 A detail that sits in different places in the first three columns needs a tie in specs.py.
 """
 import os
@@ -12,6 +13,7 @@ import cv2
 import numpy as np
 from scipy import ndimage as nd
 from build import H, Painter
+from hero import Hero
 from specs import CARS
 from sheet import Sheet
 from shape import Body
@@ -41,9 +43,11 @@ def main(cid, out='/tmp'):
     sh = Sheet(cid, CARS[cid])
     body = Body(sh)
     V, F = body.solid()
+    F = F.astype(np.int64)
     p = Painter(sh, body, {n: view.fit(sh, body, n)[0] for n in ('front', 'rear')})
+    p.meet(V, F, Hero(sh, body, V, F, p.locate(V)), [])  # without the mirrors and wing, which hide a little of the body
     print(cid, p.plan(V, F))
-    tint = np.array([[90, 200, 90], [200, 120, 60], [60, 60, 220], [200, 60, 200]], float)
+    tint = np.array([[90, 200, 90], [200, 120, 60], [60, 60, 220], [200, 60, 200], [40, 200, 230], [40, 200, 230]], float)
     rows = []
     for end, X in (('front', np.arange(0, LONG, STEP)), ('rear', np.arange(sh.L - LONG, sh.L, STEP))):
         G = roll(body, X)
@@ -53,7 +57,7 @@ def main(cid, out='/tmp'):
         p.ties = bent
         done = p(G)
         who = tint[p.field(q)[0].argmax(1)].reshape(G.shape)
-        im = [raw[:, seams.VIEWS.index(n)].reshape(G.shape) for n in ('top', 'side', end)]
+        im = [raw[:, seams.VIEWS.index(n)].reshape(G.shape) for n in ('top', 'side', end, 'hero')]
         rows.append(np.concatenate(im + [done, done.mean(-1, keepdims=True) * .6 + who * .4], 1))
     f = os.path.join(out, f'{cid}_flat.png')
     cv2.imwrite(f, np.clip(np.concatenate(rows), 0, 255).astype('uint8'))

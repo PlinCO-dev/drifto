@@ -6,7 +6,7 @@ const VS=`attribute vec3 p,n,e;attribute vec2 t;uniform mat4 vp,m;uniform medium
 void main(){uv=t;N=mat3(m)*n;vec4 q=vp*m*vec4(p,1.);if(ink>0.){vec4 o=vp*vec4(mat3(m)*e,0.);vec2 d=o.xy/px;q.xy+=d/max(length(d),1e-5)*ink*px*q.w;q.z+=.0012*q.w;}gl_Position=q;}`;
 const FS=`precision mediump float;uniform sampler2D tex;uniform vec4 col;uniform float ink,textured,shade;uniform vec3 sun;varying vec2 uv;varying vec3 N;
 void main(){if(ink>0.){gl_FragColor=vec4(.055,.05,.075,1.);return;}vec4 c=textured>0.?texture2D(tex,uv):col;float l=dot(normalize(N),sun);
-float s=l>.62?1.1:l>.12?1.:l>-.3?.86:.74;gl_FragColor=vec4(c.rgb*mix(1.,s,shade)*c.a,c.a);}`;
+float s=l>.62?1.04:l>.12?1.:l>-.3?.86:.74;gl_FragColor=vec4(c.rgb*mix(1.,s,shade)*c.a,c.a);}`;
 const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o};
 const trs=([x,y,z]=[0,0,0],[a,b,c,d]=[0,0,0,1])=>new Float32Array([1-2*(b*b+c*c),2*(a*b+c*d),2*(a*c-b*d),0,2*(a*b-c*d),1-2*(a*a+c*c),2*(b*c+a*d),0,2*(a*c+b*d),2*(b*c-a*d),1-2*(a*a+b*b),0,x,y,z,1]);
 const turn=(ax,g)=>{const s=Math.sin(g/2);return trs([0,0,0],[ax===0?s:0,ax===1?s:0,ax===2?s:0,Math.cos(g/2)])};

@@ -3,8 +3,9 @@
 Turns a six-view car sheet (`sheets/<id>.jpg`) into a game-ready model (`models/<id>.glb`).
 
 ```
-pip install bpy numpy scipy scikit-image opencv-python-headless PyMaxflow   # Blender 5.3 as a Python module, Python 3.13
+pip install bpy numpy scipy scikit-image opencv-python-headless PyMaxflow numba   # Blender 5.3 as a Python module, Python 3.13
 python3 tools/cars3d/build.py            # all cars, or name some: build.py s15 r34
+NODE_PATH=$(npm root -g) node tools/cars3d/match.mjs /tmp/check s15      # drawing, model from the same spot, and what differs
 NODE_PATH=$(npm root -g) node tools/cars3d/check.mjs /tmp/check s15      # drawing above model, same six views (needs Playwright)
 npm start                                # then open /cars3d.html#s15 to turn a car around
 ```
@@ -13,9 +14,23 @@ npm start                                # then open /cars3d.html#s15 to turn a 
 
 1. `sheet.py` cuts the views out of the sheet, removes the background and enlarges them.
 2. `shape.py` builds the body from the side and top outlines. `parts.py` adds wheels, wing, mirrors, lips, exhausts.
-3. `view.py` works out the camera of the front and rear drawings, so they can be laid back onto the body.
-4. `seams.py` joins the drawings without visible seams (next section).
-5. `build.py` thins the mesh in Blender, paints it and exports the GLB.
+3. `hero.py` makes that body match the front three-quarter drawing exactly (next section). All other angles follow from it.
+4. `view.py` works out the camera of the front and rear drawings, so they can be laid back onto the body.
+5. `seams.py` joins the drawings without visible seams.
+6. `build.py` thins the mesh in Blender, paints it and exports the GLB.
+
+## The three-quarter drawing comes first
+
+The drawings contradict each other, so one of them has to be right: the front three-quarter one. `heroes.py` says what it shows.
+
+1. **Camera.** From the wheels, lamps and matched details, the build works out where the artist stood.
+2. **Shape.** The body from step 2 is bent, smoothly and the same on both sides, until its outline and details lie on the drawn
+   ones when seen from that spot. Wheels, mirrors, wing ends and an open windscreen are moved to their drawn places.
+3. **Paint.** Whatever the drawing shows well is painted straight from it, and mirrored for the far side. Flat-lying surfaces such
+   as the bonnet, which it sees at a shallow angle, come from the top drawing, on the shape that already fits.
+4. **Rest.** The side, top, front and rear drawings only fill in what it cannot show, and give way to it.
+
+The build fails when the outline is more than 0.8 pixels of the sheet off on average. `match.mjs` shows the proof.
 
 ## No seams
 
@@ -40,7 +55,9 @@ quickest way to see which detail needs a tie.
 2. `MATCH` pairs heights in the front and rear drawings with the side view. If lamps or badges come out too high, start there.
 3. Add six to ten `TIES`: head lamp tip and inner end, three or four points along the bonnet edge, its rear corner, vents on
    the wing, the tip of the rear side window and the tail lamp.
-4. Build. Fix what the seam check names, then compare with `check.mjs`.
+4. Fill in `heroes.py`: read the listed points off the three-quarter drawing. Six to ten details that the side drawing shows too
+   (door corners, handle, arches, sill) are enough.
+5. Build. Fix what the seam check names, then compare with `match.mjs` and `check.mjs`.
 
 Sheets give the best result when all views are drawn at one scale, with the same details in every view and the same light.
 

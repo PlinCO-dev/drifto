@@ -59,6 +59,7 @@ class Sheet:
     def __init__(self, cid, spec):
         self.s = spec
         im = cv2.imread(os.path.join(HERE, 'sheets', cid + '.jpg'))
+        self.id, self.img = cid, im
         clean = cv2.bilateralFilter(im, 5, 22, 1.6)
         self.v = {}
         for name, (x, y, w, h) in zip(('front', 'side', 'rear', 'top'), spec['boxes']):

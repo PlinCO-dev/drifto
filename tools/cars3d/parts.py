@@ -110,57 +110,14 @@ def lathe(m, prof, cols, n=28, axis=1, at=(0, 0, 0)):
     return m
 
 
-def wheel(R, rr, width, spokes, double, caliper):
-    """One wheel round its own centre, face towards -Y (the car's left). R tyre radius, rr rim radius."""
+def wheel(R, rr, width):
+    """One wheel round its own centre, face towards -Y (the car's left). R tyre radius, rr rim radius. The 'face' bands carry the drawn rim."""
     m = Mesh()
     o = -width / 2  # outer face
-    # section of the tyre and rim, from the hub barrel at the back, over the tread, to the rim lip in front
-    prof = [(rr - 14, -o - 6), (rr + 4, -o), (R - 22, -o), (R - 4, -o - 14), (R, -o - 40), (R, o + 40), (R - 4, o + 14), (R - 22, o), (rr + 6, o - 2),
-            (rr + 3, o + 2), (rr - 4, o - 1), (rr - 15, o + 3), (rr - 22, o + 30), (rr - 30, 30)]
-    cols = ['tyre', 'tyre', 'tyre', 'tread', 'tread', 'tread', 'tyre', 'tyre', 'tyre', 'rim', 'rim', 'rimdark', 'barrel']
-    lathe(m, prof[::-1], cols[::-1], n=36)
-    n = 24
-    # closed back, brake disc
-    lathe(m, [(rr - 30, 30), (1, 30)][::-1], ['barrel'], n=n)
-    lathe(m, [(rr * .74, o + 82), (rr * .74, o + 60), (rr * .3, o + 60)][::-1], ['disc', 'disc'], n=n)
-    if caliper:
-        a = np.linspace(-.6, .6, 6)
-        ring = [((rr * .80) * np.cos(t), (rr * .80) * np.sin(t)) for t in a] + [((rr * .5) * np.cos(t), (rr * .5) * np.sin(t)) for t in a[::-1]]
-        prism(m, ring, o + 44, o + 92, 'caliper')
-    dish = 26
-    k = spokes * (2 if double else 1)
-    w0, w1 = (rr * .17, rr * .13) if spokes <= 6 and not double else (rr * .085, rr * .07)
-    if spokes == 5:
-        w0, w1 = rr * .15, rr * .15
-    for i in range(k):
-        t = 2 * np.pi * (i // 2 if double else i) / spokes + np.pi / 2
-        if double:
-            t += (.17 if i % 2 else -.17)
-        c, s = np.cos(t), np.sin(t)
-        r0, r1 = rr * .16, rr - 12
-        v = []
-        for r, w, y in ((r0, w0, o + dish), (rr * .62, (w0 + w1) / 2, o + 13), (r1, w1, o + 7)):
-            for a, yy in ((-w, y + 9), (-w * .72, y), (w * .72, y), (w, y + 9), (w, y + 34), (-w, y + 34)):
-                v.append((r * c - a * s, yy, r * s + a * c))
-        f = [[j * 6 + q, j * 6 + (q + 1) % 6, (j + 1) * 6 + (q + 1) % 6, (j + 1) * 6 + q] for j in (0, 1) for q in (0, 1, 2)]
-        f += [[j * 6 + q, j * 6 + (q + 1) % 6, (j + 1) * 6 + (q + 1) % 6, (j + 1) * 6 + q] for j in (0, 1) for q in (3, 5)]
-        g = Mesh()
-        solid(g, v, f, 'rim')
-        cols = ['rim' if q in (1,) else 'rimdark' for j in (0, 1) for q in (0, 1, 2)] + ['rimdark'] * 4
-        g.c = [c2 for c2 in cols for _ in (0, 1)]
-        # open shells have no reliable volume: point every face away from the spoke's middle line
-        V = np.array(g.v)
-        for n_, tri in enumerate(g.f):
-            p = V[list(tri)]
-            nn = np.cross(p[1] - p[0], p[2] - p[0])
-            mid = p.mean(0)
-            rad = mid[0] * c + mid[2] * s
-            axis = np.array([rad * c, np.mean([q[1] for q in V]), rad * s])
-            if nn @ (mid - axis) < 0:
-                g.f[n_] = tri[::-1]
-        m.join(g)
-    lathe(m, [(rr * .24, o + 40), (rr * .24, o + dish), (rr * .2, o + dish - 5), (rr * .11, o + dish - 5), (rr * .10, o + dish - 13), (1, o + dish - 15)], ['rimdark', 'rim', 'rim', 'hub', 'hub'], n=16)
-    return m
+    prof = [(1, -o - 60), (rr - 14, -o - 40), (rr + 4, -o), (R - 22, -o), (R - 4, -o - 14), (R, -o - 40), (R, o + 40), (R - 4, o + 14), (R - 22, o), (rr + 6, o - 2),
+            (rr + 1, o + 1), (rr * .93, o + 3), (rr * .86, o + 24), (rr * .4, o + 34), (rr * .24, o + 22), (1, o + 20)]
+    cols = ['barrel', 'tyre', 'tyre', 'tyre', 'tread', 'tread', 'tread', 'tyre', 'tyre', 'tyre'] + ['face'] * 5
+    return lathe(m, prof[::-1], cols[::-1], n=36)
 
 
 def foil(m, x0, x1, z0, z1, half, col, tilt=0, n=1, bow=0):
@@ -294,16 +251,16 @@ def cockpit(sh, beltz):
     """The open S2000: windscreen, seats, hoops, dash and wheel, placed from the top view."""
     s, k = sh.s, sh.kt
     X, Z = sh.X, sh.Z
-    m, g = Mesh(), Mesh()
+    m, g, frame = Mesh(), Mesh(), Mesh()
     S0, S1 = s['S'][:2]
     # windscreen: the foot bows forward, the header sits at the top of the side view
     a = np.linspace(-1, 1, 11)
     foot = [(X(S0 + 3) + 330 * u * u, u * 67 * k, Z(566) + 2) for u in a]
-    head = [(X(S1 + 4) + 90 * u * u, u * 57 * k, Z(533) - 20 * u * u) for u in a]
+    head = [(X(S1 + 4) + 90 * u * u, u * 57 * k, Z(533) - 12 * u * u - 34 * u ** 8) for u in a]
     n = len(a)
     for off in (0,):
         g.add(foot + head, [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)], 'screen')
-    tube(m, [foot[0]] + head + [foot[-1]], 27, 'black', 8)
+    tube(frame, [foot[0]] + head + [foot[-1]], 27, 'black', 8)
     tube(m, foot, 20, 'black', 6)
     # dash, tonneau, console
     prism(m, [(X(S0) + 260, 640), (X(S0) + 620, 560), (X(S0) + 640, Z(572)), (X(S0) + 300, Z(567))], -60 * k, 60 * k, 'trim', bevel=20)
@@ -336,4 +293,4 @@ def cockpit(sh, beltz):
     tube(m, ring, 15, 'black', 6)
     tube(m, [(wx - 150, c, wz - 40), (wx, c, wz)], 40, 'black', 8)
     tube(m, [(wx, c - 170, wz), (wx, c + 170, wz)], 16, 'black', 6)
-    return m, g
+    return m, g, frame, (np.array(foot), np.array(head))
