@@ -1,6 +1,6 @@
 import {EMOTES,PHRASES,SAYINGS,SAY_GAP} from './chat.js';
 import {DIALS,SHOP,has,fitted as dialOf,spec as dialSpec} from './dials.js';import {sizeOf,drawGauge} from './gauges.js';
-import {icon} from './icons.js';import {CARS,FLEET,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals,leads,mark,chaseGas,ONLINE,tow} from './practice.js';
+import {icon} from './icons.js';import {CARS,FLEET,COURSES,TIERS,PAINTS,EBISU} from './data.js';import {addBots,sameLap,lapClock,BOTS,LEVEL as GRADE,TOUGH,duelBot,newDuel,lineUp,judge,nextRun,totals,leads,mark,chaseGas,ONLINE,tow,draft} from './practice.js';
 import {buildTrack,spline} from './track.js';
 import {makeWorld} from './world.js';import {mk} from './canvas.js';
 import {makeCar,gridOrder,stepCar,stepScore,collide,markTandem,pairUp,catchUp,handicap,makeAI,drive,DT,GEARS} from './physics.js';
@@ -69,9 +69,10 @@ function simStep(dt){
     if(c.done){const past=c.prog-(T.loop?0:T.raceLen);c.ai||=makeAI(.5,2);inp=drive(c.ai,c,T,R.cars,null,dt);if(!T.loop){inp.gas=0;inp.hb=false;inp.brake=past>4?1:.4;if(c.vf<8){inp.brake=0}}else if(c.spd>220)inp.gas=0}
     else if(p){c.assist=1;c.tcs=save.tcs;c.eb=save.eb;inp=p.inp||(p.inp=read(p.dev,solo()));}else inp=drive(c.ai,c,T,R.cars,R.attract?null:R.lead,dt);
     if(p&&go&&R.duel&&!leads(R.duel,c))inp=chaseGas(c,R.duel.cars[R.duel.run],inp,R.online?ONLINE:undefined);
+    if(p&&go&&free&&!R.duel)inp=draft(c,R.cars,T,inp,dt); // a place in the chain holds itself open
     if(!go)inp={...inp,brake:1,gas:0,hb:false,steer:inp.steer,rev:inp.gas};
     if(go||R.attract)stepCar(c,inp,T,dt,ev);else{c.rpm+=((inp.rev?.75:.2)-c.rpm)*dt*7;c.gas=inp.rev;c.steer=0}
-    if(!c.done&&go)stepScore(c,dt);if(free&&p&&!R.duel){const s=lapClock(c,T,R.t);if(s){snd.beep(1320,.25,.12,'triangle');const b=save.best['ebisu:lap']?.t;if(s>15&&(!b||s<b)){save.best['ebisu:lap']={t:s};persist();c.pop={txt:b?'NEW BEST LAP':'LAP '+fmt(s),t:1.4}}}}
+    if(!c.done&&go)stepScore(c,dt);if(free&&p&&!R.duel){const s=lapClock(c,T,R.t);if(s){snd.beep(1320,.25,.12,'triangle');const b=save.best['ebisu:lap']?.t;if(s>15&&!c.helped&&(!b||s<b)){save.best['ebisu:lap']={t:s};persist();c.pop={txt:b?'NEW BEST LAP':'LAP '+fmt(s),t:1.4}}}}
     if(go)fx(c,dt);
     const goal=T.loop?T.n*R.laps:T.raceLen;if(!c.done&&c.prog>=goal&&!R.attract){c.done=R.t;c.place=++R.placed;if(c.combo){c.score+=Math.round(c.combo*c.mult);c.combo=0}if(R.online){tellDone(c);places()}if(p){snd.beep(1320,.5,.2,'triangle');rumble(p.dev,.5,.8,250)}}}
   for(let i=0;i<R.cars.length;i++)for(let j=i+1;j<R.cars.length;j++)(R.online?bump:collide)(R.cars[i],R.cars[j],ev);

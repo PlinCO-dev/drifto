@@ -183,33 +183,51 @@ const next=(c,cars,dir)=>{let b=null,bd=REACH;for(const o of cars){if(o===c||o.d
 // the line a drift train takes: in to the clipping point early in the bend, then out wide with the rear hanging over the far edge.
 // Bend just ahead pulls it in, bend already behind pushes it out. Every car takes it at the same place, so each slide and each
 // change of direction passes down the train from front to back.
-const WAITS=780; // px the leader may be ahead of a player before it starts to wait (the train itself is about 700 long)
 function trail(T){if(T.trail)return T.trail;const n=T.n,k=i=>cl(T.k[T.I(i)]*330,-1,1),a=Math.round(120/T.d),b=Math.round(230/T.d);let L=new Float32Array(n);
   for(let i=0;i<n;i++)L[i]=(k(i+a)*.5-k(i-b)*.44)*T.hw;for(let r=0;r<3;r++){const M=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=-9;j<=9;j++)s+=L[T.I(i+j)];M[i]=s/19}L=M}return T.trail=L}
 // crew: file = one car behind the other on that line. front = the bot ahead in the train (none for its leader), fast = pace, foe = the other driver in a 1v1, chase = who follows
+// A player is a link of the train like any other, wherever they drive into it. The car behind them follows them, so a gap opens and
+// stays open, and with nobody ahead of them they set the pace. The train never waits for a player behind it, nor for one in the
+// middle who loses the car ahead: the cars behind go round and close up. The same goes for a player in front who lifts right off.
+// near: px ahead of a car at which it takes notice. gap: car lengths behind a player. lost, lag: this far (px) behind the car ahead
+// for this long (s) is not keeping up. crawl, slow: below this speed (px/s) for this long they go past; stop: and at once below this.
+// hold: the most the cars in front of a player ease off (share of their pace) while a gap ahead of one who is in the middle stretches.
+// cut: share of the next car's speed a player needs to be let in, again: the same for one who has just dropped out. rest: s before that
+const LINKS={near:560,gap:1.5,lost:330,lag:1.6,crawl:170,slow:1.5,stop:80,cut:.72,again:.94,rest:1,hold:.1};
+function links(tr,T,cars,dt){const L=T.len,B=tr.bots,n=B.length,K=LINKS,off=(a,b)=>(((a.s-b.s)%L)+L*1.5)%L-L*.5;for(const c of B)c.ai.crew.fr=c.ai.crew.front;let hold=0;
+  for(const p of cars){if(p.ai||p.done)continue;let z=tr.pl.get(p);if(!z)tr.pl.set(p,z={t:0,lag:0,slow:0,rest:0,cut:K.cut,on:false,log:new Float32Array(T.n)});z.log[p.i]=p.sv;z.rest=Math.max(0,z.rest-dt);
+    const d=B.map(c=>off(c,p));let k=z.k??d.filter(v=>v>0).length;while(k<n&&d[k]>20)k++;while(k>0&&d[k-1]<-20)k--;if(k!==z.k){z.k=k;z.on=false;z.t=z.lag=0} // k: how many of the train are ahead
+    if(k===n||-d[k]>K.near){z.on=false;z.t=z.lag=z.slow=0;if(k===n&&d[n-1]>K.lost)z.cut=K.cut;continue}
+    const a=B[k-1],b=B[k],away=p.age>0&&p.age<6; // getting away from the start: they wait a moment
+    z.slow=p.sv<K.crawl&&!away?z.slow+dt*(p.sv<K.stop?5:1):Math.max(0,z.slow-dt*2);z.lag=a&&d[k-1]>K.lost&&p.sv<a.sv+8?z.lag+dt:Math.max(0,z.lag-dt);
+    if(z.slow>K.slow||z.lag>K.lag){z.rest=K.rest;z.on=false;z.t=z.slow=z.lag=0;if(a)z.cut=K.again}
+    if(!z.on&&!z.rest){z.t=(a?p.sv>(z.cut>K.cut?Math.max(a.sv,b.sv):b.sv)*z.cut&&d[k-1]<K.lost:away||p.sv>K.crawl)?z.t+dt:0;if(z.t>.15){z.on=true;z.cut=K.cut}}
+    const q=b.ai.crew;if(z.on&&(q.fr===q.front||off(q.fr,p)>0))q.fr=p;if(z.on&&a)hold=Math.max(hold,cl((d[k-1]-130)/130,0,1)*K.hold)}
+  tr.hold=(tr.hold||0)+(hold-(tr.hold||0))*Math.min(1,dt*1.5)}
 const BAND=1.1,SOFT=60,FIRM=2.6,LOG=.1; // the train's rubber band: pull per px of gap, the most it ever pulls (px/s), and the push back when too close
 function crew(ai,c,T,cars,own,bendy,bend,dt){
   const q=ai.crew,L=T.len,W=T.hw*.56,to=o=>(((o.s-c.s)%L)+L*1.5)%L-L*.5,pace=Math.min(bendy*q.fast,c.spec.top*(1+(c.cu||0))*.97);let vs=pace,push=1.3,lane=(q.side||1)*T.hw*.44,m=null;
-  q.slim=Math.max(0,(q.slim||0)-dt);
+  q.slim=Math.max(0,(q.slim||0)-dt);q.pace=pace;if(q.train?.bots[0]===c)links(q.train,T,cars,dt);const fr=q.train?q.fr:q.front;
   const follow=(o,gap,most)=>{const g=to(o);m=o;return Math.min(Math.max(o.sv,80)+cl((g-gap)*2.6,-110,120),pace*most)};
   if(q.foe){const o=q.foe,g=to(o);ai.sd=ai.sd||(o.lat>0?-1:1);if(Math.abs(o.lat)>16)ai.sd=-Math.sign(o.lat);
     if(q.chase){lane=cl(o.lat+ai.sd*66,-W,W);const near=Math.abs(lane-o.lat)<46;vs=follow(o,near?Math.max(112,q.gap):q.gap,1.16);if(g<20)vs=Math.min(vs,o.sv-30)}
     else if(g<-q.wait)vs=Math.max(pace*.62,Math.min(pace,o.sv+30-(-g-q.wait)*.3))} // wait for a partner who has dropped off
   else{
-    if(q.file&&!q.front){let back=9e9;for(const o of cars)if(!o.ai&&!o.done){const d=((c.s-o.s)%L+L)%L;back=Math.min(back,d>L*.6?d-L*1.6:d)} // back: how far behind the leader the nearest player is, below 0 = ahead
-      const ease=back>9e8?1:back<0?1.05:1-cl((back-WAITS)/400,0,1)*.24;q.ease=(q.ease??1)+((ease)-(q.ease??1))*Math.min(1,dt*.9);vs=Math.min(vs*q.ease,q.cap*q.ease)} // the leader holds back on the straights, so the train stays whole, and waits for a player behind it
-    if(q.file){if(q.front)q.ease=q.front.ai.crew.ease??1;q.loose??=c.loose;c.loose+=(q.loose*(1-1.9*(1-Math.min(1,q.ease)))-c.loose)*Math.min(1,dt*2)} // slower, with looser tyres, is just as sideways
+    if(q.file&&!fr){q.ease=(q.ease??1)+(1-(q.ease??1))*Math.min(1,dt*.9);vs=Math.min(vs,q.cap)*(1-(q.train?.hold||0))} // the leader holds back on the straights, so the train stays whole. It waits for nobody
+    if(q.file){if(fr?.ai)q.ease=fr.ai.crew.ease??1;q.loose??=c.loose;c.loose+=(q.loose*(1-1.9*(1-Math.min(1,q.ease)))-c.loose)*Math.min(1,dt*2)} // slower, with looser tyres, is just as sideways
     if(q.file&&!q.front)(q.log??=new Float32Array(T.n))[c.i]=c.sv;if(q.file)lane=trail(T)[T.I(c.i+Math.round(c.spd*.3/T.d))];
-    if(q.front&&q.file){const o=q.front,len=c.spec.hl+o.spec.hl,g=to(o);let r=o,G=g,W0=q.gap*len;while(r.ai.crew.front){const f=r.ai.crew.front;W0+=r.ai.crew.gap*(r.spec.hl+f.spec.hl);G+=(((f.s-r.s)%L)+L*1.5)%L-L*.5;r=f}m=o;
+    if(fr&&q.file){const o=fr,len=c.spec.hl+o.spec.hl,g=to(o),gp=o.ai?q.gap:LINKS.gap;let r=o,G=g,W0=gp*len;while(r.ai?.crew.fr){const f=r.ai.crew.fr;W0+=(f.ai?r.ai.crew.gap:LINKS.gap)*(r.spec.hl+f.spec.hl);G+=(((f.s-r.s)%L)+L*1.5)%L-L*.5;r=f}m=o;
       // a rubber band. The whole train keeps the leader's rhythm (its speed now, and its speed when it was at this spot), so nothing
       // builds up down the line; on top comes a gentle pull that grows with the gap, firm only when too close.
-      const was=r.ai.crew.log?.[c.i]||r.sv,near=G<W0*2+400,v=near?Math.max(80,r.sv*(1-LOG)+was*LOG):Math.max(o.sv,80),e=(g-q.gap*len)*.5+(near?G-W0:g-q.gap*len)*.5,h=g-q.gap*len*.86;
-      const pull=e>0?SOFT*(1-Math.exp(-e*BAND/SOFT)):Math.max(-70,e*BAND);q.pull=(q.pull||0)+(pull-(q.pull||0))*Math.min(1,dt*2.5);vs=Math.min(v+q.pull,pace*1.3);if(h<0)vs=Math.min(vs,o.sv+h*FIRM);push=1.6}
+      const was=(r.ai?r.ai.crew.log:q.train.pl.get(r).log)?.[c.i]||r.sv,near=G<W0*2+400,e=(g-gp*len)*.5+(near?G-W0:g-gp*len)*.5,h=g-gp*len*.86;let v=near?Math.max(80,r.sv*(1-LOG)+was*LOG):Math.max(o.sv,80);if(!r.ai)v=Math.min(v,pace*1.08);
+      const pull=e>0?SOFT*(1-Math.exp(-e*BAND/SOFT)):Math.max(-70,e*BAND);q.pull=(q.pull||0)+(pull-(q.pull||0))*Math.min(1,dt*2.5);vs=Math.min(v+q.pull,pace*1.3);if(h<0)vs=Math.min(vs,o.sv+(o.ai||Math.abs(o.lat-c.lat)<50?h*FIRM:Math.max(h*FIRM,-SOFT)));push=1.6; // a player alongside gets the gap opened gently
+      if(!o.ai)q.ease=(q.ease??1)+(cl(vs/pace,.76,1.05)-(q.ease??1))*Math.min(1,dt*.9)}
     else if(q.front){const o=q.front;lane=-Math.sign(o.ai?.crew?.now||o.lat||1)*T.hw*.44;const alone=Math.abs(o.lat-c.lat)<46;vs=follow(o,alone?118:84,1.14);push=1.6}
     else{let g=L;for(const o of cars)if(o.ai?.crew&&o!==c&&o.ai.crew.id!==q.id){const d=((o.s-c.s)%L+L)%L;g=Math.min(g,d)}vs*=1+cl((g/L-.42)*.4,-.12,.06)} // keep the trains apart
     for(const o of cars){if(o.ai||o.done)continue;const g=to(o);if(g<-150||g>620)continue;
-      if(!q.front){const quick=o.sv>pace*.78&&g>50&&g<300;q.with=quick?(q.with||0)+dt:Math.max(0,(q.with||0)-dt*.5);if(quick&&q.with<9)vs=Math.min(vs,follow(o,Math.abs(o.lat-c.lat)<46?118:88,1.1))} // tandem with the player for a bit
-      if(!q.by||Math.abs(o.lat)>30&&Math.abs(g)>120)q.by=o.lat>0?-1:1;lane=o.lat+q.by*80;if(Math.abs(lane)>T.hw*.78)lane=q.by*T.hw*.78;if(Math.abs(g)<150)q.slim=.3;
+      if(q.train){const z=q.train.pl.get(o);if(g<0||z?.on||z&&q.train.bots[z.k]!==c&&q.train.bots[z.k]?.ai.crew.fr===o){const w=cl((105-Math.abs(g))/35,0,1);if(!w){q.by=0;continue}if(!q.by)q.by=Math.sign(c.lat-o.lat)||1;lane+=(cl(o.lat+q.by*78,-T.hw*.72,T.hw*.72)-lane)*w;if(w>.5)q.slim=.3;continue}} // in the train: only make room while level with it
+      const at=o.lat+cl((o.vy*T.tx[o.i]-o.vx*T.ty[o.i])*.35,-45,45);if(!q.by||Math.abs(g)>62&&q.by*at>22)q.by=at>0?-1:1;lane=at+q.by*80; // at: where they are heading
+      if(Math.abs(lane)>T.hw*.78)lane=q.by*T.hw*.78;if(Math.abs(g)<150)q.slim=.3;
       if(g>40&&g<150&&Math.abs(o.lat-c.lat)<50)vs=Math.min(vs,Math.max(60,o.sv+(g-100)*1.6))}} // no room yet: do not hit them
   // nobody hits the car in front, whoever it is
   for(const o of cars){if(o===c||o.done||q.file&&o===q.front)continue;const g=to(o);if(g>30&&g<120&&Math.abs(o.lat-c.lat)<44)vs=Math.min(vs,o.sv+(g-98)*1.8);
