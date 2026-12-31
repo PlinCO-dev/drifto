@@ -1,0 +1,11 @@
+/build/
+/wav/
+/local/
+*.wav
+*.exe
+*.o
+*.obj
+/firing-order
+.vs/
+.vscode/
+.DS_Store
