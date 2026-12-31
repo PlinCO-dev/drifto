@@ -161,7 +161,7 @@ class Car:
             if k=='rear': # the tailpipes are solid: behind them it is dark
                 Y,X=np.mgrid[0:L.shape[0],0:L.shape[1]];a,q=a.copy(),q.copy()
                 for x,y,r,_ in c.get('pipe',()):
-                    d=np.sign(mid-x)*r*.9;m=(np.hypot(X+b[0]-x,Y+b[1]-y)<r+3)|(np.hypot(X+b[0]-x-d,Y+b[1]-y-r*.25)<r+1.5);a[m]=(20,21,27);q[m]=False
+                    d=np.sign(mid-x)*r*.9;m=(np.hypot((X+b[0]-x)/c.get('oval',1),Y+b[1]-y)<r+3)|(np.hypot(X+b[0]-x-d,Y+b[1]-y-r*.25)<r+1.5);a[m]=(20,21,27);q[m]=False
             if k in('side','rear'):a,q,L=s.nogap(a,q,L,k)
             s.T[k]=s.tex(*(s.unink(a,q,L,k,dict(side=s.crest,front=(np.concatenate(s.f),),rear=(s.r,))[k]) if k!='top' and k not in c.get('asdrawn',()) else (a,q,L)),base);g=a.copy()
             if k!='top':
@@ -339,7 +339,10 @@ class Car:
         yb=lambda y,f:np.interp(y,O[:i0,1],D[:i0]) if f else D[-1]-np.interp(y,O[i1:,1][::-1],(D[-1]-D[i1:])[::-1]);u=np.arange(len(ring));L=np.where(u<=inner,yb(ring[:,1],True),np.where(u>=n2-1,yb(ring[:,1],False),atx(ring[:,0]))) # each place on the ring over its place on the outline
         t=(u[inner:n1]-inner)/(n1-1-inner);L[inner:n1]=L[inner]*(1-t)+atx(ring[n1-1,0])*t;k=np.arange(n2-1,min(n2+24,len(ring)));t=(k-n2+1)/(len(k)-1);L[k]=atx(ring[n2-1,0])*(1-t)+L[k[-1]]*t;L=np.maximum.accumulate(nd.gaussian_filter1d(L,2,mode='nearest'));L[0]=0;L[-1]=D[-1]
         ox=np.interp(L,D,O[:,0]);ob=np.interp(L,D,O[:,1]);T=np.stack([np.gradient(nd.gaussian_filter1d(ox,3)),np.gradient(nd.gaussian_filter1d(ob,3))],1);T/=np.maximum(np.hypot(*T.T),1e-6)[:,None];nx,nb=-T[:,1],T[:,0] # outward: forward is -x
-        zs=ring[:,2];zb=G-np.interp(ox,d['bot'][:,0],d['bot'][:,1]);zf=np.minimum(G-np.interp(ox,d['full'][:,0],d['full'][:,1]),zs-3)
+        zs=ring[:,2];zb=G-np.interp(ox,d['bot'][:,0],d['bot'][:,1]);
+        if c.get('under'): # the lower edge of the tail as the rear view has it, from the middle out: (column, row). The black panel hangs lower between the wheels than the corners do
+            q=A(c['under']);h=np.interp(ob[n2-1:],(q[:,0]-RM)/c['rs'],s.lift1(q[:,1]));zb[n2-1:]=h;k=np.arange(max(n2-1-14,0),n2-1);t=(k-k[0]+1)/(len(k)+1);zb[k]=zb[k]*(1-t)+h[0]*t
+        zf=np.minimum(G-np.interp(ox,d['full'][:,0],d['full'][:,1]),zs-3)
         a=np.linspace(0,np.pi/2,24);t=np.linspace(0,1,34)[1:];z=np.c_[zf[:,None]+(zs-zf)[:,None]*np.cos(a)[None],zf[:,None]+(zb-zf)[:,None]*t[None]];rd=c.get('round',.7);g=np.r_[rd*(1-np.sin(a))+(1-rd)*np.cos(a)**1.3,0*t][None]
         le,tr=d['lead'],d['trail'];wf=np.clip(-nx*1.5,0,1);wr=np.clip(nx*1.5,0,1);o1=np.argsort(-le[:,1]);o2=np.argsort(-tr[:,1]);lead=np.interp(z,G-le[o1,1],le[o1,0])-O[0,0];trail=O[-1,0]-np.interp(z,G-tr[o2,1],tr[o2,0]);df=np.maximum(0,lead)*wf[:,None]+np.maximum(0,trail)*wr[:,None]
         o=s.pt(ox,ob,zf,top=(ob*TS,np.interp(L,D,s.out[:,1])));P=o[:,None]*(1-g[...,None])+ring[:,None]*g[...,None];P[...,2]=z;P[...,0]-=nx[:,None]*df*(1-g);P[...,1]=np.maximum(0,P[...,1]-nb[:,None]*df*(1-g)*.6);P[0,:,1]=0;P[-1,:,1]=0;e=1-g # rows by height, columns as they were matched
@@ -400,7 +403,7 @@ class Car:
     def box(s,x0,x1,b0,b1,z0,z1,col=(24,24,30)):F=A([(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]).astype(int);s.plain([(X,Y,Z) for X in(x0,x1) for Y in(b0,b1) for Z in(z0,z1)],np.r_[F[:,[0,1,2]],F[:,[0,2,3]]],col)
     def pipes(s): # open tubes with a bright lip. oval: wider than high, with flat sides
         for x,y,r,tip in s.c.get('pipe',()):
-            z=float(s.lift1(y));b=(x-RM)/s.c['rs'];r=(r+1)/RS;n=20;o=s.out[len(s.out)//2:];tip=min(tip,float(np.interp((abs(b)+r*.6)*TS,o[::-1,0]-TC,s.OX(o[::-1,1])))) # no further out than the bumper above it
+            z=float(s.lift1(y));b=(x-RM)/s.c['rs'];r=(r+1)/RS;n=20;o=s.out[len(s.out)//2:];tip=min(tip,float(np.interp((abs(b)+r*.6)*TS,o[::-1,0]-TC,s.OX(o[::-1,1]))))+s.c.get('proud',0) # no further out than the bumper above it, unless its sheet has it proud
             a=np.linspace(0,2*np.pi,n+1);ov=s.c.get('oval');e=lambda v:np.sign(v)*np.abs(v)**.55 if ov else v;ring=lambda x,r:np.stack([0*a+x,b+r*(ov or 1)*e(np.cos(a)),z+r*e(np.sin(a))],1);h=np.sin((a[1:]+a[:-1])/2)
             for (x0,r0),(x1,r1),col in(((tip-22,r*.9),(tip-9,r*.94),lambda h:38+14*h),((tip-9,r*.94),(tip-3,r),lambda h:58+26*h),((tip-3,r),(tip,r),lambda h:84+40*h),((tip,r),(tip+.25,r*.79),lambda h:178+34*h),((tip+.25,r*.79),(tip-6,r*.74),lambda h:26-8*h),((tip-6,r*.74),(tip-6,0),lambda h:14)):
                 P,Q=ring(x0,r0),ring(x1,r1)
