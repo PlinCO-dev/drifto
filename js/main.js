@@ -41,6 +41,7 @@ const fitCode=car=>{const o=worn(save,car);return`${o.w}.${o.s}.${+o.big}`},fitO
 const courseOf=k=>k==='ebisu'?EBISU:COURSES[k];let asked=0; // if a second course is asked for while one is loading, the last one asked for is kept
 async function getWorld(k,prog){const my=++asked;if(world?.k===k)return world;world=null;
   const T=buildTrack(courseOf(k)),W=makeWorld(T,(await import('./assets.js')).A.propPx);await W.load(prog);const w={k,T,W};if(my===asked)world=w;return w}
+const slick=R=>!!(R?.T.c.wet||R?.T.c.snow); // no squeal from the tyres there
 function newRace(w,mode,humans,field,attract,online){
   const eb=w.k==='ebisu',free=mode==='practice';const lv=stage!==null&&!attract&&!online?rivalsAt(stage):rivals(eb?6:w.k);
   const{T,W}=w,cars=[],n=humans.length+field;const recK=w.k+':'+mode;
@@ -57,7 +58,7 @@ function newRace(w,mode,humans,field,attract,online){
   if(mode==='time'&&pl.length===1){try{R.ghost=JSON.parse(localStorage.getItem(KEY+'-ghost-'+w.k))}catch{}if(R.ghost&&!(R.ghost.f?.length>6))R.ghost=null}
   if(free){R.laps=Infinity;R.showGhost=false;R.drill=drill;for(const p of pl)p.car.bestEver=save.best['ebisu:lap']?.t||0;roomSign();if(online){R.rank=[...cars];R.duel=newDuel(...cars);lineUp(R.duel,T);R.state='count'}if(vs){const me=pl[0].car,b=pl[1]?.car||duelBot(T,foe);if(!pl[1])cars.push(b);R.rank=[...cars];R.duel=newDuel(me,b);lineUp(R.duel,T);R.t=-3.6;R.state='count'}}
   if(!attract&&!free&&stage===null&&!online){const r=R;rec.ghost(T.c.id,mode==='drift'?'drift':'time').then(g=>{r.leader=g})}
-  if(!attract)snd.engines(pl.map(p=>p.car.spec));else snd.engines([]);layout();return R}
+  if(!attract)snd.engines(pl.map(p=>p.car.spec),slick(R));else snd.engines([]);layout();return R}
 let countN=4,shownAt=0;
 function simStep(dt){
   const ev=[],{T}=R,hear=!R.attract||R.hear;R.t+=R.attract&&R.t<0?0:dt;const go=R.t>=0;if(R.state==='count'){const n=Math.ceil(-R.t);if(n<countN&&n<=3&&n>0){countN=n;snd.beep(520,.16)}if(go){R.state='run';countN=4;snd.beep(1040,.45)}}
@@ -134,7 +135,7 @@ function frame(now){requestAnimationFrame(frame);still=0;if(!document.hidden)snd
       if(R.online){const c=R.humans[0].car;if(!R.over&&(c.done&&R.t-c.done>2.5||R.online.over))finish()}const left=R.online?1:R.humans.filter(p=>!p.car.done).length;if(left<R.humans.length)R.endT+=dt;if(!R.over&&!R.online&&(!left&&R.endT>2.2&&R.humans.every(p=>R.t-p.car.done>2)||R.endT>45))finish()}
     else{if(R.cars.some(c=>c.prog>R.T.raceLen*(R.T.loop?2:1)-20))newRace(world,'race',[],4,true);
       // the demo is heard only while the menu has faded out: the car the camera is on, and the one nearest to it
-      const on=R.hear=screen==='title'&&document.body.classList.contains('idle')&&!document.hidden,a=R.cars[0];if(on&&!R.heard)R.heard=[a,[...R.cars].filter(c=>c!==a).sort((x,y)=>Math.abs(x.s-a.s)-Math.abs(y.s-a.s))[0]].filter(Boolean);snd.demo(on,R,R.heard||[])}}
+      const on=R.hear=screen==='title'&&document.body.classList.contains('idle')&&!document.hidden,a=R.cars[0];if(on&&!R.heard)R.heard=[a,[...R.cars].filter(c=>c!==a).sort((x,y)=>Math.abs(x.s-a.s)-Math.abs(y.s-a.s))[0]].filter(Boolean);snd.demo(on,R,R.heard||[],slick(R))}}
   if(screen==='race'&&R&&!R.attract){const q=R.humans.find(p=>p.dev==='t'),n=q?Math.floor(q.car.nos):0;if(q&&n!==nosN){nosN=n;$('#tnos b').textContent=n;$('#tnos').classList.toggle('off',n<1)}}
   if(tilt.live&&screen==='race')levelDot.style.transform=`translateX(${tilt.steer*levelDot.parentNode.clientWidth*.44}px)`;
   if(screen==='trophy')drawTrophy(now);else draw(dt,paused?0:acc)}

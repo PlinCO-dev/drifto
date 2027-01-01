@@ -1,13 +1,13 @@
-// Everything you hear is made live: simulated engines (Firing Order, see engine/), synthesised tyres and impacts, and the
+// Everything you hear is made live: simulated engines (Firing Order, see engine/), tyres from a real skid, synthesised impacts, and the
 // songs in music.js.
-import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';import {TURBO,RATE,release,valve} from './turbo.js';
+import {GAINS} from './engine-gains.js';import {CARS} from './data.js';import {GEARS} from './physics.js';import {SONGS,player} from './music.js';import {TURBO,RATE,release,valve} from './turbo.js';import {slider,unpack,RATE as TYRE_RATE} from './tyres.js';
 let ac,master,mus,sfx,noiseBuf,voices=[],tm=null;export const vol={music:7,sfx:8}; // 0 to 10, the sliders in the settings
 const mg=(k=1)=>.42*(vol.music/10)**1.5*k,sg=()=>1.12*(vol.sfx/10)**1.5;
 // ---- the balance in a race ----
-// The engine leads. Tyres are a quiet hiss far under it, or they sound like wind, and grow with the slide; the turbo is a short accent just above it. test/mix.mjs measures
+// The engine leads. Tyres squeal under it (tyres.js) and grow with the slide; on wet and snow they only hiss, far down, or it sounds like wind; the turbo is a short accent just above it. test/mix.mjs measures
 // all three as the ear weighs them. ear: each car's engine and turbo, trimmed so that no car is louder than the rest.
-const slide=c=>c.drift?Math.min(1,Math.abs(c.slip)*1.5)*Math.min(1,c.spd/200):0;
-export const MIX={engine:.5,turbo:.5,q:5,tyre:c=>slide(c)**1.15*.09,pitch:c=>1050+c.spd*1.9+slide(c)*300,
+export const slide=c=>c.drift?Math.min(1,Math.abs(c.slip)*1.5)*Math.min(1,c.spd/200):0;
+export const MIX={engine:.5,turbo:.5,q:5,tyre:c=>slide(c)**1.15*.09,pitch:c=>1050+c.spd*1.9+slide(c)*300,squeal:.24,
   ear:{ae86:[1.11],rps13:[1.49,1.01],s15:[1.29,0.82],fd3s:[1.3,0.85],ap1:[1.1],jza80:[1.32,1.09],r32:[0.85,1.3],r34:[0.87,0.99],evo6:[1.68,1.19],gc8:[1.1,0.77],ant10:[1.63,0.89],bk:[0.91],fox:[1.3],z28:[1.04],c6:[1.06],viper:[1.18],s550:[0.88],hcat:[1.16],roar:[,0.7]}};
 const as=s=>s.as||s.id,ear=s=>MIX.ear[as(s)]?.[0]??1,lets=s=>s.gate??(TURBO[as(s)]?as(s):''); // lets: which turbo sound the car has, '' for none
 let eng,world; // world: everything out on the road, so the demo can fade it in and out
@@ -20,7 +20,7 @@ export function sleep(on){if(on===asleep)return;asleep=on;if(!ac||ac.state==='cl
 export function unlock(){if(document.hidden)return;asleep=false;if(ac){if(ac.state!=='running'&&ac.state!=='closed')ac.resume().catch(()=>{});return}
   const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({latencyHint:'interactive'})}catch{try{ac=new AC()}catch{return}}
   master=ac.createDynamicsCompressor();master.connect(ac.destination);mus=ac.createGain();mus.gain.value=mg();mus.connect(master);sfx=ac.createGain();sfx.gain.value=sg();sfx.connect(master);world=G(1,sfx);eng=G(MIX.engine,world);
-  noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;startMusic();loadMotors();if(ac.state!=='running')ac.resume().catch(()=>{})}
+  noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;startMusic();loadMotors();loadTyres();if(ac.state!=='running')ac.resume().catch(()=>{})}
 export function setVol(){if(!ac)return;mus.gain.setTargetAtTime(mg(show?.7:1),ac.currentTime,.05);sfx.gain.setTargetAtTime(sg(),ac.currentTime,.05)}
 const G=(v,to)=>{const g=ac.createGain();g.gain.value=v;g.connect(to);return g};
 // ---- engines ----
@@ -37,8 +37,16 @@ export const motors=()=>voices.map(v=>v.q);
 let falls=0,again=0;
 function stepDown(to,why){if(slow>1)return;slow=to;console.info(`Engine sound: ${why}, now ${to>1?'recorded':'half rate'}`);clearTimeout(again);if(++falls<=3)again=setTimeout(()=>{slow=0;if(now.length)build(now)},2e4*2**falls);if(now.length)build(now)}
 const watch=()=>{let bad=0;return late=>{bad=late<1.12?0:bad+(late>1.5?1.5:1);if(bad>2)stepDown(small||now.length>2||late===Infinity?2:slow+1,late===Infinity?'silent':'too slow')}};
-function tyres(n){const sq=ac.createBufferSource();sq.buffer=noiseBuf;sq.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=MIX.q;const sg=G(0,world);sq.connect(bp);bp.connect(sg);sq.start();
-  return{set(c,on,t){sg.gain.setTargetAtTime(on?MIX.tyre(c)/Math.sqrt(n):0,t,.05);bp.frequency.setTargetAtTime(MIX.pitch(c),t,.06)},stop(){try{sq.stop()}catch{}sg.disconnect()}}}
+// Tyres. Dry tarmac: the two loops of a real skid, moved by tyres.js. Wet or snow, or until the loops are here: a soft hiss.
+let skid=null,loose=false;
+function loadTyres(k=0){Promise.all(['grit','low'].map(async f=>{const r=await fetch(`assets/tyres/${f}.bin`);if(!r.ok)throw Error(f);const d=unpack(await r.arrayBuffer()),b=ac.createBuffer(1,d.length,TYRE_RATE);b.copyToChannel(d,0);return b})).then(b=>{skid=b},()=>{if(k<3)setTimeout(loadTyres,5e3*2**k,k+1)})}
+function tyres(n){const wet=loose,L=[],add=(b,to)=>{const s=ac.createBufferSource(),g=G(0,world);s.buffer=b;s.loop=true;if(to){s.connect(to);to.connect(g)}else s.connect(g);s.start(0,Math.random()*b.duration);const l={s,g,f:to};L.push(l);return l};
+  let hiss=null,grit=null,low=null,last=ac.currentTime;const step=slider();
+  const soft=(c,on,t)=>{if(!hiss){const f=ac.createBiquadFilter();f.type='bandpass';f.Q.value=MIX.q;hiss=add(noiseBuf,f)}hiss.g.gain.setTargetAtTime(on?MIX.tyre(c)/Math.sqrt(n):0,t,.05);hiss.f.frequency.setTargetAtTime(MIX.pitch(c),t,.06)};
+  return{set(c,on,t){if(wet||!skid)return soft(c,on,t);if(!grit){if(hiss)hiss.g.gain.setTargetAtTime(0,t,.1);grit=add(skid[0]);low=add(skid[1])}
+    const q=step(on?slide(c):0,Math.min(.1,Math.max(0,t-last))),v=MIX.squeal/Math.sqrt(n);last=t;if(q.bite){const p=grit.s.playbackRate;p.cancelScheduledValues(t);p.setValueAtTime(q.rate,t)}
+    grit.s.playbackRate.setTargetAtTime(q.rate,t,.03);low.s.playbackRate.setTargetAtTime(q.deep,t,.05);grit.g.gain.setTargetAtTime(q.grit*v,t,q.grit?.025:.07);low.g.gain.setTargetAtTime(q.low*v,t,q.low?.025:.07)},
+    stop(){for(const l of L){try{l.s.stop()}catch{}l.g.disconnect()}}}}
 // How hard the engine turns, as a part of its redline: road speed through the gears, a slipping clutch off the line, and
 // spinning rear wheels in a slide.
 export function revs(c){const g=GEARS[c.gear]||GEARS[1],free=c.spd<30?Math.max(0,(c.rpm-.2)/.8):0;
@@ -73,12 +81,12 @@ function plain(s,n,solo){const bus=solo?sfx:eng,out=G(0,bus),f=ac.createBiquadFi
     return{q:'',set(c,on){bov(c,on);const t=ac.currentTime,b=(s.cyl===9?64:s.cyl===6?50:s.cyl===5?40:s.cyl===8?34:s.cyl===10?38:44)*(1+c.rpm*3.3);o1.frequency.setTargetAtTime(b,t,.02);o2.frequency.setTargetAtTime(b*(s.cyl===5||s.cyl===8?.75:.5),t,.02);o3.frequency.setTargetAtTime(b*2.01,t,.02);f.frequency.setTargetAtTime(380+c.rpm*2100+c.gas*900,t,.04);
         out.gain.setTargetAtTime(on?(.07+.09*c.gas+.05*c.rpm)/Math.sqrt(n):0,t,.05);ty.set(c,on,t);
         ts.frequency.setTargetAtTime(1800+c.boost*4200,t,.08);tg.gain.setTargetAtTime(on?c.boost*c.gas*s.turbo*.012/Math.sqrt(n):0,t,.08)},stop(){[o1,o2,o3,ts].forEach(x=>{try{x.stop()}catch{}});[out,tg].forEach(x=>x.disconnect());ty.stop();bov.stop?.()}}}
-export function engines(specs){clearTimeout(hush);shown=null;if(ac){world.gain.cancelScheduledValues(ac.currentTime);world.gain.setValueAtTime(1,ac.currentTime)}build(specs)}
+export function engines(specs,slick=false){loose=slick;clearTimeout(hush);shown=null;if(ac){world.gain.cancelScheduledValues(ac.currentTime);world.gain.setValueAtTime(1,ac.currentTime)}build(specs)}
 // The race behind the title screen. Silent under the menu; once the menu has faded out its engines, tyres and bumps fade in.
 // key: the race being shown, cars: the ones the camera is on.
 let shown=null,hush=0,loud=false;const DEMO=.8;
-export function demo(on,key,cars){if(!ac||ac.state!=='running')return;const t=ac.currentTime;
-  if(on&&vol.sfx){if(shown!==key){clearTimeout(hush);world.gain.cancelScheduledValues(t);world.gain.setValueAtTime(0,t);shown=key;loud=false;build(cars.map(c=>c.spec))}
+export function demo(on,key,cars,slick=false){if(!ac||ac.state!=='running')return;const t=ac.currentTime;
+  if(on&&vol.sfx){if(shown!==key){clearTimeout(hush);world.gain.cancelScheduledValues(t);world.gain.setValueAtTime(0,t);shown=key;loud=false;loose=slick;build(cars.map(c=>c.spec))}
     if(!loud){loud=true;clearTimeout(hush);world.gain.setTargetAtTime(DEMO,t+.15,.9)}cars.forEach((c,i)=>voices[i]?.set(c,true))}
   else if(loud){loud=false;world.gain.cancelScheduledValues(t);world.gain.setTargetAtTime(0,t,.14);hush=setTimeout(()=>{if(!loud&&shown){shown=null;build([])}},900)}}
 export const demoLevel=()=>shown&&world?world.gain.value:0;
