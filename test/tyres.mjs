@@ -1,0 +1,11 @@
+// The tyres in a slide (js/tyres.js): the loops are whole, without clicks or much hiss; the note moves, and each squeal surges and fades without ever dying in a long slide.
+import {readFileSync,existsSync} from 'node:fs';import {slider,unpack,RATE,NOTE} from '../js/tyres.js';globalThis.matchMedia=()=>({matches:false});const {slide,MIX}=await import('../js/audio.js');
+let bad=0;const ck=(v,...m)=>{if(!v){bad++;console.log('FAIL',...m)}},db=v=>20*Math.log10(v+1e-9),dir=new URL('../assets/tyres/',import.meta.url);ck(existsSync(new URL('SOURCES.md',dir)),'where the recording came from');
+for(const f of['grit','low']){const d=unpack(readFileSync(new URL(`${f}.bin`,dir)));let e=0,step=0;for(let i=0;i<d.length;i++){e+=d[i]*d[i];if(i)step=Math.max(step,Math.abs(d[i]-d[i-1]))}ck(d.length>RATE&&Math.sqrt(e/d.length)>.05,f,'is empty or short');ck(Math.abs(d[0]-d.at(-1))<=step,f,'clicks where it loops')}
+let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,q=slider(rnd),dt=1/60;
+const run=(h,s)=>Array.from({length:Math.round(s*60)},()=>({...q(h,dt)}));let falls=0,moves=[],starts=new Set;
+for(let n=0;n<40;n++){const a=run(.9,3),hz=a.map(o=>o.rate*NOTE),v=a.map(o=>db(o.grit));ck(a[0].bite&&!a.slice(1).some(o=>o.bite),'one bite a slide');ck(hz.every(f=>f>550&&f<1500),'note',Math.min(...hz),Math.max(...hz));
+  ck(v.every(x=>x>-14),'the squeal dies away in a slide');const p=v.indexOf(Math.max(...v.slice(0,40)));ck(p<30,'slow to start');falls+=v[p]-Math.min(...v.slice(p,p+70));for(let i=0;i+15<hz.length;i++)moves.push(1200*Math.log2(hz[i+15]/hz[i]));starts.add(hz[30].toFixed(0));ck(run(0,.5).every(o=>o.grit===0&&o.low===0),'sound without a slide')}
+falls/=40;const move=Math.sqrt(moves.reduce((s,v)=>s+v*v,0)/moves.length);ck(falls>6&&falls<13,'how far a surge fades',falls);ck(move>150&&move<450,'how the note moves in a quarter of a second',move);ck(starts.size>12,'every slide sounds the same');
+const long=run(.9,30).slice(60),top=w=>Math.max(...long.slice(w*120,w*120+120).map(o=>db(o.grit)));for(let w=0;w<14;w++)ck(top(w)>-4.5,'a long slide fades out',w,top(w));
+ck(slide({drift:false,slip:1,spd:300})===0&&MIX.squeal>0,'silent when the tyres grip');console.log(bad?'':`ok   tyres: a surge fades ${falls.toFixed(1)} dB, the note moves ${Math.round(move)} cents in a quarter of a second`);process.exit(bad?1:0);
