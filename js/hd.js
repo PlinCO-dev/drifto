@@ -1,11 +1,11 @@
 // The High def cars: art drawn three times as fine (tools/sheetcar.py, from the reference sheets in tools/sheets), fetched a car at a time when the setting is on.
 // Each heading is coloured the first time it is seen, and only so many are kept, so a phone's memory stays in hand.
-import {mk} from './canvas.js';
+import {mk} from './canvas.js';import {artId} from './mods.js';
 export const HD={on:false};export const canHD='DecompressionStream' in globalThis;
 // the cars that have a reference sheet; any other keeps its ordinary art until it gets one
 export const FINE_CARS=new Set(['ae86','rps13','s15','fd3s','ap1','jza80','r32','r34','bk','a90','a90_c','gc8','evo6','ant10','viper','s550','hcat','c6','z28','fox','ae86_k','rps13_k','s15_k','fd3s_k','jza80_k','r34_k']);
 // which art a car wears: the Mk5 in bare carbon has drawings of its own, from its own sheet
-export const artOf=(id,look='')=>id==='a90'&&!look.split('|')[1]?'a90_c':id;
+export const artOf=(id,look='')=>id==='a90'&&!look.split('|')[1]?'a90_c':artId(id);
 const files={cars:new Map(),garage:new Map(),podium:new Map()},ROOM={cars:8,garage:4,podium:2},queue=[];let busy=0;
 const pump=()=>{while(busy<3&&queue.length){busy++;queue.shift()().finally(()=>{busy--;pump()})}};
 async function fetchArt(set,id){let b;for(let k=0;k<2&&!b;k++)try{const r=await fetch(`assets/hd/${set}/${id}.bin`);if(r.ok)b=await r.arrayBuffer()}catch{}if(!b)throw Error('no art');
@@ -22,10 +22,12 @@ export function newFrame(){spent=0;want.length=soon.length=0}
 // how a heading is coloured and put on a canvas: js/assets.js hands these over
 let stain,sheet;export const palette=(a,b)=>{stain=a;sheet=b};
 // A background worker colours the headings a race needs. want: those on screen now; soon: the ones either side, ready before the car turns. Both are asked for afresh every picture.
-const want=[],soon=[],out=new Map(),late=new Set();let hand,count=0;
+const want=[],soon=[],out=new Map(),late=new Set();let hand,count=0,skins=[];
+// liveries from the Boss settings: the painter has its own copy of the game and has to be told
+export function teach(L){skins=L;hand?.postMessage({skins})}
 function painter(){if(hand!==undefined)return hand;const quit=()=>{hand?.terminate();hand=null;out.clear()};
   try{hand=new Worker(new URL('./dye-worker.js',import.meta.url),{type:'module'})}catch{return hand=null}
-  hand.onerror=quit;hand.onmessage=({data:m})=>{const o=out.get(m.n);out.delete(m.n);if(m.bad)return quit();if(o&&kept.get(o.key)===o.K&&!o.K.has(o.f))keep(o.key,o.K,o.f,{c:sheet(new ImageData(new Uint8ClampedArray(m.px),m.w,m.h)),x:o.x,y:o.y,w:m.w,h:m.h});hire()};return hand}
+  if(skins.length)hand.postMessage({skins});hand.onerror=quit;hand.onmessage=({data:m})=>{const o=out.get(m.n);out.delete(m.n);if(m.bad)return quit();if(o&&kept.get(o.key)===o.K&&!o.K.has(o.f))keep(o.key,o.K,o.f,{c:sheet(new ImageData(new Uint8ClampedArray(m.px),m.w,m.h)),x:o.x,y:o.y,w:m.w,h:m.h});hire()};return hand}
 function hire(){while(hand&&out.size<2){const o=want.shift()||soon.shift();if(!o)return;if(o.K.has(o.f)||[...out.values()].some(p=>p.K===o.K&&p.f===o.f))continue;const[x,y]=o.d.box.subarray(o.f*4,o.f*4+2);out.set(++count,{...o,x,y});hand.postMessage({n:count,job:job(o.d,o.f,o.make)})}}
 const job=(d,f,make)=>{const[x,y,w,h]=d.box.subarray(f*4,f*4+4);return make({w,h,pal:d.pal,ix:new Uint8Array(d.u,d.off[f],w*h).slice()},x,y,w,h,d.geo)};
 // full: the headings nobody has looked at for longest go, a tenth at a time, whichever car they belong to. A car on screen always keeps one near enough to show

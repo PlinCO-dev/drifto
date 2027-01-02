@@ -4,6 +4,7 @@
 //   POST /api/records  {runs:[{id,course,name,car,score,secs,f}]}  up to four, one per player; each name keeps its best per course.
 //                      f is the path driven (js/trace.js). Without one that fits the course the time does not count.
 //   GET  /api/ghost?course=fuji&by=time|drift  -> {name,car,ms,score,f}  the best run that came with a path
+//   POST /api/boss, GET /api/mods, GET /api/art  the Boss settings, see boss.js
 //   POST /api/room  -> {code}      GET /api/room/CODE?id=... (WebSocket)  an online room, see room.js
 //   GET  /api/hub?id=... (WebSocket)  who is online, open rooms and invites, see hub.js
 import {DurableObject} from 'cloudflare:workers';
@@ -13,6 +14,7 @@ import {CODE,LEN,codeOk} from '../js/netcode.js';
 import {CARS,FLEET,COURSES} from '../js/data.js';
 import {nameOk,scoreOk,timeOk,msOf,TOP} from '../js/rules.js';
 import {unpack,drove} from '../js/trace.js';
+import {Boss} from './boss.js';import {quicker} from '../js/mech.js';
 const cars=new Set(FLEET.map(c=>c.id)),won=new Set(FLEET.slice(CARS.length).map(c=>c.id)),courses=new Map(COURSES.map(c=>[c.id,c]));
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class Board extends DurableObject{
@@ -21,7 +23,12 @@ export class Board extends DurableObject{
     q('CREATE TABLE IF NOT EXISTS fast(course TEXT,name TEXT,car TEXT,ms INTEGER,at INTEGER,PRIMARY KEY(course,name)) WITHOUT ROWID');q('CREATE INDEX IF NOT EXISTS by_ms ON fast(course,ms)');
     q('CREATE TABLE IF NOT EXISTS totals(name TEXT PRIMARY KEY,pts INTEGER,at INTEGER) WITHOUT ROWID');q('CREATE TABLE IF NOT EXISTS ghost(by TEXT,course TEXT,name TEXT,car TEXT,ms INTEGER,score INTEGER,at INTEGER,f TEXT,PRIMARY KEY(by,course))');q('CREATE TABLE IF NOT EXISTS done(id TEXT PRIMARY KEY,at INTEGER) WITHOUT ROWID');
     // totals start from the records that were set before there were totals
-    if(!q('SELECT 1 FROM totals LIMIT 1').toArray().length)q('INSERT INTO totals SELECT name,SUM(score),MAX(at) FROM best GROUP BY name')}
+    if(!q('SELECT 1 FROM totals LIMIT 1').toArray().length)q('INSERT INTO totals SELECT name,SUM(score),MAX(at) FROM best GROUP BY name');
+    this.boss=new Boss(this.sql,env.BOSS_PASSWORD,()=>Date.now(),f=>ctx.storage.transactionSync(f))}
+  // the boss's settings (boss.js). A change goes through whole or not at all
+  async ask(q,who){return this.boss.ask(q,who)}
+  mods(){return this.boss.mods()}
+  art(id,kind){return this.boss.art(id,kind)}
   top(){const o={courses:{},times:{},totals:this.sql.exec('SELECT name,pts FROM totals ORDER BY pts DESC,at LIMIT 20').toArray(),ghosts:{time:{},drift:{}}};
     for(const c of courses.keys()){o.courses[c]=this.sql.exec('SELECT name,car,score,at FROM best WHERE course=? ORDER BY score DESC,at LIMIT ?',c,TOP).toArray();o.times[c]=this.sql.exec('SELECT name,car,ms,at FROM fast WHERE course=? ORDER BY ms,at LIMIT ?',c,TOP).toArray()}
     for(const g of this.sql.exec('SELECT by,course,at FROM ghost').toArray())if(o.ghosts[g.by])o.ghosts[g.by][g.course]=g.at;return o}
@@ -29,9 +36,10 @@ export class Board extends DurableObject{
   // who: only used in memory, to slow down anyone flooding the board
   add(runs,who){const now=Date.now(),t=(this.seen.get(who)||[]).filter(x=>now-x<60000);if(t.length>=8)return null;t.push(now);if(this.seen.size>5000)this.seen.clear();this.seen.set(who,t);
     const x=(s,...a)=>this.sql.exec(s,...a);x('DELETE FROM done WHERE at<?',now-30*864e5);
-    for(const r of runs){
+    const more=quicker(this.boss.mods().mech);for(const r of runs){
+      if(this.boss.banned(r.name))continue;
       if(r.id){if(x('SELECT 1 FROM done WHERE id=?',r.id).toArray().length)continue;x('INSERT INTO done VALUES(?,?)',r.id,now)} // the same run sent twice counts once
-      const f=r.f&&timeOk(r.secs)&&drove(courses.get(r.course),unpack(r.f),r.secs,won.has(r.car))?r.f:'',ms=msOf(r.secs),pts=scoreOk(r.score,r.secs);
+      const f=r.f&&timeOk(r.secs)&&drove(courses.get(r.course),unpack(r.f),r.secs,won.has(r.car),more)?r.f:'',ms=msOf(r.secs),pts=scoreOk(r.score,r.secs);
       if(pts){x('INSERT INTO best VALUES(?,?,?,?,?) ON CONFLICT(course,name) DO UPDATE SET car=excluded.car,score=excluded.score,at=excluded.at WHERE excluded.score>best.score',r.course,r.name,r.car,r.score,now);
         x('DELETE FROM best WHERE course=? AND name NOT IN(SELECT name FROM best WHERE course=? ORDER BY score DESC,at LIMIT 200)',r.course,r.course);
         x('INSERT INTO totals VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET pts=pts+excluded.pts,at=excluded.at',r.name,r.score,now);x('DELETE FROM totals WHERE name NOT IN(SELECT name FROM totals ORDER BY pts DESC,at LIMIT 5000)')}
@@ -80,6 +88,10 @@ export default{async fetch(q,env){const u=new URL(q.url),api=u.pathname;if(!api.
   if(api==='/api/room'||api.startsWith('/api/room/'))return room(q,env,u);
   if(api==='/api/hub'){if(q.headers.get('origin')!==u.origin)return json({error:'origin'},403);if(!/^[a-z0-9]{12,32}$/.test(u.searchParams.get('id')||''))return json({error:'not found'},404);if(q.headers.get('upgrade')!=='websocket')return json({error:'websocket only'},426);return env.LOUNGE.get(env.LOUNGE.idFromName('main')).fetch(q)}
   const board=env.BOARD.get(env.BOARD.idFromName('main'));
+  if(api==='/api/mods')return q.method==='GET'?json(await board.mods()):json({error:'method'},405);
+  if(api==='/api/art'){const b=q.method==='GET'&&await board.art(u.searchParams.get('id')||'',u.searchParams.get('kind')||'');return b?new Response(b,{headers:{'content-type':'image/png','cache-control':'public, max-age=31536000, immutable','x-content-type-options':'nosniff'}}):json({error:'not found'},404)}
+  if(api==='/api/boss'){if(q.method!=='POST')return json({error:'method'},405);if(q.headers.get('origin')!==u.origin)return json({error:'origin'},403);
+    const t=await q.text();if(t.length>8e6)return json({error:'The file is too big'},413);let o;try{o=JSON.parse(t)}catch{return json({error:'invalid'},400)}const r=await board.ask(o,q.headers.get('cf-connecting-ip')||'?');return json(r.body,r.status)}
   if(api==='/api/ghost'){const by=u.searchParams.get('by'),c=u.searchParams.get('course');if(q.method!=='GET')return json({error:'method'},405);if(!courses.has(c)||by!=='time'&&by!=='drift')return json({error:'not found'},404);const g=await board.ghost(by,c);return g?json(g):json({error:'not found'},404)}
   if(api!=='/api/records')return json({error:'not found'},404);
   if(q.method==='GET')return json(await board.top());

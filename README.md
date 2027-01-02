@@ -66,6 +66,19 @@ Up to four players on one screen on a computer (phones and tablets are single pl
 - **Pages also works, without the shared records.** From GitHub: build command `npm run build`, output directory `dist`.
 - **By hand:** drag the `dist` folder into a Pages direct upload, or run `npm run deploy` after `npx wrangler login`.
 
+## Boss settings
+
+**Settings, Advanced settings** opens a screen locked with a password, for the owner of the game. Its Guide tab explains every function and file format.
+
+The password is a secret of the Worker and is never in this repository. Set it in the Cloudflare dashboard (Workers, `drifto`, Settings, Variables and Secrets, type Secret, name `BOSS_PASSWORD`) or with `npx wrangler secret put BOSS_PASSWORD`. Until it is set nobody can get in. Changing it signs everybody out. For `npx wrangler dev`, put it in `.dev.vars`, which git ignores. Pick a long one: the game is public, and five wrong tries in 15 minutes only slow a guesser down.
+
+- **Leaderboards**, for everybody: delete a time or a score, rename or ban a name, clear a list, download a backup and restore it.
+- **Mechanics**: dials around the standard setting (`MECH` in `js/mech.js`). "Try on this device" affects only that browser and keeps its runs off the leaderboards. "Publish" changes the game for everybody.
+- **Cars**: a JSON file with a built-in car as its `base`, and optionally its own sprite sheets, PNG or WebP with a see-through background: race 1584 x 1056, garage 1632 x 864, podium 1600 x 896 (`ART` in `js/mods.js`). Runs in custom cars stay off the leaderboards, and online rooms use the base car.
+- **Liveries**: one square PNG, WebP or JPEG, 512 x 512 is best, drawn over the template the screen offers. See-through parts show the player's paint.
+
+`worker/boss.js` checks the password and every change on the server. `js/mods.js` holds the formats and is used by both sides, `js/mods-load.js` loads what is published and the trials, `js/boss.js` is the screen. Checked by `test/boss.mjs` and `test/mods.mjs`.
+
 ## Where things are
 
 - `js/input.js` keyboard, controllers and the on-screen joystick. `js/tilt.js` tilt steering, checked by `test/tilt.mjs`.

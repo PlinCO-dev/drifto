@@ -1,7 +1,7 @@
 // Arcade drift model. A car is a point mass with a heading; tyres pull velocity toward the heading with a
 // limited lateral force. Past the limit (or with the handbrake) the limit drops and the car slides.
 import {locate,lateral} from './track.js';
-import {RAILD,GRID} from './const.js';
+import {RAILD,GRID} from './const.js';import {M} from './mech.js';
 // Sliding feel. SLICK: sideways bite per px/s of slide, lower = bigger angle for the same bend. SLIDE / HOOK: share of
 // each car's sliding / rolling grip in use, lower = wider, longer arcs.
 const SLICK=1.4,SLIDE=.75,KICK=.36,HOOK=.72,RATE=1.9,HELP=.6; // KICK: extra slide angle while the handbrake is held, rad. HELP: share of the stability aids a player gets, rivals always have all of it. // RATE: fastest the nose may swing, rad/s
@@ -26,6 +26,7 @@ const bite=c=>c.eb&&!c.ai?.5+.125*c.eb:1;
 const TCS=[null,{aid:.95,brk:240,turnIn:2.7,push:1.8,cap:.82,free:.2},{aid:1.35,brk:340,turnIn:2.2,push:1.45,cap:.66,free:.5}];
 
 export function makeCar(spec,T,slot,n=6){
+  if(M.power!==1||M.top!==1||M.grip!==1||M.slide!==1)spec={...spec,power:spec.power*M.power,top:spec.top*M.top,grip:spec.grip*M.grip,slide:spec.slide*M.slide}; // the boss's settings (mech.js) go for every car alike
   const row=slot*Math.min(GRID,Math.max(52,380/Math.max(5,n-1)))+36,i=T.I(T.s0-Math.round(row/T.d)),off=(slot&1?1:-1)*T.hw*.44;
   const p0=(T.loop&&i>T.n/2?i-T.n:i)-T.s0;return{spec,s:p0*T.d,sv:0,lane:0,x:T.x[i]-T.ty[i]*off,y:T.y[i]+T.tx[i]*off,a:Math.atan2(T.ty[i],T.tx[i]),vx:0,vy:0,w:0,i,pi:i,prog:(T.loop&&i>T.n/2?i-T.n:i)-T.s0,best:0,
     slip:0,spd:0,vf:0,drift:false,dt:0,age:0,bt:0,hb:false,brake:0,gas:0,steer:0,gear:1,rpm:.2,boost:0,hit:0,lat:off,wrong:0,done:0,
@@ -45,7 +46,7 @@ export function catchUp(cars,dt,T){let l=null;for(const c of cars)if(!c.done&&!c
   for(const c of cars){const u=c.under||0,far=l&&c!==l&&!c.done?cl((l.s-c.s-220+130*u)/(700-260*u),0,1):0,slow=far?cl((rate(l.spec)/rate(c.spec)-1)/.15,0,1):0;let tow=0;
     if(T&&c.spec.id==='ap1'){const left=((T.loop?T.n*T.c.laps:T.raceLen)-c.prog)*T.d;c.zone=!c.done&&left<ZONE;if(c.zone&&cars.some(o=>o!==c&&!o.done&&o.s>c.s&&o.s-c.s<TOW))c.towT=HANG;else c.towT=Math.max(0,(c.towT||0)-dt);tow=c.zone&&c.towT>0?DRAFT:0;c.draft=tow>0}
     if(u&&c.room&&!tow){if(!c.done&&c.spd>150&&cars.some(o=>o!==c&&!o.done&&!o.lost&&(o.tune||0)-c.tune>FAIR&&o.s-c.s>40&&o.s-c.s<ROOM.near))c.slipT=HANG;else c.slipT=Math.max(0,(c.slipT||0)-dt);tow=c.slipT>0?ROOM.draft*u:0;if(c.spec.id!=='ap1'||tow)c.draft=tow>0;tow+=tow?far*u*ROOM.pull:0}
-    c.cu=(c.cu||0)+(Math.max(far*((.35+.65*slow)*CATCH*(c.help??1)+u*(c.room?ROOM.pull:PULL)),tow)-(c.cu||0))*Math.min(1,dt*(tow?2.2:.8))}}
+    c.cu=(c.cu||0)+(Math.max(far*((.35+.65*slow)*CATCH*M.catchup*(c.help??1)+u*(c.room?ROOM.pull:PULL)),tow)-(c.cu||0))*Math.min(1,dt*(tow?2.2:.8))}}
 // ---- nitrous ----
 // A shot is NOS seconds of extra power. Fire one and steer into the inside rail of a bend, and the car hops the rail, cuts
 // across the corner and lands back on the road further along. Sliding slowly refills the bottle.
@@ -55,7 +56,7 @@ export function jumpSpot(c,T){const sd=Math.sign(c.lat);if(Math.abs(c.lat)<T.hw*
   let b=null,bs=22;const ux=c.vx/c.spd,uy=c.vy/c.spd;for(let m=12;m*T.d<REACHJ;m+=2){if(!T.loop&&c.i+m>T.n-40)break;const j=T.I(c.i+m),x=T.x[j]-T.ty[j]*sd*T.hw*.3,y=T.y[j]+T.tx[j]*sd*T.hw*.3,dx=x-c.x,dy=y-c.y,L=Math.hypot(dx,dy);
     if(L<70||L>FLY||(dx*-T.ty[c.i]+dy*T.tx[c.i])*sd<0||(dx*ux+dy*uy)/L<-.1)continue;const save=m*T.d-L*1.05;if(save>bs){bs=save;b={j,m,x,y,L}}}return b}
 function nitrous(c,inp,T,dt,events){const press=inp.nos&&!c.nosK;c.nosK=!!inp.nos;const max=nosMax(c.spec);c.nt=Math.max(0,c.nt-dt);
-  if(c.drift)c.nos=Math.min(max,c.nos+dt*.05);
+  if(c.drift)c.nos=Math.min(max,c.nos+dt*.05*M.refill);
   if(press&&c.nos>=1&&!c.nt){c.nos--;c.nt=NOS;events?.push({t:'nos',c})}
   c.look=(c.look||0)-dt;if(c.look<=0){c.look=.06;c.spot=c.nos>=1||c.nt?jumpSpot(c,T):null}
   if(c.nt&&c.spot&&inp.steer*Math.sign(c.lat)>.15){const q=jumpSpot(c,T);if(q){const v=Math.max(c.spd*1.2,340);c.air={t:0,l:q.L/v,v,x:c.x,y:c.y,q,i:c.i,a:c.a,da:wrap(Math.atan2(T.ty[q.j],T.tx[q.j])-c.a),up:18+q.L*.1};c.vx=(q.x-c.x)/q.L*v;c.vy=(q.y-c.y)/q.L*v;c.drift=false;c.w=0;c.slip=0;c.nt=0;c.spot=null;events?.push({t:'jump',c})}}}
@@ -64,7 +65,7 @@ function fly(c,T,dt,events){const f=c.air;f.t+=dt;const u=Math.min(1,f.t/f.l),i=
   if(u>=1){c.air=null;c.h=0;c.vx=T.tx[i]*f.v*.96;c.vy=T.ty[i]*f.v*.96;c.lat=lateral(T,c.x,c.y,i);c.steer*=.3;c.combo+=600;c.pop={txt:'CORNER CUT',jp:'大ジャンプ！',t:1.4};events?.push({t:'land',c})}}
 export function stepCar(c,inp,T,dt,events){
   if(c.age||c.spd>15)c.age+=dt;c.bt=Math.max(0,c.bt-dt);if(c.air)return fly(c,T,dt,events);if(c.spec.nitro){nitrous(c,inp,T,dt,events);if(c.air)return}
-  const nb=c.nt>0,s=c.spec,g=T.c.grip||1,grip=g+(1-g)*s.awd*.45,cu=1+(c.cu||0),top=s.top*cu*(nb?1.16:1);if(nb&&!(inp.gas>.9)&&!inp.brake)inp={...inp,gas:1};
+  const nb=c.nt>0,s=c.spec,g=T.c.grip||1,grip=g+(1-g)*s.awd*.45,cu=1+(c.cu||0),top=s.top*cu*(nb?1+.16*M.nitro:1);if(nb&&!(inp.gas>.9)&&!inp.brake)inp={...inp,gas:1};
   const sr=inp.dig?(inp.steer*c.steer<=0?13:5.5):12,steer=c.steer+=cl(inp.steer-c.steer,-dt*sr,dt*sr); // keys ease on, snap off
   // touch has no brake pedal: holding the handbrake at a standstill backs the car out
   if(inp.auto){c.rv=inp.hb&&(c.rv>.4||c.spd<30)?(c.rv||0)+dt:0;if(c.rv>.4)inp={...inp,gas:0,brake:1,hb:false}}
@@ -73,8 +74,8 @@ export function stepCar(c,inp,T,dt,events){
   const slip=spd>30&&vf>-10?Math.atan2(vl,Math.abs(vf)):0,as=Math.abs(slip);
   // engine, brakes, drag
   const torque=vf<60?1:1.08-.38*Math.max(0,vf-60)/(top-60);
-  let ax=0;if(inp.gas>0)ax+=s.power*(nb?1.75:1)*cu*inp.gas*Math.max(0,torque)*(vf<0?1.6:1)*(.55+.45*grip);
-  if(inp.brake>0)ax-=vf>8?520*inp.brake*(.4+.6*grip):inp.gas>0?0:vf>-110?200*inp.brake:0;
+  let ax=0;if(inp.gas>0)ax+=s.power*(nb?1+.75*M.nitro:1)*cu*inp.gas*Math.max(0,torque)*(vf<0?1.6:1)*(.55+.45*grip);
+  if(inp.brake>0)ax-=vf>8?520*M.brake*inp.brake*(.4+.6*grip):inp.gas>0?0:vf>-110?200*inp.brake:0;
   if(inp.hb&&vf>0)ax-=(c.drift?34:85)*em;
   ax-=s.power*.7*vf*Math.abs(vf)/(top*top)*(.55+.45*grip)+(inp.gas||Math.abs(vf)<2?0:Math.sign(vf)*42);
   const sl=T.e[T.I(c.i+2)]-T.e[T.I(c.i-2)];ax-=cl(sl/(4*T.d),-.2,.2)*220*(T.tx[c.i]*ca+T.ty[c.i]*sa); // gradient
@@ -102,7 +103,7 @@ export function stepCar(c,inp,T,dt,events){
     // Steering in tightens it, easing off widens it. The angle builds and fades; it never snaps.
     const q=steer*c.side,kv=t=>T.k[T.I(c.i+Math.round(c.spd*t/T.d))]*c.side,kk=Math.max(kv(.1),kv(.4)*.75,0),on=inp.gas>.3||inp.hb;
     const hold=on?need(c,spd*kk)*(c.ai?.92:tc?.34+.3*A:HOLD0):0,ask=inp.slip??(q>=0?hold+(.42-s.awd*.06+(s.angle||0)*.5)*q:hold+q*(turn>.6&&c.dt>.25?.7:.34));
-    const ang=c.ang+=(Math.min((tc?tc.cap:c.door?DCAP:c.loose?1.12:.88)+c.pull*(.27*em+(s.angle||0)),1.36,ask+(inp.slip==null&&q>-.1?c.pull*(KICK*em+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8*eb:5)),want=-c.side*ang;
+    const ang=c.ang+=(Math.min((tc?tc.cap:c.door?DCAP:c.loose?1.12:.88)+c.pull*(.27*em+(s.angle||0)),1.36,ask+(inp.slip==null&&q>-.1?c.pull*(KICK*M.kick*em+(s.angle||0)):0))-c.ang)*Math.min(1,dt*(q<-.6?6:q<-.1?2.5:inp.hb?8*eb:5)),want=-c.side*ang;
     const vr=al*Math.cos(slip)/Math.max(90,spd); // how fast the direction of travel is turning
     tw=vr+cl((slip-want)*(4+A*1.4),-RATE*(inp.hb?eb:1),RATE*(inp.hb?eb:1));c.w+=(tw-c.w)*Math.min(1,dt*(9+A*5))}
   else c.w+=(tw-c.w)*Math.min(1,dt*10);

@@ -12,7 +12,7 @@ export const owed=save=>Math.max(0,Math.min(KITS.length,runsDone(save)-AFTER+(sa
 export const nextAt=save=>save.kits.length<KITS.length?AFTER+save.kits.length-(save.early||0)+1:0; // the career finish that brings the next car
 export const allGold=save=>CARS.every(c=>isGold(save,c.id,COURSES.length));
 // is car i the player's to drive?
-export const mineCar=(save,i)=>i<CARS.length||save.kits.includes(FLEET[i]?.id)||FLEET[i]?.id===MK5&&save.mk5;
+export const mineCar=(save,i)=>i<CARS.length||save.kits.includes(FLEET[i]?.id)||FLEET[i]?.id===MK5&&save.mk5||!!FLEET[i]?.custom&&!FLEET[i].gone;
 export const extras=save=>FLEET.map((_,i)=>i).filter(i=>i>=CARS.length&&mineCar(save,i));
 // ---- how fast they are ----
 // A won Ebisu car, with the upgrades it arrives in, laps 10 to 30% faster than the quickest fully upgraded car on sale: each draws its

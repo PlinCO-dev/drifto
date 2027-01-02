@@ -21,7 +21,7 @@ export const NITRO={name:'Nitrous',jp:'ニトロ',info:'A burst of boost on a bu
 // The final push, once every other part is at the top level: more boost. Cars with a turbo get a wastegate, the others a whole
 // turbo kit, the supercharged Hellcat a smaller pulley. It closes part of the gap to the quickest fully tuned cars, so a slow car gains a lot, a quick one only a little, and
 // the order stays the same. Each level also opens more turbo sounds (turbo.js).
-export const kitted=c=>!c.turbo,blown=c=>c.id==='hcat';
+export const kitted=c=>!c.turbo,blown=c=>(c.as||c.id)==='hcat';
 const PAR={power:425,top:512},SHARE=[0,.25,.45,.65],need=c=>Math.max(0,Math.min(1,(690-c.slide*1.09)/60)),push=(c,v,par,b)=>Math.max(v+(par-v)*SHARE[b]*need(c),v*(1+.004*b)); // need: cars with plenty of grip need less
 export const BOOST={name:'Wastegate',jp:'ウエストゲート',info:'Holds more boost, and lets it go with a sound of your choice.',cost:[15000,30000,50000]};
 export const KIT={name:'Turbo kit',jp:'ターボキット',info:'Turbo, intercooler and wastegate, with a release sound of your choice.',cost:BOOST.cost};

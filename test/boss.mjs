@@ -1,0 +1,36 @@
+// The Boss settings on the server: the lock, the leaderboards, and what may be published. Runs worker/boss.js on a database in memory.
+import {DatabaseSync} from 'node:sqlite';import {Boss,TRIES,WAIT,LASTS,STORM} from '../worker/boss.js';import {sampleCar,readCar,readLiv,ART,SKIN} from '../js/mods.js';import {toPng,reduce,b64} from '../js/picture.js';import {png} from '../js/sprite.js';
+let bad=0;const ck=(n,v,x='')=>{if(!v)bad++;console.log(v?'ok  ':'FAIL',n,v?'':x)};
+const db=new DatabaseSync(':memory:'),sql={exec(s,...a){const q=db.prepare(s);if(/^\s*(SELECT)/i.test(s)){const r=q.all(...a);return{toArray:()=>r}}q.run(...a);return{toArray:()=>[]}}};
+for(const s of['best(course TEXT,name TEXT,car TEXT,score INTEGER,at INTEGER,PRIMARY KEY(course,name)) WITHOUT ROWID','fast(course TEXT,name TEXT,car TEXT,ms INTEGER,at INTEGER,PRIMARY KEY(course,name)) WITHOUT ROWID','totals(name TEXT PRIMARY KEY,pts INTEGER,at INTEGER) WITHOUT ROWID','ghost(by TEXT,course TEXT,name TEXT,car TEXT,ms INTEGER,score INTEGER,at INTEGER,f TEXT,PRIMARY KEY(by,course))'])db.exec('CREATE TABLE '+s);
+let now=1e12;const PW='only-for-this-test',b=new Boss(sql,PW,()=>now),say=(o,who='me')=>b.ask(o,who);
+// the lock
+ck('no password set: shut',(await new Boss(sql,undefined).ask({do:'login',password:''},'x')).status===503);
+ck('nothing works without a token',(await Promise.all(['state','list','clear','backup','mech','drop'].map(d=>say({do:d,all:true})))).every(r=>r.status===401));
+ck('wrong password',(await say({do:'login',password:'nope'})).status===401);const {token}=(await say({do:'login',password:PW})).body;ck('right password',!!token&&!token.includes(PW));
+for(let i=0;i<TRIES;i++)await say({do:'login',password:'x'+i},'thief');ck('shut out after too many tries, right password or not',(await say({do:'login',password:PW},'thief')).status===429);ck('others still get in',(await say({do:'login',password:PW},'me')).status===200);
+{const r=await Promise.all(Array.from({length:12},(_,i)=>say({do:'login',password:'p'+i},'burst')));ck('a burst counts in full',r.filter(r=>r.status===401).length===TRIES,r.map(r=>r.status))}
+now+=WAIT+1;ck('and back in later',(await say({do:'login',password:PW},'thief')).status===200);
+for(let i=0;i<STORM;i++)await say({do:'login',password:'z'},'ip'+i);ck('a storm shuts the door, not those inside',(await say({do:'login',password:PW},'new')).status===429&&(await say({do:'state',token})).status===200);
+ck('a changed password locks everybody out',(await new Boss(sql,'another',()=>now).ask({do:'state',token},'me')).status===401);ck('forged token',(await say({do:'state',token:(now+5e3)+'.'+'0'.repeat(64)})).status===401);ck('unknown and inherited names do nothing',(await say({do:'toString',token})).status===400);
+// leaderboards
+const fill=()=>{for(const t of['best','fast','totals','ghost'])db.exec('DELETE FROM '+t);for(const[n,ms,sc]of[['KEN',60000,5000],['AKI',61000,9000],['CHEAT',30000,90000]]){sql.exec('INSERT INTO fast VALUES(?,?,?,?,?)','fuji',n,'ae86',ms,1);sql.exec('INSERT INTO best VALUES(?,?,?,?,?)','fuji',n,'ae86',sc,1);sql.exec('INSERT INTO totals VALUES(?,?,?)',n,sc,1)}sql.exec('INSERT INTO ghost VALUES(?,?,?,?,?,?,?,?)','time','fuji','CHEAT','ae86',30000,1,1,'AAAA')};
+const course=(await import('../js/data.js')).COURSES[0].id;const old=fill;const names=async by=>(await say({do:'list',token,by,course:'fuji'})).body.rows?.map(r=>r.name).join();fill();
+ck('fuji is a course',!!(await names('time')),course);ck('lists in order',await names('time')==='CHEAT,KEN,AKI'&&await names('drift')==='CHEAT,AKI,KEN');
+await say({do:'del',token,by:'time',course:'fuji',name:'CHEAT'});ck('one entry, one list, and its ghost',await names('time')==='KEN,AKI'&&await names('drift')==='CHEAT,AKI,KEN'&&!sql.exec('SELECT 1 FROM ghost').toArray().length);
+fill();const keep=(await say({do:'backup',token})).body;await say({do:'rename',token,name:'KEN',to:'AKI'});{const r=(await say({do:'list',token,by:'time',course:'fuji'})).body.rows,t=(await say({do:'list',token,by:'total'})).body.rows;ck('renaming keeps the better run and adds totals',r.length===2&&r[1].name==='AKI'&&r[1].ms===60000&&t.find(r=>r.name==='AKI').pts===14000,JSON.stringify(t))}
+await say({do:'ban',token,name:'CHEAT'});ck('blocked: gone and kept out',await names('drift')==='AKI'&&b.banned('CHEAT'));await say({do:'unban',token,name:'CHEAT'});ck('let back in',!b.banned('CHEAT'));
+await say({do:'clear',token,all:true});ck('cleared',await names('time')===''&&!sql.exec('SELECT 1 FROM totals').toArray().length);ck('backup back',(await say({do:'restore',token,data:JSON.parse(JSON.stringify(keep))})).status===200&&await names('time')==='CHEAT,KEN,AKI'&&sql.exec('SELECT f FROM ghost').toArray()[0].f==='AAAA');
+{const d=JSON.parse(JSON.stringify(keep));d.fast[0].name='<b>';ck('a bad backup changes nothing',(await say({do:'restore',token,data:d})).status===400&&await names('time')==='CHEAT,KEN,AKI')}
+// publishing
+await say({do:'mech',token,mech:{power:9999,grip:103,nope:5,top:'x'}});ck('mechanics kept in range',b.mods().mech.power===150&&b.mods().mech.grip===105&&b.mods().mech.top===100&&!('nope'in b.mods().mech));
+const car={...sampleCar('s15'),id:'xtest1234'};ck('a car',(await say({do:'car',token,car})).status===200&&b.mods().cars[0].id==='xtest1234');
+ck('markup stays out',readCar({...car,name:'<img src=x>'}).bad&&readCar({...car,note:'a"b'}).bad&&readLiv({name:'a<b',cost:0}).bad);ck('limits',readCar({...car,power:999}).bad&&readCar({...car,base:'tank'}).bad&&readCar({...car,base:'constructor'}).bad&&readCar({...car,wings:2}).bad&&readCar('{').bad&&readCar('[]').bad&&readCar('null').bad);
+const px=new Uint8ClampedArray(SKIN*SKIN*4);for(let i=0;i<SKIN*SKIN;i++)px.set([i&255,i>>8&255,(i*7)&255,i%9?255:0],i*4);const pic=reduce(px,SKIN,SKIN,48),skin=await toPng(pic);ck('at most 48 colours',pic.pal.length<=48&&pic.pal.length>40,pic.pal.length);
+{const r=await png(skin.buffer);ck('our PNG reads back',r.w===SKIN&&r.ix.every((v,i)=>v===pic.ix[i])&&r.pal.every((c,i)=>c.every((v,k)=>v===pic.pal[i][k])))}
+ck('a livery',(await say({do:'liv',token,liv:{id:'xliv12345',name:'Test',info:'',cost:0,only:''},art:{skin:b64(skin)}})).status===200);ck('its picture',Buffer.from(b.art('xliv12345','skin')).equals(Buffer.from(skin)));
+ck('no picture, wrong picture',(await say({do:'liv',token,liv:{id:'xliv2',name:'T',cost:0},art:{}})).status===400&&(await say({do:'liv',token,liv:{id:'xliv2',name:'T',cost:0},art:{skin:b64(new Uint8Array(200))}})).status===400&&(await say({do:'car',token,car,art:{cars:b64(skin)}})).status===400);ck('one id, one kind',(await say({do:'car',token,car:{...car,id:'xliv12345'}})).status===400);
+await say({do:'drop',token,id:'xliv12345'});ck('removed with its picture',!b.mods().livs.length&&!b.art('xliv12345','skin'));
+// paint pixels survive a picture with too many colours
+{const n=ART.cars.w*4,p=new Uint8ClampedArray(n*4);for(let i=0;i<n;i++)p.set(i%3?[i%251+1,(i*3)%250+1,(i*11)%256,255]:[i%256,0,0,255],i*4);const r=reduce(p,ART.cars.w,4,256,true);let off=0;for(let i=0;i<n;i++){const c=r.pal[r.ix[i]];if((p[i*4+1]===0)!==(c[1]===0)||c[1]===0&&Math.abs(c[0]-p[i*4])>4)off++}ck('paint stays paint',r.pal.length<=256&&!off,off)}
+process.exit(bad?1:0);

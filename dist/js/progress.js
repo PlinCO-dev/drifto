@@ -1,8 +1,9 @@
 // Everything there is to unlock, item by item, and how much of it this player has. The Progress screen shows it. No DOM.
 // Cars that have to be won, and what belongs to them, stay '???' until they are (diehard.js): the count is given, the way to them is not.
-import {CARS,FLEET,COURSES} from './data.js';import {KITS,MK5,mineCar,edgeOf,nextAt,runsDone} from './diehard.js';
+import {CARS,FLEET as EVERY,STOCK,COURSES} from './data.js';import {KITS,MK5,mineCar,edgeOf,nextAt,runsDone} from './diehard.js';
 import {LIVERIES,isGold,goldWins} from './liveries.js';import {DIALS} from './dials.js';import {ITEMS,item,mine} from './wheels.js';
 import {LEVELS,UNLOCK,levelOf,openLevel,PARTS,UPGRADES,MAX} from './tuner.js';
+const FLEET=EVERY.slice(0,STOCK); // what the boss adds does not count
 const N=COURSES.length,HID='???',pt=n=>n.toLocaleString('en'),PLACE=[,'1st','2nd','3rd'],named=c=>`${c.code} ${c.name}`;
 const FITTED=Object.keys({...PARTS,...UPGRADES}),levels=o=>FITTED.reduce((a,k)=>a+(o?.[k]||0),0),FULLY=FITTED.length*MAX;
 // groups of {id, name, info, items:[{name, note, have}]}
@@ -15,7 +16,7 @@ export function groupsOf(save){
    {id:'won',name:'Secret cars',info:next?`The next one comes with career finish ${next}. You have ${runsDone(save)}.`:'Cars no money can buy.',items:wonCars.map(i=>car(c=>({name:named(c),note:`${edgeOf(save,c.id)}% faster than any car on sale`,have:true}),i))},
    {id:'gold',name:'Golden cars',info:`Win all ${N} career stages in a car to turn it gold.`,items:FLEET.map((_,i)=>car(c=>({name:named(c),note:`${goldWins(save.wins[c.id],N)} of ${N} won`,have:isGold(save,c.id,N)}),i))},
    {id:'tune',name:'Fully upgraded cars',info:'Every part in the tuner shop, at the top level.',items:FLEET.map((_,i)=>car(c=>{const n=levels(save.parts[c.id]);return{name:named(c),note:`${n} of ${FULLY} upgrades`,have:n>=FULLY}},i))},
-   {id:'liv',name:'Liveries',info:'Counts once you own the design on any car.',items:[...Object.keys(LIVERIES).filter(k=>!LIVERIES[k].kit&&k!=='gold').map(design),{name:save.kits.length?'Diehard':HID,note:save.kits.length?'For every car':'',have:save.kits.length>0}]},
+   {id:'liv',name:'Liveries',info:'Counts once you own the design on any car.',items:[...Object.keys(LIVERIES).filter(k=>!LIVERIES[k].kit&&!LIVERIES[k].custom&&k!=='gold').map(design),{name:save.kits.length?'Diehard':HID,note:save.kits.length?'For every car':'',have:save.kits.length>0}]},
    {id:'dial',name:'Gauges',info:'Bought once, they fit every car.',items:Object.values(DIALS).map((v,i)=>[v,Object.keys(DIALS)[i]]).filter(([v])=>v.cost).map(([v,k])=>({name:v.name,note:`${pt(v.cost)} points`,have:save.dials.includes(k)}))},
    {id:'wheel',name:'Wheels and smoke',info:'On sale from the second career run.',items:ITEMS.map(k=>({name:item(k).name,note:`${pt(item(k).cost)} points`,have:mine(save,k)}))},
   ].map(g=>({...g,have:g.items.filter(q=>q.have).length,of:g.items.length}))}

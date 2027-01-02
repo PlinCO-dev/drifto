@@ -4,7 +4,7 @@
 // tacho sits on, big: the tacho is the larger dial, face / ink / needle / ring colours, lit: colour of the lettering at night,
 // hot: speed from which the numbers turn amber, kind: anything other than two round dials.
 const F=(unit,vmax,rmax,red,tach,o={})=>({unit,vmax,rmax,red,tach,face:'#14161d',ink:'#f2f2ea',needle:'#ff6a28',ring:'#3a3f4c',lit:'#a8f0b8',...o});
-import {KITTED,kit} from './dims.js';
+import {KITTED,kit} from './dims.js';import {bodyOf} from './data.js';
 export const FACTORY={
  ae86:F('k',180,8,7.6,'r',{hot:100}),
  rps13:F('k',180,9,7.5,'r'),
@@ -42,7 +42,7 @@ export const SHOP=['',...Object.keys(DIALS)]; // '' is the factory one
 export const has=(save,id)=>!id||DIALS[id]?.cost===0||!!save.dials?.includes(id);
 export const fitted=(save,car)=>{const id=save.dial?.[car];return DIALS[id]&&has(save,id)?id:''};
 // everything the drawing needs to know about one gauge in one car
-export const spec=(car,id)=>({kind:'round',...FACTORY[car],...(id?{kind:'round',big:0,hot:0,dark:0,weave:0,...DIALS[id]}:{}),id:car+':'+(id||'')});
+export const spec=(car,id)=>({kind:'round',...FACTORY[car]||FACTORY[bodyOf(car)],...(id?{kind:'round',big:0,hot:0,dark:0,weave:0,...DIALS[id]}:{}),id:car+':'+(id||'')});
 // what it reads: speed in the car's own units, and thousands of revs
 export const KMH=.44,MPH=KMH*.6214;
 export const reads=(D,spd,rpm)=>({v:spd*(D.unit==='m'?MPH:KMH),r:rpm*D.red});

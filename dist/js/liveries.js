@@ -2,7 +2,7 @@
 // point on the body, so every design fits every car and turns with it. No DOM.
 // A point p: x 0 nose .. 1 tail, y -1 .. 1 across, a = |y|, z 0 ground .. 1 roof, top = facing up (else a flank),
 // X and Y in mm, Z height in mm, hood / roof / deck / side = which panel, s = shape of this car. Answer 0 = the paint underneath.
-import {GLYPHS} from './glyphs.js';
+import {GLYPHS} from './glyphs.js';import {bodyOf} from './data.js';
 const W='#f4f4f0',K='#1e2029',R='#dc2c30',B='#2456c8',Y='#f4c81e',O='#f0701e',G='#2f9a56',T='#28b4b4',P='#f07ab0',V='#6a3cb0',S='#aab4c4',N='#1c2c60',C='#e6d8b4';
 const fr=v=>v-Math.floor(v),h2=(a,b)=>fr(Math.sin(a*127.1+b*311.7)*43758.5453);
 const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return(h2(i,j)*(1-u)+h2(i+1,j)*u)*(1-v)+(h2(i,j+1)*(1-u)+h2(i+1,j+1)*u)*v};
@@ -100,12 +100,12 @@ export const TEAMS={
 // the team colours a won Ebisu car arrives in, and wears unless it is given something else
 export const TEAM={ae86_k:'raijin',rps13_k:'kitsune',s15_k:'aoi',fd3s_k:'momiji',jza80_k:'matcha',r34_k:'yoru'};
 export const coat=(car,k)=>k||TEAM[car]||'';
-const under=car=>car==='a90'?'jza80':car.replace(/_k$/,''); // whose own liveries it can wear
+const under=car=>car==='a90'?'jza80':bodyOf(car).replace(/_k$/,''); // whose own liveries it can wear
 export const canPlain=car=>!!TEAM[car]||car==='a90';
-export const fits=(k,car)=>k==='diehard'||LIVERIES[k]&&(LIVERIES[k].kit?canPlain(car):!LIVERIES[k].only||LIVERIES[k].only===under(car));
+export const fits=(k,car)=>k==='diehard'||LIVERIES[k]&&!LIVERIES[k].tmp&&(LIVERIES[k].kit?canPlain(car):!LIVERIES[k].only||LIVERIES[k].only===under(car));
 export const forCar=car=>Object.keys(LIVERIES).filter(k=>k!=='gold'&&!LIVERIES[k].kit&&fits(k,car)).sort((a,b)=>!!LIVERIES[b].only-!!LIVERIES[a].only);
 // first places by car: one bit per career stage. All of them turns the car gold.
 export const goldWins=(m,n)=>{let c=0;for(let i=0;i<n;i++)c+=(m||0)>>i&1;return c};
 export const isGold=(save,car,n)=>goldWins(save.wins[car],n)>=n;
-export const owns=(save,car,k,n)=>k==='gold'?isGold(save,car,n):k==='diehard'?save.kits.length>0:k==='plain'?canPlain(car):!!save.livs[car]?.includes(k);
+export const owns=(save,car,k,n)=>k==='gold'?isGold(save,car,n):k==='diehard'?save.kits.length>0:k==='plain'?canPlain(car):LIVERIES[k]?.custom&&!LIVERIES[k].cost?true:!!save.livs[car]?.includes(k);
 export const wearing=(save,car,n)=>{const k=save.wear[car];return k&&fits(k,car)&&owns(save,car,k,n)?k:''};
