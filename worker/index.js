@@ -10,10 +10,10 @@ import {DurableObject} from 'cloudflare:workers';
 import {Lobby,freshRoom} from './room.js';
 import {Hub} from './hub.js';
 import {CODE,LEN,codeOk} from '../js/netcode.js';
-import {FLEET,COURSES} from '../js/data.js';
+import {CARS,FLEET,COURSES} from '../js/data.js';
 import {nameOk,scoreOk,timeOk,msOf,TOP} from '../js/rules.js';
 import {unpack,drove} from '../js/trace.js';
-const cars=new Set(FLEET.map(c=>c.id)),courses=new Map(COURSES.map(c=>[c.id,c]));
+const cars=new Set(FLEET.map(c=>c.id)),won=new Set(FLEET.slice(CARS.length).map(c=>c.id)),courses=new Map(COURSES.map(c=>[c.id,c]));
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 export class Board extends DurableObject{
   constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;this.seen=new Map();const q=s=>this.sql.exec(s);
@@ -31,7 +31,7 @@ export class Board extends DurableObject{
     const x=(s,...a)=>this.sql.exec(s,...a);x('DELETE FROM done WHERE at<?',now-30*864e5);
     for(const r of runs){
       if(r.id){if(x('SELECT 1 FROM done WHERE id=?',r.id).toArray().length)continue;x('INSERT INTO done VALUES(?,?)',r.id,now)} // the same run sent twice counts once
-      const f=r.f&&timeOk(r.secs)&&drove(courses.get(r.course),unpack(r.f),r.secs)?r.f:'',ms=msOf(r.secs),pts=scoreOk(r.score,r.secs);
+      const f=r.f&&timeOk(r.secs)&&drove(courses.get(r.course),unpack(r.f),r.secs,won.has(r.car))?r.f:'',ms=msOf(r.secs),pts=scoreOk(r.score,r.secs);
       if(pts){x('INSERT INTO best VALUES(?,?,?,?,?) ON CONFLICT(course,name) DO UPDATE SET car=excluded.car,score=excluded.score,at=excluded.at WHERE excluded.score>best.score',r.course,r.name,r.car,r.score,now);
         x('DELETE FROM best WHERE course=? AND name NOT IN(SELECT name FROM best WHERE course=? ORDER BY score DESC,at LIMIT 200)',r.course,r.course);
         x('INSERT INTO totals VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET pts=pts+excluded.pts,at=excluded.at',r.name,r.score,now);x('DELETE FROM totals WHERE name NOT IN(SELECT name FROM totals ORDER BY pts DESC,at LIMIT 5000)')}
