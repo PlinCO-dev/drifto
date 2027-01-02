@@ -56,3 +56,5 @@ export const openLevel=n=>UNLOCK.filter(v=>n>=v).length-1;
 // ---- career: the courses in order, top three to move on ----
 export const PASS_PLACE=3,FIELD=5;
 export const prize=(k,place)=>place<=3?Math.round((3000+1500*k)*[1,.6,.4][place-1]/100)*100:0;
+// The quickest car on sale with every upgrade fitted: what the cars that are won get measured against (diehard.js).
+export const FASTEST=CARS.map(c=>tuned(c,{engine:MAX,gear:MAX,tyres:MAX,angle:MAX,weight:MAX,boost:MAX})).reduce((a,b)=>b.top>a.top?b:a);

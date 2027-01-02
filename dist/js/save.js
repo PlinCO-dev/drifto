@@ -1,13 +1,13 @@
 // Saved progress: points, upgrades, career, records of choices. Everything read back is checked, so a damaged or edited
 // save can never break the game, and a second copy is kept in case the first is lost.
-import {CARS,FLEET,COURSES,PAINTS} from './data.js';import {KITS,mineCar} from './diehard.js';
+import {CARS,FLEET,COURSES,PAINTS} from './data.js';import {KITS,mineCar,EDGE,drawEdge,early,runsDone} from './diehard.js';
 import {UPGRADES,cleanParts,kitted,blown} from './tuner.js';import {soundFor} from './turbo.js';
 import {LIVERIES,forCar} from './liveries.js';
 import {DIALS,has} from './dials.js';
 import {ITEMS,worn} from './wheels.js';
 import {cleanName,nameOk} from './rules.js';
 export const KEY='touge-drift-1';const BAK=KEY+'-backup';
-export const fresh=()=>({v:3,mode:'race',course:0,tier:1,rivals:3,stage:0,mvol:7,svol:8,talk:1,ghost:true,autoGas:true,tilt:false,tilts:{},avail:false,full:true,hd:false,tcs:1,eb:7,cars:[0,3,7,8],paints:[0,1,2,3],names:['','','',''],group:'make',best:{},pts:0,earned:0,parts:{},gates:{},career:{},last:{},wins:{},livs:{},wear:{},golds:{},dials:[],dial:{},run:1,purse:0,gear:[],fit:{},fin:false,kits:[],mk5:false,at:0});
+export const fresh=()=>({v:3,mode:'race',course:0,tier:1,rivals:3,stage:0,mvol:7,svol:8,talk:1,ghost:true,autoGas:true,tilt:false,tilts:{},avail:false,full:true,hd:false,tcs:1,eb:7,cars:[0,3,7,8],paints:[0,1,2,3],names:['','','',''],group:'make',best:{},pts:0,earned:0,parts:{},gates:{},career:{},last:{},wins:{},livs:{},wear:{},golds:{},dials:[],dial:{},run:1,purse:0,gear:[],fit:{},fin:false,kits:[],edge:{},early:0,mk5:false,at:0});
 const int=(v,lo,hi,d)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,Math.floor(v))):d,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   for(const k of['ghost','autoGas','tilt','avail','full','hd','fin','mk5'])if(typeof o[k]==='boolean')s[k]=o[k];
@@ -27,6 +27,8 @@ export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   if(Array.isArray(o.gear))s.gear=ITEMS.filter(k=>o.gear.includes(k));for(const c of FLEET){const f=obj(obj(o.fit)[c.id]),q=worn({gear:s.gear,fit:{x:f}},'x');if(q.w||q.s||q.big)s.fit[c.id]=q}
   {const t=obj(obj(o.best)['ebisu:lap']).t;if(t>15&&t<6000)s.best['ebisu:lap']={t}} // best practice lap
   if(o.v===3)COURSES.forEach((_,i)=>{const t=obj(obj(o.best)[i+':time']).t;if(t>5&&t<6000)s.best[i+':time']={t}});
+  for(const k of s.kits)s.edge[k]=int(obj(o.edge)[k],EDGE[0],EDGE[1],drawEdge()); // how much faster each won car is, drawn once
+  s.early=o.early===undefined?early(runsDone(s),s.kits.length):int(o.early,0,KITS.length,0); // cars won before the rule changed
   return s}
 const get=k=>{try{const o=JSON.parse(localStorage.getItem(k));return o&&typeof o==='object'?o:null}catch{return null}};
 export const raw=get(KEY)||get(BAK);
