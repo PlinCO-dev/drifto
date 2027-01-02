@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#17489c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png"><link rel="icon" href="assets/icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css"><link rel="modulepreload" href="js/main.js">
 </head>
 <body data-s="load">
 <canvas id="game" aria-label="Race view"></canvas><div id="safe"></div>
@@ -50,6 +50,8 @@
 
 <main id="progress" class="screen sheet" hidden><header class="bar"><button data-n data-first data-back id="p-back">Back</button><h2>Progress</h2><b id="p-pct" class="pts"></b></header><div id="p-all"></div><div id="p-list"></div></main>
 
+<main id="boss" class="screen sheet" hidden><header class="bar"><button data-n data-back id="b-back">Back</button><h2>Advanced settings</h2><div id="b-tabs" class="seg" role="radiogroup" aria-label="Boss settings" hidden></div><button data-n id="b-lock" hidden>Lock</button></header><div id="b-body"></div></main>
+
 <main id="records" class="screen sheet" hidden><header class="bar"><button data-n data-back id="d-back">Back</button><h2>Records</h2><div id="d-who" class="seg" role="radiogroup" aria-label="Whose records"></div><div id="d-by" class="seg" role="radiogroup" aria-label="Sort by"></div></header><p id="d-info"></p><div id="boards"></div></main>
 
 <main id="loading" class="screen sheet mid" hidden><div class="sign"><b lang="ja" id="l-jp" class="jp"></b><h2 id="l-name"></h2><progress id="l-bar" max="1" value="0" aria-label="Loading course"></progress><p id="l-tip"></p><p id="l-song" class="dim"></p></div></main>
@@ -64,6 +66,6 @@
 
 <div id="touch" hidden><div id="steer" aria-label="Steering joystick"><div class="base"><i></i></div></div><div id="level" aria-hidden="true"><i></i></div><button id="ttilt" data-tilt role="switch" aria-label="Tilt steering"><span>Tilt <b>off</b></span><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" stroke-width="4"/><circle cx="16" cy="16" r="3.6" fill="currentColor" stroke="none"/><path d="M4 14.5h24M16 16v12" stroke-width="3.4"/></svg></button><button id="tfull" role="switch" aria-checked="false" aria-label="Full screen"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="o" d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/><path class="i" d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg></button><button id="tpause" aria-label="Pause">Ⅱ</button><div id="tb"><button id="tgas">Gas</button><button id="tnos" class="off" aria-label="Nitrous" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 26c0-6 4-8 4-12h12c0 4 4 6 4 12v28H22z" stroke-width="4"/><path d="M27 8h10M32 8v6" stroke-width="5"/><path d="M34 28l-7 11h9l-6 10" stroke-width="4"/></svg><b>0</b></button><button id="tdrift" aria-label="Handbrake"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 47 45 12" stroke-width="11"/><path d="M29 34.5 20 47" stroke-width="7"/><path d="M48.5 7.5l2.2 1.6" stroke-width="7"/><path d="M8 50h34v7H8z" stroke-width="3" fill="currentColor"/><path d="M36 45c5-3 8-8 9-14" stroke-width="4" stroke-dasharray="4 5" stroke-linecap="butt"/></svg></button></div></div>
 <p id="note" role="status" hidden></p><div id="ask" role="alertdialog" aria-labelledby="k-txt" hidden><p id="k-txt"></p><div><button id="k-yes">Join</button><button id="k-no">Not now</button></div></div><p id="wake" aria-hidden="true">Tap or press any key for the menu</p>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/start.js"></script>
 </body>
 </html>

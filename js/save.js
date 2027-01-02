@@ -21,7 +21,7 @@ export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   {let was=s.pts;for(const p of Object.values(s.parts))for(const k in p)for(let i=0;i<p[k];i++)was+=UPGRADES[k].cost[i];s.earned=int(o.earned,0,1e10,was)} // older saves: what is left plus what was spent
   for(const c of COURSES){const n=int(obj(o.career)[c.id],1,3,0);if(n)s.career[c.id]=n;const l=int(obj(o.last)[c.id],1,3,0);if(l)s.last[c.id]=l} // best place, top three only; last: the same for the run before this one
   for(const c of FLEET){const w=int(obj(o.wins)[c.id],0,(1<<COURSES.length)-1,0);if(w)s.wins[c.id]=w; // stages won in each car, one bit per stage
-    const h=obj(o.livs)[c.id],q=Array.isArray(h)?forCar(c.id).filter(k=>h.includes(k)):[];if(q.length)s.livs[c.id]=q;const k=obj(o.wear)[c.id];if(k==='gold'||k==='plain'||k==='diehard'||q.includes(k))s.wear[c.id]=k;if(obj(o.golds)[c.id]===true)s.golds[c.id]=true} // golds: cars whose golden ceremony has been shown
+    const h=obj(o.livs)[c.id],q=Array.isArray(h)?[...forCar(c.id).filter(k=>h.includes(k)),...h.filter(k=>LATE(k)&&!LIVERIES[k]).slice(0,40)]:[];if(q.length)s.livs[c.id]=q;const k=obj(o.wear)[c.id];if(k==='gold'||k==='plain'||k==='diehard'||q.includes(k)||LATE(k))s.wear[c.id]=k;if(obj(o.golds)[c.id]===true)s.golds[c.id]=true} // golds: cars whose golden ceremony has been shown
   if(Array.isArray(o.dials))s.dials=Object.keys(DIALS).filter(k=>DIALS[k].cost&&o.dials.includes(k));for(const c of FLEET){const k=obj(o.dial)[c.id];if(typeof k==='string'&&Object.hasOwn(DIALS,k)&&has(s,k))s.dial[c.id]=k} // gauges: bought ones, and which each car has
   s.run=int(o.run,1,99,1);if(s.run>1){s.fin=true;s.purse=int(o.purse,0,1e10,0)} // times through the career; the wheel shop opens on the second
   if(Array.isArray(o.gear))s.gear=ITEMS.filter(k=>o.gear.includes(k));for(const c of FLEET){const f=obj(obj(o.fit)[c.id]),q=worn({gear:s.gear,fit:{x:f}},'x');if(q.w||q.s||q.big)s.fit[c.id]=q}
@@ -29,7 +29,10 @@ export function clean(o){const f=fresh(),s=fresh();o=obj(o);
   if(o.v===3)COURSES.forEach((_,i)=>{const t=obj(obj(o.best)[i+':time']).t;if(t>5&&t<6000)s.best[i+':time']={t}});
   for(const k of s.kits)s.edge[k]=int(obj(o.edge)[k],EDGE[0],EDGE[1],drawEdge()); // how much faster each won car is, drawn once
   s.early=o.early===undefined?early(runsDone(s),s.kits.length):int(o.early,0,KITS.length,0); // cars won before the rule changed
-  return s}
+  return late(o,s)}
+// Cars and liveries from the Boss settings come over the line. When one is missing today, what was bought for it stays in the save.
+function late(o,s){let n=0;for(const[k,v]of Object.entries(obj(o.parts)))if(LATE(k)&&!FLEET.some(c=>c.id===k)&&n++<40){const q={};for(const p in UPGRADES){const l=int(obj(v)[p],0,3,0);if(l)q[p]=l}if(Object.keys(q).length)s.parts[k]=q}return s}
+const LATE=k=>typeof k==='string'&&/^x[a-z0-9]{2,20}$/.test(k);
 const get=k=>{try{const o=JSON.parse(localStorage.getItem(k));return o&&typeof o==='object'?o:null}catch{return null}};
 export const raw=get(KEY)||get(BAK);
 export function store(s){s.at=Date.now();const t=JSON.stringify(s);try{localStorage.setItem(KEY,t);localStorage.setItem(BAK,t);return true}catch{return false}}

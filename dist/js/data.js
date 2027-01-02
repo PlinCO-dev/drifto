@@ -27,9 +27,16 @@ export const CARS=[
 const OWN={ae86:'Raijin',rps13:'Kitsune Racing',s15:'Aoi Garage',fd3s:'Momiji Works',jza80:'Matcha Sliders',r34:'Yoru Drive'};
 export const FLEET=[...CARS,...KITTED.map(id=>{const c=CARS.find(c=>c.id===id);return{...c,id:kit(id),as:id,name:OWN[id],grip:c.grip*1.03,note:`One of the Ebisu regulars, on wide arches and a tall wing. Earned, never sold.`}}),
  {id:'a90',as:'jza80',make:'Toyota',code:'A90',name:'Mk5 Carbon',jp:'スープラ',power:350,top:472,grip:1015,slide:565,steer:3.25,awd:0,mass:1.02,cyl:6,turbo:1,note:'Wide body in bare carbon fibre, with a Two-Jay under the bonnet. Keep moving forward.'}];
-for(const c of FLEET)Object.assign(c,body(c.id),{dim:DIM[c.id]});
+export const STOCK=FLEET.length; // cars added in the Boss settings (mods.js) come after these
 // The figures above are what a car is capable of. The faster it is, the more of that stays locked until it is upgraded
 // (tuner.js gives it back), so no car gets by on stock parts. pace: 0 the slowest car .. 1 the fastest.
-for(const c of FLEET){c.pace=(c.power-262)/180+(c.top-400)/150;c.full={power:c.power,top:c.top};c.power*=1-.18*c.pace;c.top*=1-.105*c.pace}
+const finish=c=>{Object.assign(c,body(c.id),{dim:DIM[c.id]});c.pace=(c.power-262)/180+(c.top-400)/150;c.full={power:c.power,top:c.top};c.power*=1-.18*c.pace;c.top*=1-.105*c.pace;return c};
+for(const c of FLEET)finish(c);
+// A custom car takes its size, and its drawing unless it brings one, from the car it is based on.
+const BODY={};export const bodyOf=id=>BODY[id]||id;
+export function addSpec(c,base){BODY[c.id]=base;DIM[c.id]=DIM[base];finish(c);const i=FLEET.findIndex(k=>k.id===c.id);if(i<0)FLEET.push(c);else FLEET[i]=c;return i<0?FLEET.length-1:i}
+export const stand=(id,base)=>{BODY[id]=base;DIM[id]=DIM[base]}; // a name for trying a drawing on, not in the list
+// places in the list are saved and in use, so a car that goes away leaves its place empty until the next visit
+export function removeSpec(id){const c=FLEET.find(c=>c.id===id&&c.custom);if(c)c.gone=true}
 export const PAINTS=[['Panda white','#f4f4f0'],['Touge red','#e23a2e'],['Midnight blue','#2446b4'],['Competition yellow','#f2c81e'],['Gunmetal','#565e70'],['Sunset orange','#f0701e'],['Mint','#58c8a8'],['Midnight purple','#5a3a94'],['Sakura pink','#f088b0'],['Black','#2c2e38']];
 export {COURSES,TIERS,EBISU} from './courses.js';

@@ -1,6 +1,6 @@
 // Car art as numbers: a palette plus one byte per pixel. It is read from the PNG file itself, never back from a canvas,
 // because browsers that guard against fingerprinting (Firefox above all) scramble canvas read-back.
-async function png(b,rgba){const v=new DataView(b),u=new Uint8Array(b);let w,h,pl,al,at=8;const z=[];
+export async function png(b,rgba){const v=new DataView(b),u=new Uint8Array(b);let w,h,pl,al,at=8;const z=[];
   while(at<b.byteLength){const n=v.getUint32(at),t=String.fromCharCode(...u.subarray(at+4,at+8)),d=u.subarray(at+8,at+8+n);if(t==='IHDR'){w=v.getUint32(at+8);h=v.getUint32(at+12);if(d[8]!==8||d[9]!==(rgba?6:3)||d[12])throw Error('unexpected kind of image')}else if(t==='PLTE')pl=d;else if(t==='tRNS')al=d;else if(t==='IDAT')z.push(d);at+=12+n}
   const raw=new Uint8Array(await new Response(new Blob(z).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),B=rgba?4:1,ix=new Uint8Array(w*h*B),pal=[],L=w*B;
   for(let y=0;y<h;y++){if(raw[y*(L+1)])throw Error('filtered');ix.set(raw.subarray(y*(L+1)+1,(y+1)*(L+1)),y*L)}

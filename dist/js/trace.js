@@ -12,7 +12,7 @@ export function at(o,t){const q=t*HZ,i=Math.floor(q),f=q-i;if(q<0||i>=o.n-1)retu
 // ---- could this path have been driven? ----
 const FAST=860,WON=1200,NEAR=520,SHORT=.8,ROAD=150,ON=.7; // px a second no car on sale reaches, and none of the won ones (diehard.js), how far off the road a corner hop can stray, least share of the road that has to be covered, how close counts as on the road, least share of the run spent there
 const lines=new Map(),line=c=>{let l=lines.get(c.id);if(!l){const s=spline(c.pts,c.loop,STEP,c.round||ROUND),n=s.pts.length,s0=Math.round((c.loop?260:420)/s.d),s1=c.loop?s0+n*c.laps:n-1-Math.round(300/s.d);l={n,p:i=>s.pts[i%n],s0,s1,d:s.d};lines.set(c.id,l)}return l};
-export function drove(c,o,secs,won){const fast=won?WON:FAST;if(!o||Math.abs(o.n-secs*HZ)>5)return false;const l=line(c),dist=(i,p)=>Math.hypot(o.x[i]-p[0],o.y[i]-p[1]);
+export function drove(c,o,secs,won,more=1){const fast=(won?WON:FAST)*more;if(!o||Math.abs(o.n-secs*HZ)>5)return false;const l=line(c),dist=(i,p)=>Math.hypot(o.x[i]-p[0],o.y[i]-p[1]);
   if(dist(0,l.p(l.s0))>450||dist(o.n-1,l.p(l.s1))>400)return false;let k=l.s0,len=0;const step=Math.round(400/l.d);
   for(let i=0;i<o.n;i++){if(i){const d=Math.hypot(o.x[i]-o.x[i-1],o.y[i]-o.y[i-1]);if(d>fast/HZ)return false;len+=d}if(k<l.s1&&dist(i,l.p(k))<NEAR)k+=step}
   if(k<l.s1||len<=(l.s1-l.s0)*l.d*SHORT)return false;
